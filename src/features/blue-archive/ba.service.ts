@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Schema, type Connection, type Model } from 'mongoose';
 import { decode } from 'html-entities';
+import { Client, Events } from 'discord.js';
 import { AppHttpService } from '../../shared/http';
 import { AppCacheService } from '../../shared/cache';
 import * as C from './ba.constants';
@@ -17,6 +18,7 @@ import type { IFurniture } from './types/furniture';
 import { datetimeConverter } from '../../shared/utils';
 
 // Helper to create a passthrough schema (strict: false accepts any data)
+const BULK_CHUNK_SIZE = 500;
 const anySchema = () => new Schema({}, { strict: false });
 
 @Injectable()
@@ -29,9 +31,10 @@ export class BaService implements OnModuleInit {
     private readonly cacheService: AppCacheService,
     private readonly configService: ConfigService,
     @InjectConnection('ba') private readonly baConnection: Connection,
+    private readonly discordClient: Client,
   ) {}
 
-  async onModuleInit() {
+  onModuleInit(): void {
     // Register all SchaleDB models on the BA connection
     const collections = [
       'Students',
@@ -52,10 +55,27 @@ export class BaService implements OnModuleInit {
       this.models[col] = this.baConnection.model(singular, anySchema(), col);
     }
 
-    // Initial data sync
-    await this.cacheCommonData();
-    await this.syncAll();
-    this.logger.log('SchaleDB data synced on startup');
+    // Sync only after the Discord gateway is ready: the sync parses and writes
+    // large payloads, and running it during login starves the event loop so
+    // the handshake (and app.listen) never completes on small instances.
+    if (!this.configService.get<boolean>('BA_SYNC_ON_STARTUP', true)) {
+      this.logger.log(
+        'SchaleDB startup sync skipped (BA_SYNC_ON_STARTUP=false)',
+      );
+      return;
+    }
+    this.discordClient.once(Events.ClientReady, () => void this.initialSync());
+  }
+
+  private async initialSync(): Promise<void> {
+    try {
+      await this.cacheCommonData();
+      await this.syncAll();
+      this.logger.log('SchaleDB data synced on startup');
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(`SchaleDB startup sync failed: ${message}`);
+    }
   }
 
   // --- Cache ---
@@ -77,45 +97,79 @@ export class BaService implements OnModuleInit {
     dataPath?: string,
   ) {
     const response = await this.httpService.get(url);
-    let items = response.data;
+    await this.importItems(response.data, modelName, dataPath);
+  }
+
+  private async importItems(data: any, modelName: string, dataPath?: string) {
+    let items = data;
     if (dataPath) items = items[dataPath];
     if (!Array.isArray(items)) items = Object.values(items);
-    const model = this.models[modelName];
-    const promises = items.map((item: any) =>
-      model.findOneAndUpdate({ Id: item.Id }, item, {
-        upsert: true,
-        returnDocument: 'after',
-      }),
+    const count = await this.upsertMany(
+      this.models[modelName],
+      items,
+      (item: any) => ({ Id: item.Id }),
     );
-    const results = await Promise.all(promises);
-    await this.cacheService.set(`BA_${modelName}Count`, results.length);
-    return results;
+    await this.cacheService.set(`BA_${modelName}Count`, count);
+  }
+
+  /**
+   * Upsert all docs in one bulkWrite round-trip. Thousands of concurrent
+   * findOneAndUpdate calls starve the event loop and stall the Discord
+   * gateway handshake on small instances.
+   */
+  private async upsertMany<T extends object>(
+    model: Model<any>,
+    docs: T[],
+    filterOf: (doc: T) => Record<string, unknown>,
+  ): Promise<number> {
+    if (docs.length === 0) return 0;
+    // Chunked so the op array stays small, yielding to the event loop between batches.
+    for (let i = 0; i < docs.length; i += BULK_CHUNK_SIZE) {
+      await model.bulkWrite(
+        docs.slice(i, i + BULK_CHUNK_SIZE).map((doc) => ({
+          updateOne: {
+            filter: filterOf(doc),
+            update: { $set: doc },
+            upsert: true,
+          },
+        })),
+        { ordered: false },
+      );
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    return docs.length;
   }
 
   async syncAll() {
-    await Promise.all([
-      this.fetchAndImport(C.STUDENTS_DATA_URL, 'Students'),
-      this.fetchAndImport(C.CURRENCY_DATA_URL, 'Currencies'),
-      this.fetchAndImport(C.ENEMIES_DATA_URL, 'Enemies'),
-      this.fetchAndImport(C.EQUIPMENT_DATA_URL, 'Equipments'),
-      this.fetchAndImport(C.FURNITURE_DATA_URL, 'Furnitures'),
-      this.fetchAndImport(C.ITEMS_DATA_URL, 'Items'),
-      this.fetchAndImport(C.RAIDS_DATA_URL, 'Raids', 'Raid'),
-      this.fetchAndImport(C.SUMMONS_DATA_URL, 'Summons'),
-      this.syncRaidSeasons(),
-      this.syncTimeAttacks(),
-      this.fetchAndImport(C.RAIDS_DATA_URL, 'WorldRaids', 'WorldRaid'),
-      this.fetchAndImport(
-        C.RAIDS_DATA_URL,
-        'MultiFloorRaids',
-        'MultiFloorRaid',
-      ),
-    ]);
+    // Sequential on purpose: one large payload in memory at a time keeps
+    // peak RAM and event-loop blocking low on 512 MB instances.
+    const tasks: Array<() => Promise<void>> = [
+      () => this.fetchAndImport(C.STUDENTS_DATA_URL, 'Students'),
+      () => this.fetchAndImport(C.CURRENCY_DATA_URL, 'Currencies'),
+      () => this.fetchAndImport(C.ENEMIES_DATA_URL, 'Enemies'),
+      () => this.fetchAndImport(C.EQUIPMENT_DATA_URL, 'Equipments'),
+      () => this.fetchAndImport(C.FURNITURE_DATA_URL, 'Furnitures'),
+      () => this.fetchAndImport(C.ITEMS_DATA_URL, 'Items'),
+      () => this.fetchAndImport(C.SUMMONS_DATA_URL, 'Summons'),
+      () => this.syncRaidsData(),
+    ];
+    for (const task of tasks) {
+      await task();
+    }
   }
 
-  private async syncRaidSeasons() {
-    const response = await this.httpService.get(C.RAIDS_DATA_URL);
-    const raidSeasons: IRaidSeason[] = response.data.RaidSeasons;
+  /** The raids payload is large: fetch it once and release it when done. */
+  private async syncRaidsData() {
+    const { data } = await this.httpService.get(C.RAIDS_DATA_URL);
+    await this.importItems(data, 'Raids', 'Raid');
+    await this.syncRaidSeasons(data);
+    await this.syncTimeAttacks(data);
+    await this.importItems(data, 'WorldRaids', 'WorldRaid');
+    await this.importItems(data, 'MultiFloorRaids', 'MultiFloorRaid');
+  }
+
+  private async syncRaidSeasons(data: any) {
+    const raidSeasons: IRaidSeason[] = data.RaidSeasons;
     const seasons: Season[] = raidSeasons
       .map((rs: IRaidSeason, index: number) =>
         rs.Seasons.map((s: Season) => {
@@ -124,21 +178,19 @@ export class BaService implements OnModuleInit {
         }),
       )
       .flat();
-    const model = this.models['RaidSeasons'];
-    const promises = seasons.map((s: Season) =>
-      model.findOneAndUpdate(
-        { RegionId: s.RegionId, Season: s.SeasonId, RaidId: s.RaidId },
-        s,
-        { upsert: true, returnDocument: 'after' },
-      ),
+    const count = await this.upsertMany(
+      this.models['RaidSeasons'],
+      seasons,
+      (s: Season) => ({
+        RegionId: s.RegionId,
+        Season: s.SeasonId,
+        RaidId: s.RaidId,
+      }),
     );
-    const results = await Promise.all(promises);
-    await this.cacheService.set('BA_RaidSeasonsCount', results.length);
+    await this.cacheService.set('BA_RaidSeasonsCount', count);
   }
 
-  private async syncTimeAttacks() {
-    const response = await this.httpService.get(C.RAIDS_DATA_URL);
-    const raids = response.data;
+  private async syncTimeAttacks(raids: any) {
     const timeAttacks: ITimeAttack[] = raids.TimeAttack;
     const timeAttackRules: ITimeAttackRule[] = raids.TimeAttackRules;
 
@@ -148,15 +200,12 @@ export class BaService implements OnModuleInit {
       );
     });
 
-    const model = this.models['TimeAttacks'];
-    const promises = timeAttacks.map((ta) =>
-      model.findOneAndUpdate({ Id: ta.Id }, ta, {
-        upsert: true,
-        returnDocument: 'after',
-      }),
+    const count = await this.upsertMany(
+      this.models['TimeAttacks'],
+      timeAttacks,
+      (ta: ITimeAttack) => ({ Id: ta.Id }),
     );
-    const results = await Promise.all(promises);
-    await this.cacheService.set('BA_TimeAttacksCount', results.length);
+    await this.cacheService.set('BA_TimeAttacksCount', count);
   }
 
   // --- Data Queries ---
@@ -376,38 +425,26 @@ export class BaService implements OnModuleInit {
     if (!desc) return '';
     return decode(
       desc
-        .replace(
-          C.REGEX_BUFF_REPLACEMENT,
-          (_m: string, k: string) => {
-            const p = k.split('=');
-            if (p.length > 1) return p[1].replace(/['"]/g, '');
-            return localization?.BuffName['Buff_' + k] ?? _m;
-          },
-        )
-        .replace(
-          C.REGEX_DEBUFF_REPLACEMENT,
-          (_m: string, k: string) => {
-            const p = k.split('=');
-            if (p.length > 1) return p[1].replace(/['"]/g, '');
-            return localization?.BuffName['Debuff_' + k] ?? _m;
-          },
-        )
-        .replace(
-          C.REGEX_SPECIAL_REPLACEMENT,
-          (_m: string, k: string) => {
-            const p = k.split('=');
-            if (p.length > 1) return p[1].replace(/['"]/g, '');
-            return localization?.BuffName['Special_' + k] ?? _m;
-          },
-        )
-        .replace(
-          C.REGEX_CC_REPLACEMENT,
-          (_m: string, k: string) => {
-            const p = k.split('=');
-            if (p.length > 1) return p[1].replace(/['"]/g, '');
-            return localization?.BuffName['CC_' + k] ?? _m;
-          },
-        )
+        .replace(C.REGEX_BUFF_REPLACEMENT, (_m: string, k: string) => {
+          const p = k.split('=');
+          if (p.length > 1) return p[1].replace(/['"]/g, '');
+          return localization?.BuffName['Buff_' + k] ?? _m;
+        })
+        .replace(C.REGEX_DEBUFF_REPLACEMENT, (_m: string, k: string) => {
+          const p = k.split('=');
+          if (p.length > 1) return p[1].replace(/['"]/g, '');
+          return localization?.BuffName['Debuff_' + k] ?? _m;
+        })
+        .replace(C.REGEX_SPECIAL_REPLACEMENT, (_m: string, k: string) => {
+          const p = k.split('=');
+          if (p.length > 1) return p[1].replace(/['"]/g, '');
+          return localization?.BuffName['Special_' + k] ?? _m;
+        })
+        .replace(C.REGEX_CC_REPLACEMENT, (_m: string, k: string) => {
+          const p = k.split('=');
+          if (p.length > 1) return p[1].replace(/['"]/g, '');
+          return localization?.BuffName['CC_' + k] ?? _m;
+        })
         .replace(C.REGEX_HTML_TAG, ''),
     );
   }

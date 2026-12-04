@@ -1,16 +1,19 @@
 import { NHentaiCommandDecorator } from './decorators';
 import { Injectable } from '@nestjs/common';
-import { ChannelType, MessageFlags, TextChannel } from 'discord.js';
+import { ChannelType, MessageFlags } from 'discord.js';
 import type { SlashCommandContext, TextCommandContext } from 'necord';
 import {
-    Arguments,
-    Context,
-    Options,
-    Subcommand,
-    StringOption,
-    TextCommand,
+  Arguments,
+  Context,
+  Options,
+  Subcommand,
+  StringOption,
+  TextCommand,
 } from 'necord';
-import { NotifyChannelService, NotifyType } from '../../../shared/notify-channel';
+import {
+  NotifyChannelService,
+  NotifyType,
+} from '../../../shared/notify-channel';
 
 class NHentaiAutoviewDto {
   @StringOption({
@@ -28,11 +31,10 @@ class NHentaiAutoviewDto {
 @Injectable()
 @NHentaiCommandDecorator()
 export class NHentaiConfigCommands {
-  constructor(
-    private readonly notifyChannelService: NotifyChannelService,
-  ) {}
+  constructor(private readonly notifyChannelService: NotifyChannelService) {}
 
-  @Subcommand({ name: 'nh-autoview',
+  @Subcommand({
+    name: 'nh-autoview',
     description: 'Toggle nHentai autoview for this channel',
   })
   public async toggleAutoview(
@@ -81,8 +83,8 @@ export class NHentaiConfigCommands {
 
   @TextCommand({
     name: 'nhautoview',
+    aliases: ['nha'],
     description: 'Toggle nHentai autoview for this channel',
-    // aliases: ['nha'],
   })
   async onNhAutoviewText(
     @Context() [message]: TextCommandContext,
@@ -93,11 +95,15 @@ export class NHentaiConfigCommands {
     }
 
     if (message.channel.type !== ChannelType.GuildText) {
-      return message.reply('❌ This command is only available in guild text channels.');
+      return message.reply(
+        '❌ This command is only available in guild text channels.',
+      );
     }
 
-    if (!(message.channel as TextChannel).nsfw) {
-      return message.reply('❌ This command is only available in NSFW channels.');
+    if (!message.channel.nsfw) {
+      return message.reply(
+        '❌ This command is only available in NSFW channels.',
+      );
     }
 
     const action = args[0] as 'on' | 'off';

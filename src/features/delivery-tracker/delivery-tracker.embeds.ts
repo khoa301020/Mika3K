@@ -3,7 +3,11 @@ import { Client, EmbedBuilder } from 'discord.js';
 import { EMBED_LIMITS, EmbedService } from '../../shared/embed';
 import { getTime } from '../../shared/utils';
 import { DeliveryTrackerConstants } from './delivery-tracker.constants';
-import { DeliveryProvider, DeliveryStatus, ITrackingRecord } from './delivery-tracker.types';
+import {
+  DeliveryProvider,
+  DeliveryStatus,
+  ITrackingRecord,
+} from './delivery-tracker.types';
 import { DeliveryTrackerDocument } from './schemas/delivery-tracker.schema';
 
 @Injectable()
@@ -24,7 +28,8 @@ export class DeliveryTrackerEmbeds {
       DeliveryTrackerConstants.DEFAULT_COLOR;
     const dateStr = this.formatTimestamp(record.timestamp);
 
-    const displayCode = tracker.providerMeta?.displayCode || tracker.trackingCode;
+    const displayCode =
+      tracker.providerMeta?.displayCode || tracker.trackingCode;
     const lines = [
       `📦 [\`[${tracker.provider}]${displayCode}\`](<${tracker.trackingUrl}>) - **${tracker.remark}**`,
       '',
@@ -34,8 +39,13 @@ export class DeliveryTrackerEmbeds {
     lines.push(`📝 **Description**: ${record.description}`);
     if (record.reason) lines.push(`⚠️ **Reason**: ${record.reason}`);
     lines.push(`🕒 **Date**: ${dateStr}`);
-    lines.push(`📍 **Location**: ${this.embedService.safeFieldValue(record.location)}`);
-    if (tracker.provider === DeliveryProvider.LEX && record.rawData?.shippingProvider) {
+    lines.push(
+      `📍 **Location**: ${this.embedService.safeFieldValue(record.location)}`,
+    );
+    if (
+      tracker.provider === DeliveryProvider.LEX &&
+      record.rawData?.shippingProvider
+    ) {
       lines.push(`🚚 **Carrier**: ${record.rawData.shippingProvider}`);
     }
     return this.buildEmbed(color)
@@ -54,8 +64,9 @@ export class DeliveryTrackerEmbeds {
     page = 0,
   ): EmbedBuilder {
     if (!trackers.length) {
-      return this.buildEmbed(DeliveryTrackerConstants.COLOR_MUTED)
-        .setDescription('📭 You have no active trackers.');
+      return this.buildEmbed(
+        DeliveryTrackerConstants.COLOR_MUTED,
+      ).setDescription('📭 You have no active trackers.');
     }
 
     const pageSize = DeliveryTrackerConstants.TRACK_LIST_PAGE_SIZE;
@@ -68,8 +79,10 @@ export class DeliveryTrackerEmbeds {
         DeliveryTrackerConstants.STATUS_EMOJI[t.lastKnownStatus] ?? '📦';
       const ownerMark = t.ownerId === userId ? ' 👑' : '';
       const displayCode = t.providerMeta?.displayCode || t.trackingCode;
-      
-      const broadcastCount = t.broadcastTargets.filter(b => b.status === 'approved' && b.userId !== userId).length;
+
+      const broadcastCount = t.broadcastTargets.filter(
+        (b) => b.status === 'approved' && b.userId !== userId,
+      ).length;
       const broadcastTag = broadcastCount > 0 ? ` 📢${broadcastCount}` : '';
 
       return `${emoji} [\`[${t.provider}]${displayCode}\`](<${t.trackingUrl}>) — **${t.remark}**${broadcastTag}${ownerMark}`;
@@ -88,7 +101,10 @@ export class DeliveryTrackerEmbeds {
     return embed;
   }
 
-  trackerInfoEmbed(tracker: DeliveryTrackerDocument, isBroadcast = false): EmbedBuilder {
+  trackerInfoEmbed(
+    tracker: DeliveryTrackerDocument,
+    isBroadcast = false,
+  ): EmbedBuilder {
     const statusEmoji =
       DeliveryTrackerConstants.STATUS_EMOJI[tracker.lastKnownStatus] ?? '📦';
     const color =
@@ -104,8 +120,9 @@ export class DeliveryTrackerEmbeds {
       return `\`${dateStr}\` — **${r.status}**\n> ${r.description}${r.location ? ` @ ${r.location}` : ''}`;
     });
 
-    const displayCode = tracker.providerMeta?.displayCode || tracker.trackingCode;
-    
+    const displayCode =
+      tracker.providerMeta?.displayCode || tracker.trackingCode;
+
     const broadcastCount = tracker.broadcastTargets.filter(
       (t) => t.status === 'approved',
     ).length;
@@ -117,7 +134,9 @@ export class DeliveryTrackerEmbeds {
     ];
 
     if (!isBroadcast) {
-      description.push(`Broadcast to: **${broadcastCount}** approved target(s)`);
+      description.push(
+        `Broadcast to: **${broadcastCount}** approved target(s)`,
+      );
       description.push(
         `Ended: ${tracker.isEnded ? '✅' : '❌'} | Failed: ${tracker.isFailed ? '✅' : '❌'}`,
       );
@@ -195,7 +214,8 @@ export class DeliveryTrackerEmbeds {
     provider: string,
     recentRecords: ITrackingRecord[],
   ): EmbedBuilder {
-    const displayCode = tracker.providerMeta?.displayCode || tracker.trackingCode;
+    const displayCode =
+      tracker.providerMeta?.displayCode || tracker.trackingCode;
     const lines = [
       `✅ [\`[${provider}]${displayCode}\`](<${tracker.trackingUrl}>) — **${tracker.remark}**`,
     ];

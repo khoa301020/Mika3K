@@ -151,7 +151,10 @@ export class HoyolabService {
     user: HoyolabDocument,
     target: THoyoGame,
     code: string,
-    onProgress?: (account: IHoYoLABGameAccount, result: { code: number; message: string }) => void | Promise<void>,
+    onProgress?: (
+      account: IHoYoLABGameAccount,
+      result: { code: number; message: string },
+    ) => void | Promise<void>,
   ): Promise<Array<IRedeemResult>> {
     if (!user || !user.hoyoUsers?.length)
       throw new Error('❌ Account data not found.');
@@ -200,7 +203,10 @@ export class HoyolabService {
         });
 
         if (onProgress) {
-          await onProgress(account, { code: resultCode, message: resultMessage });
+          await onProgress(account, {
+            code: resultCode,
+            message: resultMessage,
+          });
         }
 
         // Wait to prevent rate limits

@@ -20,7 +20,8 @@ class SyosetuFollowDto {
 export class SyosetuFollowCommands {
   constructor(private readonly syosetuService: SyosetuService) {}
 
-  @Subcommand({ name: 'follow',
+  @Subcommand({
+    name: 'follow',
     description: 'Follow a Syosetu novel for update notifications',
   })
   public async followNovel(
@@ -49,9 +50,7 @@ export class SyosetuFollowCommands {
     });
   }
 
-  @Subcommand({ name: 'unfollow',
-    description: 'Unfollow a Syosetu novel',
-  })
+  @Subcommand({ name: 'unfollow', description: 'Unfollow a Syosetu novel' })
   public async unfollowNovel(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: SyosetuFollowDto,
@@ -71,7 +70,8 @@ export class SyosetuFollowCommands {
     });
   }
 
-  @Subcommand({ name: 'follow-channel',
+  @Subcommand({
+    name: 'follow-channel',
     description: 'Follow a Syosetu novel for this channel',
   })
   public async followNovelChannel(
@@ -104,7 +104,8 @@ export class SyosetuFollowCommands {
     });
   }
 
-  @Subcommand({ name: 'unfollow-channel',
+  @Subcommand({
+    name: 'unfollow-channel',
     description: 'Unfollow a Syosetu novel for this channel',
   })
   public async unfollowNovelChannel(

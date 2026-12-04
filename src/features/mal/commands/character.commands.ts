@@ -18,9 +18,7 @@ export class CharacterCommands {
     private readonly paginationService: PaginationService,
   ) {}
 
-  @Subcommand({ name: 'search',
-    description: 'Search MAL character',
-  })
+  @Subcommand({ name: 'search', description: 'Search MAL character' })
   async characterSearch(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: CharacterSearchDto,

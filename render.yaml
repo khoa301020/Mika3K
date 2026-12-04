@@ -1,0 +1,47 @@
+# Render Blueprint — replaces railway.json
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: mika3k-bot
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Free plan: spins down after 15 min idle — kept awake by .github/workflows/render-keepalive.yml
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: commit
+    numInstances: 1
+    # Public liveness probe (the rest of /api/health requires a JWT).
+    healthCheckPath: /api/health/live
+    envVars:
+      - { key: BOT_ENV, sync: false }
+      - key: BA_SYNC_ON_STARTUP
+        value: "false"
+      - { key: JWT_SECRET, sync: false }
+      - { key: JWT_REFRESH_SECRET, sync: false }
+      # Secrets: entered in the Dashboard on first Blueprint creation (sync: false)
+      - { key: BOT_PREFIX, sync: false }
+      - { key: CLIENT_ID, sync: false }
+      - { key: BOT_TOKEN, sync: false }
+      - { key: MONGO_URI, sync: false }
+      - { key: MONGO_URI_BA, sync: false }
+      - { key: MAL_CLIENT_ID, sync: false }
+      - { key: MAL_CLIENT_SECRET, sync: false }
+      - { key: MAL_CALLBACK_URL, sync: false }
+      - { key: SAUCENAO_API_KEY, sync: false }
+      - { key: OWNER_ID, sync: false }
+      - { key: LOG_CHANNEL_ID, sync: false }
+      - { key: CURRENCY_CONVERTER_API_KEY, sync: false }
+      - { key: NHENTAI_ORIGIN_API, sync: false }
+      - { key: NHENTAI_USE_ORIGIN, sync: false }
+      - { key: NHENTAI_COOKIE, sync: false }
+      - { key: NHENTAI_USER_AGENT, sync: false }
+      - { key: NHENTAI_MAX_ID, sync: false }
+      - { key: FLARESOLVERR_ENDPOINT, sync: false }
+      - { key: PIXIV_CLIENT_ID, sync: false }
+      - { key: PIXIV_CLIENT_SECRET, sync: false }
+      - { key: PIXIV_HASH_SECRET, sync: false }
+      - { key: PIXIV_REFRESH_TOKEN, sync: false }
+      - { key: DISCORD_CLIENT_SECRET, sync: false }
+      - { key: DISCORD_CALLBACK_URL, sync: false }

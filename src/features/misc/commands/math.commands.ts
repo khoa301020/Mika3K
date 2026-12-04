@@ -33,8 +33,8 @@ export class MathCommands {
 
   @TextCommand({
     name: 'math',
+    aliases: ['m'],
     description: 'Math calculate',
-    // aliases: ['m'],
   })
   async onMathText(
     @Context() [message]: TextCommandContext,

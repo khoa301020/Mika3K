@@ -12,7 +12,12 @@ import { SyosetuService } from './syosetu.service';
     MongooseModule.forFeature([{ name: Syosetu.name, schema: SyosetuSchema }]),
     AppHttpModule,
   ],
-  providers: [SyosetuService, SyosetuCron, SyosetuEmbeds, ...SyosetuCommandProviders],
+  providers: [
+    SyosetuService,
+    SyosetuCron,
+    SyosetuEmbeds,
+    ...SyosetuCommandProviders,
+  ],
   exports: [SyosetuService],
 })
 export class SyosetuModule {}

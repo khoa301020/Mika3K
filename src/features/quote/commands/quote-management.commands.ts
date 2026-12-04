@@ -1,22 +1,26 @@
 import { Injectable } from '@nestjs/common';
 import type { ModalSubmitInteraction } from 'discord.js';
 import {
-    ActionRowBuilder,
-    APIEmbed,
-    MessageFlags,
-    ModalBuilder,
-    TextInputBuilder,
-    TextInputStyle,
+  ActionRowBuilder,
+  APIEmbed,
+  MessageFlags,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
 } from 'discord.js';
-import type { MessageCommandContext, SlashCommandContext, TextCommandContext } from 'necord';
+import type {
+  MessageCommandContext,
+  SlashCommandContext,
+  TextCommandContext,
+} from 'necord';
 import {
-    Arguments,
-    Context,
-    MessageCommand,
-    Modal,
-    Options,
-    SlashCommand,
-    TextCommand,
+  Arguments,
+  Context,
+  MessageCommand,
+  Modal,
+  Options,
+  SlashCommand,
+  TextCommand,
 } from 'necord';
 import { AppCacheService } from '../../../shared/cache';
 import { CreateQuoteDto, EditQuoteDto, QuoteIdDto } from '../dto';
@@ -67,8 +71,8 @@ export class QuoteManagementCommands {
 
   @TextCommand({
     name: '$',
+    aliases: ['createquote'],
     description: 'Create a quote',
-    // aliases: ['createquote'],
   })
   async onCreateText(
     @Context() [message]: TextCommandContext,
@@ -126,8 +130,8 @@ export class QuoteManagementCommands {
 
   @TextCommand({
     name: 'editquote',
+    aliases: ['eq'],
     description: 'Edit a quote',
-    // aliases: ['eq'],
   })
   async onEditQuoteText(
     @Context() [message]: TextCommandContext,
@@ -170,8 +174,8 @@ export class QuoteManagementCommands {
 
   @TextCommand({
     name: 'deletequote',
+    aliases: ['dq'],
     description: 'Delete a quote',
-    // aliases: ['dq'],
   })
   async onDeleteQuoteText(
     @Context() [message]: TextCommandContext,
@@ -208,8 +212,8 @@ export class QuoteManagementCommands {
 
   @TextCommand({
     name: 'publishquote',
+    aliases: ['plq'],
     description: 'Publish a quote',
-    // aliases: ['plq'],
   })
   async onPublishQuoteText(
     @Context() [message]: TextCommandContext,
@@ -249,8 +253,8 @@ export class QuoteManagementCommands {
 
   @TextCommand({
     name: 'privatequote',
+    aliases: ['prq'],
     description: 'Make a quote private',
-    // aliases: ['prq'],
   })
   async onPrivateQuoteText(
     @Context() [message]: TextCommandContext,

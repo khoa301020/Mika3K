@@ -24,9 +24,7 @@ export class SyosetuSearchCommands {
     private readonly paginationService: PaginationService,
   ) {}
 
-  @Subcommand({ name: 'search',
-    description: 'Search Syosetu novels',
-  })
+  @Subcommand({ name: 'search', description: 'Search Syosetu novels' })
   public async searchNovel(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: SyosetuSearchDto,
@@ -36,7 +34,24 @@ export class SyosetuSearchCommands {
       const data = await this.syosetuService.getNovel({
         word: dto.query,
         out: 'json',
-        of: ['t', 'n', 'u', 'w', 's', 'bg', 'g', 'k', 'gf', 'gl', 'ga', 'l', 'ti', 'nt', 'e', 'nu'],
+        of: [
+          't',
+          'n',
+          'u',
+          'w',
+          's',
+          'bg',
+          'g',
+          'k',
+          'gf',
+          'gl',
+          'ga',
+          'l',
+          'ti',
+          'nt',
+          'e',
+          'nu',
+        ],
         lim: 20,
       });
       if (!data || data[0].allcount === 0 || data.length < 2) {
@@ -45,11 +60,15 @@ export class SyosetuSearchCommands {
 
       const novels = data.slice(1);
       if (novels.length === 1) {
-        return interaction.editReply({ embeds: [this.syosetuEmbeds.novel(novels[0] as any, interaction.user)] });
+        return interaction.editReply({
+          embeds: [this.syosetuEmbeds.novel(novels[0], interaction.user)],
+        });
       }
 
       const pages = novels.map((n: any, idx: number) => ({
-        embeds: [this.syosetuEmbeds.novel(n, interaction.user, idx + 1, novels.length)],
+        embeds: [
+          this.syosetuEmbeds.novel(n, interaction.user, idx + 1, novels.length),
+        ],
       }));
 
       return this.paginationService.paginate(interaction, pages);

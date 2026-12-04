@@ -58,12 +58,18 @@ export class TrackEditCommands {
       switch (dto.action) {
         case TrackEditAction.ADD: {
           let targetUserId = dto.user?.id;
-          if (!targetUserId && dto.value && /^\d{17,19}$/.test(dto.value.trim())) {
-             targetUserId = dto.value.trim();
+          if (
+            !targetUserId &&
+            dto.value &&
+            /^\d{17,19}$/.test(dto.value.trim())
+          ) {
+            targetUserId = dto.value.trim();
           }
-          
+
           if (!targetUserId) {
-            await interaction.editReply('❌ Please specify a user to add (select `user` option or provide UserID in `value`).');
+            await interaction.editReply(
+              '❌ Please specify a user to add (select `user` option or provide UserID in `value`).',
+            );
             return;
           }
 
@@ -88,8 +94,12 @@ export class TrackEditCommands {
 
         case TrackEditAction.REMOVE: {
           let targetUserId = dto.user?.id;
-          if (!targetUserId && dto.value && /^\d{17,19}$/.test(dto.value.trim())) {
-             targetUserId = dto.value.trim();
+          if (
+            !targetUserId &&
+            dto.value &&
+            /^\d{17,19}$/.test(dto.value.trim())
+          ) {
+            targetUserId = dto.value.trim();
           }
 
           if (!targetUserId) {
@@ -176,7 +186,9 @@ export class TrackEditCommands {
         case TrackEditAction.ADD_PHONE: {
           const phone = dto.value?.trim();
           if (!phone || !/^\d{4}$/.test(phone)) {
-            await interaction.editReply('❌ Please provide the 4-digit phone number in the `value` field.');
+            await interaction.editReply(
+              '❌ Please provide the 4-digit phone number in the `value` field.',
+            );
             return;
           }
 
@@ -369,7 +381,9 @@ export class TrackEditCommands {
         case TrackEditAction.ADD_PHONE: {
           const phone = args[2]?.trim();
           if (!phone || !/^\d{4}$/.test(phone)) {
-            return message.reply('❌ Please provide a valid 4-digit phone number (e.g. `$track-edit CODE add-phone 1234`).');
+            return message.reply(
+              '❌ Please provide a valid 4-digit phone number (e.g. `$track-edit CODE add-phone 1234`).',
+            );
           }
 
           const newMeta = { ...(tracker.providerMeta || {}), phone };

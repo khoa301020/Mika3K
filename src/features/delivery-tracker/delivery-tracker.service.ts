@@ -1,10 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import {
-  DeliveryProvider,
-  DeliveryStatus,
-} from './delivery-tracker.types';
+import { DeliveryProvider, DeliveryStatus } from './delivery-tracker.types';
 import type {
   IBroadcastTarget,
   ITrackingRecord,
@@ -56,9 +53,9 @@ export class DeliveryTrackerService {
     broadcastTargets: IBroadcastTarget[],
     providerMeta?: Record<string, any>,
   ): Promise<DeliveryTrackerDocument> {
-    const existing = await this.trackerModel
+    const existing = (await this.trackerModel
       .findOne({ trackingCode, ownerId, isEnded: false, isFailed: false })
-      .lean() as any;
+      .lean()) as any;
 
     if (existing) {
       throw new Error(
@@ -87,33 +84,29 @@ export class DeliveryTrackerService {
     trackingCode: string,
     ownerId: string,
   ): Promise<DeliveryTrackerDocument | null> {
-    return await this.trackerModel.findOneAndDelete(
-      { trackingCode, ownerId },
-    );
+    return await this.trackerModel.findOneAndDelete({ trackingCode, ownerId });
   }
 
   // ─── Query ────────────────────────────────────────────────────
 
   /** Get distinct active tracking codes, optionally filtered by provider */
-  async getDistinctActiveCodes(
-    provider?: DeliveryProvider,
-  ): Promise<string[]> {
+  async getDistinctActiveCodes(provider?: DeliveryProvider): Promise<string[]> {
     const filter: any = { isEnded: false, isFailed: false };
     if (provider) filter.provider = provider;
-    return await this.trackerModel.distinct('trackingCode', filter) as any;
+    return await this.trackerModel.distinct('trackingCode', filter);
   }
 
   /** Get all active tracker docs for a specific tracking code or alias */
   async getActiveTrackersByCode(
     trackingCode: string,
   ): Promise<DeliveryTrackerDocument[]> {
-    return await this.trackerModel
+    return (await this.trackerModel
       .find({
         $or: [{ trackingCode }, { aliasCodes: trackingCode }],
         isEnded: false,
         isFailed: false,
       })
-      .lean() as any;
+      .lean()) as any;
   }
 
   /** Get all active trackers, optionally filtered by provider */
@@ -122,7 +115,7 @@ export class DeliveryTrackerService {
   ): Promise<DeliveryTrackerDocument[]> {
     const filter: any = { isEnded: false, isFailed: false };
     if (provider) filter.provider = provider;
-    return await this.trackerModel.find(filter).lean() as any;
+    return (await this.trackerModel.find(filter).lean()) as any;
   }
 
   /** Get trackers owned by a user */
@@ -135,14 +128,12 @@ export class DeliveryTrackerService {
       filter.isEnded = false;
       filter.isFailed = false;
     }
-    return await this.trackerModel.find(filter).lean() as any;
+    return (await this.trackerModel.find(filter).lean()) as any;
   }
 
   /** Get all trackers visible to a user (owned + approved broadcast) */
-  async getVisibleTrackers(
-    userId: string,
-  ): Promise<DeliveryTrackerDocument[]> {
-    return await this.trackerModel
+  async getVisibleTrackers(userId: string): Promise<DeliveryTrackerDocument[]> {
+    return (await this.trackerModel
       .find({
         isEnded: false,
         isFailed: false,
@@ -155,7 +146,7 @@ export class DeliveryTrackerService {
           },
         ],
       })
-      .lean() as any;
+      .lean()) as any;
   }
 
   /** Find a tracker visible to a user (owned or approved broadcast), including by alias */
@@ -163,7 +154,7 @@ export class DeliveryTrackerService {
     trackingCode: string,
     userId: string,
   ): Promise<DeliveryTrackerDocument | null> {
-    return await this.trackerModel
+    return (await this.trackerModel
       .findOne({
         $or: [{ trackingCode }, { aliasCodes: trackingCode }],
         $and: [
@@ -176,10 +167,10 @@ export class DeliveryTrackerService {
                 },
               },
             ],
-          }
-        ]
+          },
+        ],
       })
-      .lean() as any;
+      .lean()) as any;
   }
 
   /** Find a single tracker by code + owner, including by alias */
@@ -187,21 +178,21 @@ export class DeliveryTrackerService {
     trackingCode: string,
     ownerId: string,
   ): Promise<DeliveryTrackerDocument | null> {
-    return await this.trackerModel
+    return (await this.trackerModel
       .findOne({
         $or: [{ trackingCode }, { aliasCodes: trackingCode }],
         ownerId,
       })
-      .lean() as any;
+      .lean()) as any;
   }
 
   /** Find a single tracker by code (first match), including by alias */
   async getTrackerByCode(
     trackingCode: string,
   ): Promise<DeliveryTrackerDocument | null> {
-    return await this.trackerModel
+    return (await this.trackerModel
       .findOne({ $or: [{ trackingCode }, { aliasCodes: trackingCode }] })
-      .lean() as any;
+      .lean()) as any;
   }
 
   // ─── Records & Status ────────────────────────────────────────
@@ -241,7 +232,11 @@ export class DeliveryTrackerService {
   }
 
   /** Mark a specific tracker as ended */
-  async markEnded(trackingCode: string, ownerId: string, isFailed = false): Promise<void> {
+  async markEnded(
+    trackingCode: string,
+    ownerId: string,
+    isFailed = false,
+  ): Promise<void> {
     await this.trackerModel.updateOne(
       { trackingCode, ownerId, isEnded: false },
       { $set: { isEnded: true, isFailed } },
@@ -249,7 +244,10 @@ export class DeliveryTrackerService {
   }
 
   /** Mark ALL active docs for a code as ended (terminal fan-out) */
-  async markAllEndedByCode(trackingCode: string, isFailed = false): Promise<void> {
+  async markAllEndedByCode(
+    trackingCode: string,
+    isFailed = false,
+  ): Promise<void> {
     await this.trackerModel.updateMany(
       { trackingCode, isEnded: false },
       { $set: { isEnded: true, isFailed } },
@@ -288,12 +286,15 @@ export class DeliveryTrackerService {
     ownerId: string,
     target: IBroadcastTarget,
   ): Promise<{ doc: DeliveryTrackerDocument | null; error?: string }> {
-    const tracker = await this.trackerModel
+    const tracker = (await this.trackerModel
       .findOne({ trackingCode, ownerId, isEnded: false })
-      .lean() as any;
+      .lean()) as any;
 
     if (!tracker) {
-      return { doc: null, error: `No active tracker found for \`${trackingCode}\`.` };
+      return {
+        doc: null,
+        error: `No active tracker found for \`${trackingCode}\`.`,
+      };
     }
 
     const existing = (tracker.broadcastTargets as IBroadcastTarget[]).find(
@@ -304,7 +305,10 @@ export class DeliveryTrackerService {
     );
 
     if (existing) {
-      return { doc: tracker as DeliveryTrackerDocument, error: 'User is already in the broadcast list.' };
+      return {
+        doc: tracker as DeliveryTrackerDocument,
+        error: 'User is already in the broadcast list.',
+      };
     }
 
     const doc = await this.trackerModel.findOneAndUpdate(
@@ -408,12 +412,12 @@ export class DeliveryTrackerService {
   ): Promise<DeliveryTrackerDocument[]> {
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - staleDays);
-    return await this.trackerModel
+    return (await this.trackerModel
       .find({
         isEnded: false,
         isFailed: false,
         lastUpdatedAt: { $lt: cutoff },
       })
-      .lean() as any;
+      .lean()) as any;
   }
 }

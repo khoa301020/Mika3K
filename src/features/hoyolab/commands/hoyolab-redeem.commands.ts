@@ -18,9 +18,7 @@ export class HoyolabRedeemCommands {
     private readonly hoyolabEmbeds: HoyolabEmbeds,
   ) {}
 
-  @Subcommand({ name: 'redeem',
-    description: 'Redeem giftcode',
-  })
+  @Subcommand({ name: 'redeem', description: 'Redeem giftcode' })
   public async redeemGiftcode(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: HoyolabRedeemDto,

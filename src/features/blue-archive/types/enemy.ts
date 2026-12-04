@@ -43,11 +43,7 @@ export interface IEnemy {
 }
 
 export type ArmorType =
-  | 'LightArmor'
-  | 'HeavyArmor'
-  | 'Unarmed'
-  | 'ElasticArmor'
-  | 'Normal';
+  'LightArmor' | 'HeavyArmor' | 'Unarmed' | 'ElasticArmor' | 'Normal';
 
 export type BulletType = 'Normal' | 'Explosion' | 'Mystic' | 'Pierce' | 'Sonic';
 

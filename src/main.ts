@@ -7,10 +7,25 @@ import { setupSwagger } from './api/swagger';
 
 import { AppLoggerService } from './core/logger/logger.service';
 
+// Log instead of crashing silently on stray async errors (Render restarts the
+// container on exit, which is costly on the free plan).
+process.on('unhandledRejection', (reason) => {
+  console.error('[unhandledRejection]', reason);
+});
+// Process state is undefined after an uncaught exception: log and exit so
+// Render restarts a clean container.
+process.on('uncaughtException', (err) => {
+  console.error('[uncaughtException]', err);
+  process.exit(1);
+});
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     bufferLogs: true,
   });
+
+  // Close Mongo + Discord cleanly on SIGTERM (redeploys)
+  app.enableShutdownHooks();
 
   // Security Headers
   app.use(helmet());

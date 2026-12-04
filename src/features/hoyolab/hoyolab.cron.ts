@@ -16,8 +16,20 @@ export class HoyolabCron {
     private readonly client: Client,
   ) {}
 
+  private isRunning = false;
+
   @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT, { timeZone: 'Asia/Ho_Chi_Minh' })
   async handleDailySign() {
+    if (this.isRunning) return;
+    this.isRunning = true;
+    try {
+      await this.runDailySign();
+    } finally {
+      this.isRunning = false;
+    }
+  }
+
+  private async runDailySign() {
     this.logger.log('Executing daily HoYoLAB sign-in...');
 
     try {

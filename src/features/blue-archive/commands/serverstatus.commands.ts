@@ -17,7 +17,8 @@ export class ServerStatusCommands {
     private readonly cacheService: AppCacheService,
   ) {}
 
-  @Subcommand({ name: 'ba-server',
+  @Subcommand({
+    name: 'ba-server',
     description: "Get Blue Archive server's status",
   })
   async serverStatus(

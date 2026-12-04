@@ -20,16 +20,14 @@ export class HoyolabEmbeds {
       .setColor(0x0099ff)
       .setTitle(`Your HoYoLAB info`)
       .addFields(
-        ...user.hoyoUsers.map(
-          (account): APIEmbedField => ({
-            name: account.remark!,
-            value: account.gameAccounts
-              .map((gameAccount: IHoYoLABGameAccount) => {
-                return `- [${gameAccount.game?.toUpperCase()}${gameAccount.game_uid}] ${gameAccount.nickname}`;
-              })
-              .join('\n'),
-          }),
-        ),
+        ...user.hoyoUsers.map((account): APIEmbedField => ({
+          name: account.remark!,
+          value: account.gameAccounts
+            .map((gameAccount: IHoYoLABGameAccount) => {
+              return `- [${gameAccount.game?.toUpperCase()}${gameAccount.game_uid}] ${gameAccount.nickname}`;
+            })
+            .join('\n'),
+        })),
       )
       .setTimestamp()
       .setFooter({

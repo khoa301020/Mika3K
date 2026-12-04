@@ -25,12 +25,7 @@ export interface IWorldRaid {
 }
 
 export type BulletType =
-  | 'Normal'
-  | 'Hard'
-  | 'VeryHard'
-  | 'HardCore'
-  | 'Extreme'
-  | 'Insane';
+  'Normal' | 'Hard' | 'VeryHard' | 'HardCore' | 'Extreme' | 'Insane';
 
 export interface Reward {
   Type: Type;

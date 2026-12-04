@@ -2,12 +2,12 @@ import { Injectable, UseInterceptors } from '@nestjs/common';
 import { AutocompleteInteraction, MessageFlags } from 'discord.js';
 import type { SlashCommandContext, TextCommandContext } from 'necord';
 import {
-    Arguments,
-    AutocompleteInterceptor,
-    Context,
-    Options,
-    SlashCommand,
-    TextCommand,
+  Arguments,
+  AutocompleteInterceptor,
+  Context,
+  Options,
+  SlashCommand,
+  TextCommand,
 } from 'necord';
 import { CurrencyExchangeDto } from '../dto';
 import { CURRENCIES } from '../misc.constants';
@@ -82,8 +82,8 @@ export class CurrencyCommands {
 
   @TextCommand({
     name: 'currencyexchange',
+    aliases: ['ce', 'curr'],
     description: 'Currency exchange',
-    // aliases: ['ce', 'curr'],
   })
   async onCurrencyExchangeText(
     @Context() [message]: TextCommandContext,

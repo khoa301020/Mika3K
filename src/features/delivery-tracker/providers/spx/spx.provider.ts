@@ -1,9 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AppHttpService } from '../../../../shared/http';
 import {
-    DeliveryProvider,
-    DeliveryStatus,
-    ITrackingRecord,
+  DeliveryProvider,
+  DeliveryStatus,
+  ITrackingRecord,
 } from '../../delivery-tracker.types';
 import { ITrackerProvider } from '../tracker-provider.interface';
 import { ISpxRecord, ISpxResponse } from './spx.types';
@@ -21,10 +21,9 @@ const SPX_MILESTONE_STATUS: Record<number, DeliveryStatus> = {
   10: DeliveryStatus.RETURNED,
 };
 
-const SPX_API_URL =
-  'https://spx.vn/shipment/order/open/order/get_order_info';
+const SPX_API_URL = 'https://spx.vn/shipment/order/open/order/get_order_info';
 
-const SPX_TRACKING_URL = 'https://spx.vn/track'
+const SPX_TRACKING_URL = 'https://spx.vn/track';
 
 @Injectable()
 export class SpxProvider implements ITrackerProvider {
@@ -51,10 +50,7 @@ export class SpxProvider implements ITrackerProvider {
       `${SPX_API_URL}?spx_tn=${code}&language_code=vi`,
     );
 
-    if (
-      response.retcode !== 0 ||
-      !response.data?.sls_tracking_info?.records
-    ) {
+    if (response.retcode !== 0 || !response.data?.sls_tracking_info?.records) {
       throw new Error(response.message || 'Invalid tracking data');
     }
 

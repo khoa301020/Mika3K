@@ -1,7 +1,24 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { AttachmentBuilder, ChannelType, Client, MessageFlags, User } from 'discord.js';
-import type { ButtonContext, SlashCommandContext, TextCommandContext } from 'necord';
-import { Arguments, Button, Context, Options, Subcommand, TextCommand } from 'necord';
+import {
+  AttachmentBuilder,
+  ChannelType,
+  Client,
+  MessageFlags,
+  User,
+} from 'discord.js';
+import type {
+  ButtonContext,
+  SlashCommandContext,
+  TextCommandContext,
+} from 'necord';
+import {
+  Arguments,
+  Button,
+  Context,
+  Options,
+  Subcommand,
+  TextCommand,
+} from 'necord';
 import { AppHttpService } from '../../../shared/http';
 import { PaginationPage, PaginationService } from '../../../shared/pagination';
 import { DeliveryTrackerConstants } from '../delivery-tracker.constants';
@@ -9,7 +26,10 @@ import { DeliveryTrackerEmbeds } from '../delivery-tracker.embeds';
 import { DeliveryTrackerHelper } from '../delivery-tracker.helper';
 import { DeliveryTrackerService } from '../delivery-tracker.service';
 import { DeliveryProvider, DeliveryStatus } from '../delivery-tracker.types';
-import type { IBroadcastTarget, ITrackingRecord } from '../delivery-tracker.types';
+import type {
+  IBroadcastTarget,
+  ITrackingRecord,
+} from '../delivery-tracker.types';
 import { TrackDto, TrackInfoDto, TrackRefetchDto } from '../dto';
 import { DeliveryTrackerDocument } from '../schemas/delivery-tracker.schema';
 import { DeliveryCommandDecorator } from './decorators';
@@ -82,10 +102,11 @@ export class TrackCommands {
         0,
         DeliveryTrackerConstants.INITIAL_RECORDS_LIMIT,
       );
-      
-      const content = provider === DeliveryProvider.LEX && !result.tracker.providerMeta?.phone 
-        ? '💡 **Tip:** Add the last 4 digits of the receiver\'s phone number after the code to securely see delivery photos! (e.g. `LEXST...VN 1234`)' 
-        : undefined;
+
+      const content =
+        provider === DeliveryProvider.LEX && !result.tracker.providerMeta?.phone
+          ? "💡 **Tip:** Add the last 4 digits of the receiver's phone number after the code to securely see delivery photos! (e.g. `LEXST...VN 1234`)"
+          : undefined;
 
       await interaction.editReply({
         content,
@@ -138,7 +159,10 @@ export class TrackCommands {
       }
 
       // Split by semicolons for multi-code tracking
-      const segments = content.split(';').map((s) => s.trim()).filter(Boolean);
+      const segments = content
+        .split(';')
+        .map((s) => s.trim())
+        .filter(Boolean);
       const guildId = message.guildId || '';
 
       const createdResults: Array<{
@@ -153,9 +177,7 @@ export class TrackCommands {
       const broadcastUserIds = firstParsed.userIds;
 
       for (const segment of segments) {
-        const parsed = this.trackerHelper.parseTrackArgs(
-          segment.split(/\s+/),
-        );
+        const parsed = this.trackerHelper.parseTrackArgs(segment.split(/\s+/));
 
         // Use userIds from first segment if this segment has none
         const code = parsed.trackingCode;
@@ -182,14 +204,13 @@ export class TrackCommands {
         ];
 
         try {
-          const result =
-            await this.trackerHelper.createTrackerWithInitialFetch(
-              code,
-              provider,
-              parsed.remark,
-              message.author.id,
-              broadcastTargets,
-            );
+          const result = await this.trackerHelper.createTrackerWithInitialFetch(
+            code,
+            provider,
+            parsed.remark,
+            message.author.id,
+            broadcastTargets,
+          );
           createdResults.push(result);
         } catch (err: any) {
           await message.reply(`⚠️ ${err.message}`);
@@ -197,12 +218,15 @@ export class TrackCommands {
       }
 
       if (createdResults.length) {
-        const embeds =
-          this.trackerEmbeds.trackerCreatedEmbed(createdResults);
-          
-        const hasLexWithoutPhone = createdResults.some((r) => r.tracker.provider === DeliveryProvider.LEX && !r.tracker.providerMeta?.phone);
+        const embeds = this.trackerEmbeds.trackerCreatedEmbed(createdResults);
+
+        const hasLexWithoutPhone = createdResults.some(
+          (r) =>
+            r.tracker.provider === DeliveryProvider.LEX &&
+            !r.tracker.providerMeta?.phone,
+        );
         const content = hasLexWithoutPhone
-          ? '💡 **Tip:** You tracked a LEX package. Add the last 4 digits of the receiver\'s phone number to see the final delivery photo! (e.g. `$track LEXST...VN 1234`)'
+          ? "💡 **Tip:** You tracked a LEX package. Add the last 4 digits of the receiver's phone number to see the final delivery photo! (e.g. `$track LEXST...VN 1234`)"
           : undefined;
 
         await message.reply({ content, embeds });
@@ -245,7 +269,9 @@ export class TrackCommands {
       const content = args.join(' ').trim();
       if (!content) {
         const prefix = process.env.BOT_PREFIX || '$';
-        return message.reply(`❌ Usage: \`${prefix}refetch <CODE1> <CODE2>...\``);
+        return message.reply(
+          `❌ Usage: \`${prefix}refetch <CODE1> <CODE2>...\``,
+        );
       }
 
       const codes = content.split(/[\s,;]+/).filter(Boolean);
@@ -268,10 +294,16 @@ export class TrackCommands {
           tracker.providerMeta,
         );
 
-        const newRecords = this.trackerHelper.diffRecords(tracker.records, fetchedRecords);
+        const newRecords = this.trackerHelper.diffRecords(
+          tracker.records,
+          fetchedRecords,
+        );
 
         if (newRecords.length > 0) {
-          const status = this.trackerHelper.resolveStatus(tracker.provider, fetchedRecords);
+          const status = this.trackerHelper.resolveStatus(
+            tracker.provider,
+            fetchedRecords,
+          );
           const savedTracker = await this.trackerService.appendRecords(
             tracker.trackingCode,
             tracker.ownerId,
@@ -281,13 +313,24 @@ export class TrackCommands {
 
           if (savedTracker) {
             if (DeliveryTrackerConstants.TERMINAL_STATUSES.includes(status)) {
-              const isFailed = status === DeliveryStatus.FAILED || status === DeliveryStatus.CANCELLED;
-              await this.trackerService.markEnded(tracker.trackingCode, tracker.ownerId, isFailed);
+              const isFailed =
+                status === DeliveryStatus.FAILED ||
+                status === DeliveryStatus.CANCELLED;
+              await this.trackerService.markEnded(
+                tracker.trackingCode,
+                tracker.ownerId,
+                isFailed,
+              );
             }
           }
-          results.push(`✅ \`${tracker.trackingCode}\`: Fetched **${newRecords.length}** new update(s).`);
+          results.push(
+            `✅ \`${tracker.trackingCode}\`: Fetched **${newRecords.length}** new update(s).`,
+          );
         } else {
-          await this.trackerService.touchPolled(tracker.trackingCode, tracker.ownerId);
+          await this.trackerService.touchPolled(
+            tracker.trackingCode,
+            tracker.ownerId,
+          );
           results.push(`ℹ️ \`${tracker.trackingCode}\`: No new updates.`);
         }
       }
@@ -315,7 +358,9 @@ export class TrackCommands {
 
       if (!trackers.length) {
         await interaction.editReply({
-          embeds: [this.trackerEmbeds.trackerListEmbed(trackers, interaction.user.id)],
+          embeds: [
+            this.trackerEmbeds.trackerListEmbed(trackers, interaction.user.id),
+          ],
         });
         return;
       }
@@ -400,7 +445,11 @@ export class TrackCommands {
       }
 
       // Fetch from provider with meta (phone number enables photo access)
-      const records = await this.trackerHelper.fetchRecords(cleanCode, provider, meta);
+      const records = await this.trackerHelper.fetchRecords(
+        cleanCode,
+        provider,
+        meta,
+      );
 
       if (!records.length) {
         // LEX returns {success:true} with no data when phone is wrong
@@ -414,12 +463,15 @@ export class TrackCommands {
       }
 
       const status = this.trackerHelper.resolveStatus(provider, records);
-      const isFailed = status === DeliveryStatus.FAILED || status === DeliveryStatus.CANCELLED;
+      const isFailed =
+        status === DeliveryStatus.FAILED || status === DeliveryStatus.CANCELLED;
 
       const tempTracker = {
         trackingCode: cleanCode,
         aliasCodes: [],
-        trackingUrl: providerImpl ? providerImpl.getTrackingUrl(cleanCode, meta) : '',
+        trackingUrl: providerImpl
+          ? providerImpl.getTrackingUrl(cleanCode, meta)
+          : '',
         provider,
         remark: 'Untracked',
         ownerId: interaction.user.id,
@@ -443,7 +495,9 @@ export class TrackCommands {
           const url = latestRecord.photoUrls[i];
           if (!url?.startsWith('http')) continue;
           try {
-            const res = await this.httpService.get(url, { responseType: 'arraybuffer' });
+            const res = await this.httpService.get(url, {
+              responseType: 'arraybuffer',
+            });
             const buffer = Buffer.from(res.data);
             let ext = url.split('.').pop()?.split('?')[0];
             if (!ext || ext.length > 5) ext = 'jpg';
@@ -451,7 +505,9 @@ export class TrackCommands {
             attachments.push(new AttachmentBuilder(buffer, { name: filename }));
             if (i === 0) embed.setImage(`attachment://${filename}`);
           } catch (e) {
-            this.logger.warn(`Failed to download photo[${i}] for ${cleanCode}: ${e}`);
+            this.logger.warn(
+              `Failed to download photo[${i}] for ${cleanCode}: ${e}`,
+            );
           }
         }
       }
@@ -500,11 +556,17 @@ export class TrackCommands {
         tracker.providerMeta,
       );
 
-      const newRecords = this.trackerHelper.diffRecords(tracker.records, fetchedRecords);
+      const newRecords = this.trackerHelper.diffRecords(
+        tracker.records,
+        fetchedRecords,
+      );
       let updatedTracker = tracker;
 
       if (newRecords.length > 0) {
-        const status = this.trackerHelper.resolveStatus(tracker.provider, fetchedRecords);
+        const status = this.trackerHelper.resolveStatus(
+          tracker.provider,
+          fetchedRecords,
+        );
         const savedTracker = await this.trackerService.appendRecords(
           tracker.trackingCode,
           tracker.ownerId,
@@ -516,22 +578,41 @@ export class TrackCommands {
           updatedTracker = savedTracker;
 
           if (DeliveryTrackerConstants.TERMINAL_STATUSES.includes(status)) {
-            const isFailed = status === DeliveryStatus.FAILED || status === DeliveryStatus.CANCELLED;
-            await this.trackerService.markEnded(tracker.trackingCode, tracker.ownerId, isFailed);
+            const isFailed =
+              status === DeliveryStatus.FAILED ||
+              status === DeliveryStatus.CANCELLED;
+            await this.trackerService.markEnded(
+              tracker.trackingCode,
+              tracker.ownerId,
+              isFailed,
+            );
             updatedTracker.isEnded = true;
             updatedTracker.isFailed = isFailed;
           }
         }
         await interaction.editReply({
           content: `✅ Successfully fetched **${newRecords.length}** new update(s) for \`${tracker.trackingCode}\`.`,
-          embeds: [this.trackerEmbeds.trackerInfoEmbed(updatedTracker, updatedTracker.ownerId !== interaction.user.id)],
+          embeds: [
+            this.trackerEmbeds.trackerInfoEmbed(
+              updatedTracker,
+              updatedTracker.ownerId !== interaction.user.id,
+            ),
+          ],
         });
       } else {
         // Just touch the polled time
-        await this.trackerService.touchPolled(tracker.trackingCode, tracker.ownerId);
+        await this.trackerService.touchPolled(
+          tracker.trackingCode,
+          tracker.ownerId,
+        );
         await interaction.editReply({
           content: `ℹ️ No new updates found for \`${tracker.trackingCode}\`.`,
-          embeds: [this.trackerEmbeds.trackerInfoEmbed(tracker, tracker.ownerId !== interaction.user.id)],
+          embeds: [
+            this.trackerEmbeds.trackerInfoEmbed(
+              tracker,
+              tracker.ownerId !== interaction.user.id,
+            ),
+          ],
         });
       }
     } catch (error) {
@@ -544,9 +625,7 @@ export class TrackCommands {
 
   @Button('track_accept/:code/:ownerId')
   async onAcceptWatchalong(@Context() [interaction]: ButtonContext) {
-    const parsed = this.trackerHelper.parseButtonCustomId(
-      interaction.customId,
-    );
+    const parsed = this.trackerHelper.parseButtonCustomId(interaction.customId);
 
     if (!parsed) {
       await interaction.reply({
@@ -606,9 +685,7 @@ export class TrackCommands {
 
   @Button('track_reject/:code/:ownerId')
   async onRejectWatchalong(@Context() [interaction]: ButtonContext) {
-    const parsed = this.trackerHelper.parseButtonCustomId(
-      interaction.customId,
-    );
+    const parsed = this.trackerHelper.parseButtonCustomId(interaction.customId);
 
     if (!parsed) {
       await interaction.reply({

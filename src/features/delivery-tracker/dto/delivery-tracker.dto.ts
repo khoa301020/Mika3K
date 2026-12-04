@@ -89,7 +89,8 @@ export class TrackEditDto {
 
   @StringOption({
     name: 'value',
-    description: 'New remark text, User ID, or 4-digit phone (depends on action)',
+    description:
+      'New remark text, User ID, or 4-digit phone (depends on action)',
     required: false,
   })
   value?: string;

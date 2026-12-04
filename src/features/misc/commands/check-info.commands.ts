@@ -1,17 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { MessageFlags } from 'discord.js';
 import type {
-    SlashCommandContext,
-    TextCommandContext,
-    UserCommandContext,
+  SlashCommandContext,
+  TextCommandContext,
+  UserCommandContext,
 } from 'necord';
 import {
-    Arguments,
-    Context,
-    Options,
-    SlashCommand,
-    TextCommand,
-    UserCommand,
+  Arguments,
+  Context,
+  Options,
+  SlashCommand,
+  TextCommand,
+  UserCommand,
 } from 'necord';
 import { CheckInfoDto } from '../dto';
 import { MiscEmbeds } from '../misc.embeds';
@@ -58,8 +58,8 @@ export class CheckInfoCommands {
 
   @TextCommand({
     name: 'checkinfo',
+    aliases: ['info', 'userinfo'],
     description: 'Check user info',
-    // aliases: ['info', 'userinfo'],
   })
   async onCheckInfoText(
     @Context() [message]: TextCommandContext,
@@ -68,9 +68,7 @@ export class CheckInfoCommands {
     const mentionMatch = args[0]?.match(/^<@!?(\d+)>$/);
     const userId = mentionMatch ? mentionMatch[1] : message.author.id;
 
-    const member = await message
-      .guild!.members.fetch(userId)
-      .catch(() => null);
+    const member = await message.guild!.members.fetch(userId).catch(() => null);
     if (!member) return message.reply('❌ Invalid user');
 
     return message.reply({

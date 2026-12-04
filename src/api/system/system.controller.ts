@@ -1,12 +1,12 @@
 import {
-    Body,
-    Controller,
-    Headers,
-    HttpCode,
-    HttpStatus,
-    Logger,
-    Post,
-    UnauthorizedException,
+  Body,
+  Controller,
+  Headers,
+  HttpCode,
+  HttpStatus,
+  Logger,
+  Post,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -63,7 +63,9 @@ export class SystemController {
     }
 
     await this.cacheService.set(cacheKey, cacheValue, ttl ?? 0);
-    this.logger.log(`[Webhook] Cache updated: key="${cacheKey}", ttl=${ttl ?? 0}ms`);
+    this.logger.log(
+      `[Webhook] Cache updated: key="${cacheKey}", ttl=${ttl ?? 0}ms`,
+    );
 
     return { success: true, key: cacheKey };
   }

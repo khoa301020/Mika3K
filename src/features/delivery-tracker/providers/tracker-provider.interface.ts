@@ -1,7 +1,7 @@
 import {
-    DeliveryProvider,
-    DeliveryStatus,
-    ITrackingRecord,
+  DeliveryProvider,
+  DeliveryStatus,
+  ITrackingRecord,
 } from '../delivery-tracker.types';
 
 export interface ITrackerProvider {

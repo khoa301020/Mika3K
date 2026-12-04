@@ -79,10 +79,7 @@ export interface IStudent {
 }
 
 export type ArmorType =
-  | 'LightArmor'
-  | 'HeavyArmor'
-  | 'Unarmed'
-  | 'ElasticArmor';
+  'LightArmor' | 'HeavyArmor' | 'Unarmed' | 'ElasticArmor';
 
 export type BulletType = 'Explosion' | 'Mystic' | 'Pierce' | 'Sonic';
 
@@ -110,11 +107,7 @@ export type Equipment =
   | 'Badge';
 
 export type FavorStatType =
-  | 'AttackPower'
-  | 'MaxHP'
-  | 'DefensePower'
-  | 'HealPower'
-  | 'CriticalPoint';
+  'AttackPower' | 'MaxHP' | 'DefensePower' | 'HealPower' | 'CriticalPoint';
 
 export interface Gear {
   Released?: boolean[];
@@ -144,11 +137,7 @@ export type School =
   | 'Sakugawa';
 
 export type SchoolYear =
-  | '1st Year'
-  | '2nd Year'
-  | '3rd Year'
-  | ''
-  | 'Suspended';
+  '1st Year' | '2nd Year' | '3rd Year' | '' | 'Suspended';
 
 export interface Skill {
   SkillType: SkillType;
@@ -335,11 +324,7 @@ export interface Summon {
 }
 
 export type TacticRole =
-  | 'DamageDealer'
-  | 'Tanker'
-  | 'Supporter'
-  | 'Healer'
-  | 'Vehicle';
+  'DamageDealer' | 'Tanker' | 'Supporter' | 'Healer' | 'Vehicle';
 
 export interface Weapon {
   Name: string;
@@ -360,14 +345,4 @@ export type AdaptationType = 'Street' | 'Outdoor' | 'Indoor';
 export type StatLevelUpType = 'Standard' | 'LateBloom' | 'Premature';
 
 export type WeaponType =
-  | 'SR'
-  | 'SG'
-  | 'AR'
-  | 'MG'
-  | 'SMG'
-  | 'HG'
-  | 'GL'
-  | 'MT'
-  | 'RG'
-  | 'RL'
-  | 'FT';
+  'SR' | 'SG' | 'AR' | 'MG' | 'SMG' | 'HG' | 'GL' | 'MT' | 'RG' | 'RL' | 'FT';

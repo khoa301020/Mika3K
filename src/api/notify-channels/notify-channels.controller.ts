@@ -46,7 +46,10 @@ export class NotifyChannelsController {
     @Param('channelId') channelId: string,
     @Param('notifyType') notifyType: string,
   ) {
-    await this.notifyChannelService.disableChannel(channelId, notifyType as NotifyType);
+    await this.notifyChannelService.disableChannel(
+      channelId,
+      notifyType as NotifyType,
+    );
     return { message: 'Disabled' };
   }
 }

@@ -43,6 +43,7 @@ export class PeopleCommands {
         ],
       }));
       return this.paginationService.paginate(interaction, pages, {
+        layout: 'v2',
         ephemeral: !dto.display,
       });
     } catch (err: any) {

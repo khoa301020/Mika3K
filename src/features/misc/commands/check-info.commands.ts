@@ -15,19 +15,24 @@ import {
 } from 'necord';
 import { CheckInfoDto } from '../dto';
 import { MiscEmbeds } from '../misc.embeds';
+import { GUILD_ONLY } from '../../../shared/utils';
 
 @Injectable()
 export class CheckInfoCommands {
   constructor(private readonly miscEmbeds: MiscEmbeds) {}
 
-  @SlashCommand({ name: 'check-info', description: 'Check user info' })
+  @SlashCommand({
+    name: 'check-info',
+    description: 'Check user info',
+    contexts: GUILD_ONLY,
+  })
   async checkInfo(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: CheckInfoDto,
   ) {
     const targetUser = dto.user ?? interaction.user;
-    const member = await interaction
-      .guild!.members.fetch(targetUser.id)
+    const member = await interaction.guild?.members
+      .fetch(targetUser.id)
       .catch(() => null);
     if (!member)
       return interaction.reply({
@@ -41,9 +46,13 @@ export class CheckInfoCommands {
     });
   }
 
-  @UserCommand({ name: 'Check user info' })
+  @UserCommand({ name: 'Check user info', contexts: GUILD_ONLY })
   async checkInfoContext(@Context() [interaction]: UserCommandContext) {
-    const member = interaction.guild!.members.cache.get(interaction.targetId);
+    const member =
+      interaction.guild?.members.cache.get(interaction.targetId) ??
+      (await interaction.guild?.members
+        .fetch(interaction.targetId)
+        .catch(() => null));
     if (!member)
       return interaction.reply({
         content: '❌ User not found',
@@ -68,7 +77,10 @@ export class CheckInfoCommands {
     const mentionMatch = args[0]?.match(/^<@!?(\d+)>$/);
     const userId = mentionMatch ? mentionMatch[1] : message.author.id;
 
-    const member = await message.guild!.members.fetch(userId).catch(() => null);
+    if (!message.guild)
+      return message.reply('❌ This command only works in a server.');
+
+    const member = await message.guild.members.fetch(userId).catch(() => null);
     if (!member) return message.reply('❌ Invalid user');
 
     return message.reply({

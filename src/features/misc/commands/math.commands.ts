@@ -5,6 +5,7 @@ import { Arguments, Context, Options, SlashCommand, TextCommand } from 'necord';
 import { MathDto } from '../dto';
 import { MiscEmbeds } from '../misc.embeds';
 import { MiscService } from '../misc.service';
+import { GUILD_AND_DM } from '../../../shared/utils';
 
 @Injectable()
 export class MathCommands {
@@ -13,7 +14,11 @@ export class MathCommands {
     private readonly miscEmbeds: MiscEmbeds,
   ) {}
 
-  @SlashCommand({ name: 'math', description: 'Calculate a math expression' })
+  @SlashCommand({
+    name: 'math',
+    description: 'Calculate a math expression',
+    contexts: GUILD_AND_DM,
+  })
   async math(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: MathDto,

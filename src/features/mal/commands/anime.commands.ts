@@ -25,32 +25,35 @@ import type {
   IGenre,
 } from '../mal.types';
 
-function animeRow(isDisable = false, hasManyEpisode = false) {
+// The entity ID travels in the customId (`name/<id>`) so the buttons
+// also work on components-v2 messages, which have no embed to parse.
+// Messages sent before this change use the bare name: fall back to the embed.
+function animeRow(malId: number, isDisable = false, hasManyEpisode = false) {
   return new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
     new ButtonBuilder()
       .setLabel('👤 Characters')
       .setStyle(ButtonStyle.Primary)
-      .setCustomId('animeCharacters')
+      .setCustomId(`animeCharacters/${malId}`)
       .setDisabled(isDisable),
     new ButtonBuilder()
       .setLabel('🎞 Episodes')
       .setStyle(ButtonStyle.Primary)
-      .setCustomId('animeEpisodes')
+      .setCustomId(`animeEpisodes/${malId}`)
       .setDisabled(isDisable || !hasManyEpisode),
     new ButtonBuilder()
       .setLabel('🎼 Themes')
       .setStyle(ButtonStyle.Primary)
-      .setCustomId('animeThemes')
+      .setCustomId(`animeThemes/${malId}`)
       .setDisabled(isDisable),
     new ButtonBuilder()
       .setLabel('📊 Statistics')
       .setStyle(ButtonStyle.Primary)
-      .setCustomId('animeStatistics')
+      .setCustomId(`animeStatistics/${malId}`)
       .setDisabled(isDisable),
     new ButtonBuilder()
       .setLabel('👥 Staff')
       .setStyle(ButtonStyle.Primary)
-      .setCustomId('animeStaff')
+      .setCustomId(`animeStaff/${malId}`)
       .setDisabled(isDisable),
   );
 }
@@ -72,9 +75,9 @@ export class AnimeCommands {
     await interaction.deferReply({
       flags: isEphemeral ? [MessageFlags.Ephemeral] : [],
     });
-    const malId = interaction.message.embeds[0]?.data?.title?.match(
-      C.REGEX_GET_ID,
-    )?.[1];
+    const malId =
+      interaction.customId.split('/')[1] ??
+      interaction.message.embeds[0]?.data?.title?.match(C.REGEX_GET_ID)?.[1];
     if (!malId) {
       await interaction.editReply({ content: '❌ Could not extract ID.' });
     }
@@ -110,9 +113,12 @@ export class AnimeCommands {
         embeds: [
           this.malEmbeds.anime(anime, interaction.user, i + 1, res.data.length),
         ],
-        components: [animeRow(!anime.approved, anime.episodes > 1)],
+        components: [
+          animeRow(anime.mal_id, !anime.approved, anime.episodes > 1),
+        ],
       }));
       return this.paginationService.paginate(interaction, pages, {
+        layout: 'v2',
         ephemeral: !dto.display,
       });
     } catch (err: any) {
@@ -142,6 +148,7 @@ export class AnimeCommands {
         ],
       }));
       return this.paginationService.paginate(interaction, pages, {
+        layout: 'v2',
         ephemeral: !dto.display,
       });
     } catch (err: any) {
@@ -151,7 +158,7 @@ export class AnimeCommands {
 
   // --- Anime Button Handlers ---
 
-  @Button('animeCharacters')
+  @Button('animeCharacters{/:id}')
   async animeCharactersBtn(@Context() [interaction]: [ButtonInteraction]) {
     const { malId, isEphemeral } =
       await this.extractEntityIdFromEmbed(interaction);
@@ -174,6 +181,7 @@ export class AnimeCommands {
         };
       });
       return this.paginationService.paginate(interaction, pages, {
+        layout: 'v2',
         ephemeral: isEphemeral,
       });
     } catch (err: any) {
@@ -181,7 +189,7 @@ export class AnimeCommands {
     }
   }
 
-  @Button('animeEpisodes')
+  @Button('animeEpisodes{/:id}')
   async animeEpisodesBtn(@Context() [interaction]: [ButtonInteraction]) {
     const { malId, isEphemeral } =
       await this.extractEntityIdFromEmbed(interaction);
@@ -203,6 +211,7 @@ export class AnimeCommands {
         ],
       }));
       return this.paginationService.paginate(interaction, pages, {
+        layout: 'v2',
         ephemeral: isEphemeral,
       });
     } catch (err: any) {
@@ -210,7 +219,7 @@ export class AnimeCommands {
     }
   }
 
-  @Button('animeThemes')
+  @Button('animeThemes{/:id}')
   async animeThemesBtn(@Context() [interaction]: [ButtonInteraction]) {
     const { malId } = await this.extractEntityIdFromEmbed(interaction);
     if (!malId) return;
@@ -228,7 +237,7 @@ export class AnimeCommands {
     }
   }
 
-  @Button('animeStaff')
+  @Button('animeStaff{/:id}')
   async animeStaffBtn(@Context() [interaction]: [ButtonInteraction]) {
     const { malId, isEphemeral } =
       await this.extractEntityIdFromEmbed(interaction);
@@ -248,6 +257,7 @@ export class AnimeCommands {
         ],
       }));
       return this.paginationService.paginate(interaction, pages, {
+        layout: 'v2',
         ephemeral: isEphemeral,
       });
     } catch (err: any) {
@@ -255,7 +265,7 @@ export class AnimeCommands {
     }
   }
 
-  @Button('animeStatistics')
+  @Button('animeStatistics{/:id}')
   async animeStatisticsBtn(@Context() [interaction]: [ButtonInteraction]) {
     const { malId } = await this.extractEntityIdFromEmbed(interaction);
     if (!malId) return;

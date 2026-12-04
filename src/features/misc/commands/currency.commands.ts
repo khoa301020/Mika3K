@@ -13,6 +13,7 @@ import { CurrencyExchangeDto } from '../dto';
 import { CURRENCIES } from '../misc.constants';
 import { MiscEmbeds } from '../misc.embeds';
 import { MiscService } from '../misc.service';
+import { GUILD_AND_DM } from '../../../shared/utils';
 
 @Injectable()
 class CurrencyAutocompleteInterceptor extends AutocompleteInterceptor {
@@ -40,7 +41,11 @@ export class CurrencyCommands {
   ) {}
 
   @UseInterceptors(CurrencyAutocompleteInterceptor)
-  @SlashCommand({ name: 'currency-exchange', description: 'Currency exchange' })
+  @SlashCommand({
+    name: 'currency-exchange',
+    description: 'Currency exchange',
+    contexts: GUILD_AND_DM,
+  })
   async currencyExchange(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: CurrencyExchangeDto,

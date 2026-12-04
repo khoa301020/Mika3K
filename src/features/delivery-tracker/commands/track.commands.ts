@@ -667,7 +667,7 @@ export class TrackCommands {
         const owner = await this.client.users.fetch(parsed.ownerId);
         const remarkText = tracker ? ` (${tracker.remark})` : '';
         await owner.send(
-          `✅ **${interaction.user.tag}** accepted the watchalong for \`[${tracker?.provider || 'Unknown'}] ${parsed.code}\`${remarkText}.`,
+          `✅ **${interaction.user.username}** accepted the watchalong for \`[${tracker?.provider || 'Unknown'}] ${parsed.code}\`${remarkText}.`,
         );
       } catch {
         // Owner DM closed
@@ -714,7 +714,7 @@ export class TrackCommands {
         const remarkText = tracker ? ` (${tracker.remark})` : '';
         const providerName = tracker ? tracker.provider : 'Unknown';
         await owner.send(
-          `❌ **${interaction.user.tag}** declined the watchalong for \`[${providerName}] ${parsed.code}\`${remarkText}.`,
+          `❌ **${interaction.user.username}** declined the watchalong for \`[${providerName}] ${parsed.code}\`${remarkText}.`,
         );
       } catch {
         // Owner DM closed

@@ -18,28 +18,31 @@ import { BaService } from '../ba.service';
 import { StudentSearchDto } from '../dto';
 import type { IStudent } from '../types/student';
 
-function studentRow(hasGear: boolean) {
+// The entity ID travels in the customId (`name/<id>`) so the buttons
+// also work on components-v2 messages, which have no embed to parse.
+// Messages sent before this change use the bare name: fall back to the embed.
+function studentRow(studentId: number, hasGear: boolean) {
   return new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
     new ButtonBuilder()
       .setLabel('👤 Profile')
       .setStyle(ButtonStyle.Primary)
-      .setCustomId('studentProfile'),
+      .setCustomId(`studentProfile/${studentId}`),
     new ButtonBuilder()
       .setLabel('📊 Stats')
       .setStyle(ButtonStyle.Primary)
-      .setCustomId('studentStats'),
+      .setCustomId(`studentStats/${studentId}`),
     new ButtonBuilder()
       .setLabel('🎯 Skills')
       .setStyle(ButtonStyle.Primary)
-      .setCustomId('studentSkills'),
+      .setCustomId(`studentSkills/${studentId}`),
     new ButtonBuilder()
       .setLabel('🔫 Weapon')
       .setStyle(ButtonStyle.Primary)
-      .setCustomId('studentWeapon'),
+      .setCustomId(`studentWeapon/${studentId}`),
     new ButtonBuilder()
       .setLabel('⚙️ Gear')
       .setStyle(ButtonStyle.Primary)
-      .setCustomId('studentGear')
+      .setCustomId(`studentGear/${studentId}`)
       .setDisabled(!hasGear),
   );
 }
@@ -87,9 +90,10 @@ export class StudentCommands {
             students.length,
           ),
         ],
-        components: [studentRow(!isObjectEmpty(student.Gear))],
+        components: [studentRow(student.Id, !isObjectEmpty(student.Gear))],
       }));
       return this.paginationService.paginate(interaction, pages, {
+        layout: 'v2',
         ephemeral: !dto.display,
       });
     } catch (err: any) {
@@ -99,15 +103,17 @@ export class StudentCommands {
 
   // --- Student Button Handlers ---
 
-  @Button('studentProfile')
+  @Button('studentProfile{/:id}')
   async profileBtn(@Context() [interaction]: [ButtonInteraction]) {
     const isEphemeral = interaction.message.flags.has(MessageFlags.Ephemeral);
     await interaction.deferReply({
       flags: isEphemeral ? [MessageFlags.Ephemeral] : [],
     });
-    const id = interaction.message.embeds[0]?.data?.description?.match(
-      C.REGEX_GET_ID,
-    )?.[1];
+    const id =
+      interaction.customId.split('/')[1] ??
+      interaction.message.embeds[0]?.data?.description?.match(
+        C.REGEX_GET_ID,
+      )?.[1];
     if (!id)
       return interaction.editReply({ content: '❌ Could not extract ID.' });
     try {
@@ -131,15 +137,17 @@ export class StudentCommands {
     }
   }
 
-  @Button('studentStats')
+  @Button('studentStats{/:id}')
   async statsBtn(@Context() [interaction]: [ButtonInteraction]) {
     const isEphemeral = interaction.message.flags.has(MessageFlags.Ephemeral);
     await interaction.deferReply({
       flags: isEphemeral ? [MessageFlags.Ephemeral] : [],
     });
-    const id = interaction.message.embeds[0]?.data?.description?.match(
-      C.REGEX_GET_ID,
-    )?.[1];
+    const id =
+      interaction.customId.split('/')[1] ??
+      interaction.message.embeds[0]?.data?.description?.match(
+        C.REGEX_GET_ID,
+      )?.[1];
     if (!id)
       return interaction.editReply({ content: '❌ Could not extract ID.' });
     try {
@@ -154,15 +162,17 @@ export class StudentCommands {
     }
   }
 
-  @Button('studentSkills')
+  @Button('studentSkills{/:id}')
   async skillsBtn(@Context() [interaction]: [ButtonInteraction]) {
     const isEphemeral = interaction.message.flags.has(MessageFlags.Ephemeral);
     await interaction.deferReply({
       flags: isEphemeral ? [MessageFlags.Ephemeral] : [],
     });
-    const id = interaction.message.embeds[0]?.data?.description?.match(
-      C.REGEX_GET_ID,
-    )?.[1];
+    const id =
+      interaction.customId.split('/')[1] ??
+      interaction.message.embeds[0]?.data?.description?.match(
+        C.REGEX_GET_ID,
+      )?.[1];
     if (!id)
       return interaction.editReply({ content: '❌ Could not extract ID.' });
     try {
@@ -225,15 +235,17 @@ export class StudentCommands {
     }
   }
 
-  @Button('studentWeapon')
+  @Button('studentWeapon{/:id}')
   async weaponBtn(@Context() [interaction]: [ButtonInteraction]) {
     const isEphemeral = interaction.message.flags.has(MessageFlags.Ephemeral);
     await interaction.deferReply({
       flags: isEphemeral ? [MessageFlags.Ephemeral] : [],
     });
-    const id = interaction.message.embeds[0]?.data?.description?.match(
-      C.REGEX_GET_ID,
-    )?.[1];
+    const id =
+      interaction.customId.split('/')[1] ??
+      interaction.message.embeds[0]?.data?.description?.match(
+        C.REGEX_GET_ID,
+      )?.[1];
     if (!id)
       return interaction.editReply({ content: '❌ Could not extract ID.' });
     try {
@@ -248,15 +260,17 @@ export class StudentCommands {
     }
   }
 
-  @Button('studentGear')
+  @Button('studentGear{/:id}')
   async gearBtn(@Context() [interaction]: [ButtonInteraction]) {
     const isEphemeral = interaction.message.flags.has(MessageFlags.Ephemeral);
     await interaction.deferReply({
       flags: isEphemeral ? [MessageFlags.Ephemeral] : [],
     });
-    const id = interaction.message.embeds[0]?.data?.description?.match(
-      C.REGEX_GET_ID,
-    )?.[1];
+    const id =
+      interaction.customId.split('/')[1] ??
+      interaction.message.embeds[0]?.data?.description?.match(
+        C.REGEX_GET_ID,
+      )?.[1];
     if (!id)
       return interaction.editReply({ content: '❌ Could not extract ID.' });
     try {

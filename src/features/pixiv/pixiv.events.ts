@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Context, On } from 'necord';
 import type { ContextOf } from 'necord';
-import { ChannelType, Client } from 'discord.js';
+import { ChannelType, Client, MessageFlags } from 'discord.js';
 import { AppHttpService } from '../../shared/http';
 import { PixivConstants } from './pixiv.constants';
-import { PixivIllustListEmbeds } from './pixiv.embeds';
+import { PixivIllustMessage } from './pixiv.embeds';
 import type { IPixivIllustResponse } from './types';
 
 @Injectable()
@@ -64,7 +64,8 @@ export class PixivEvents {
       await message.suppressEmbeds(true).catch(() => {});
 
       await message.reply({
-        embeds: [...PixivIllustListEmbeds(illustRes.illust, this.client)],
+        components: PixivIllustMessage(illustRes.illust, this.client),
+        flags: MessageFlags.IsComponentsV2,
         allowedMentions: { repliedUser: false },
       });
     } catch (err) {

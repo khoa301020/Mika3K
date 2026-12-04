@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { ModalSubmitInteraction } from 'discord.js';
 import {
-  ActionRowBuilder,
   APIEmbed,
+  LabelBuilder,
   MessageFlags,
   ModalBuilder,
   TextInputBuilder,
@@ -25,6 +25,8 @@ import {
 import { AppCacheService } from '../../../shared/cache';
 import { CreateQuoteDto, EditQuoteDto, QuoteIdDto } from '../dto';
 import { QuoteService } from '../quote.service';
+import { GUILD_ONLY } from '../../../shared/utils';
+import { v2PlainText } from '../../../shared/components-v2';
 
 @Injectable()
 export class QuoteManagementCommands {
@@ -35,7 +37,11 @@ export class QuoteManagementCommands {
 
   // --- Create ---
 
-  @SlashCommand({ name: 'quote-create', description: 'Create a new quote' })
+  @SlashCommand({
+    name: 'quote-create',
+    description: 'Create a new quote',
+    contexts: GUILD_ONLY,
+  })
   async createQuote(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: CreateQuoteDto,
@@ -103,7 +109,11 @@ export class QuoteManagementCommands {
 
   // --- Edit ---
 
-  @SlashCommand({ name: 'quote-edit', description: 'Edit a quote' })
+  @SlashCommand({
+    name: 'quote-edit',
+    description: 'Edit a quote',
+    contexts: GUILD_ONLY,
+  })
   async editQuote(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: EditQuoteDto,
@@ -156,7 +166,11 @@ export class QuoteManagementCommands {
 
   // --- Delete ---
 
-  @SlashCommand({ name: 'quote-delete', description: 'Delete a quote' })
+  @SlashCommand({
+    name: 'quote-delete',
+    description: 'Delete a quote',
+    contexts: GUILD_ONLY,
+  })
   async deleteQuote(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: QuoteIdDto,
@@ -194,7 +208,11 @@ export class QuoteManagementCommands {
 
   // --- Publish ---
 
-  @SlashCommand({ name: 'quote-publish', description: 'Publish your quote' })
+  @SlashCommand({
+    name: 'quote-publish',
+    description: 'Publish your quote',
+    contexts: GUILD_ONLY,
+  })
   async publishQuote(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: QuoteIdDto,
@@ -234,6 +252,7 @@ export class QuoteManagementCommands {
 
   @SlashCommand({
     name: 'quote-private',
+    contexts: GUILD_ONLY,
     description: 'Make your quote private',
   })
   async privateQuote(
@@ -273,9 +292,15 @@ export class QuoteManagementCommands {
 
   // --- Context Menu: Save Quote ---
 
-  @MessageCommand({ name: 'Quote this message' })
+  @MessageCommand({ name: 'Quote this message', contexts: GUILD_ONLY })
   async saveQuoteContextMenu(@Context() [interaction]: MessageCommandContext) {
-    const message = interaction.targetMessage;
+    // A forwarded message has empty content/embeds; the forwarded payload
+    // lives in its message snapshot.
+    const target = interaction.targetMessage;
+    const message = target.messageSnapshots.first() ?? target;
+    // Components-v2 messages (e.g. the bot's own cards) have no content:
+    // quote the text of their Text Displays instead.
+    const text = message.content || v2PlainText(message.components ?? []);
     const embeds: APIEmbed[] = message.embeds.map((embed) => embed.toJSON());
 
     const modal = new ModalBuilder()
@@ -286,20 +311,18 @@ export class QuoteManagementCommands {
 
     const remarkInput = new TextInputBuilder()
       .setCustomId('remarkField')
-      .setLabel('Remark (no space and special characters)')
       .setRequired(true)
       .setStyle(TextInputStyle.Short)
       .setPlaceholder('Enter quote remark');
 
     const contentInput = new TextInputBuilder()
       .setCustomId('contentField')
-      .setLabel(
-        `Content${embeds.length > 0 ? ' (optional because embeds exist)' : ''}`,
-      )
       .setRequired(embeds.length === 0)
       .setStyle(TextInputStyle.Paragraph)
       .setValue(
-        `${message.content} ${message.attachments.map((a) => a.url).join(', ')}`.trim(),
+        `${text} ${message.attachments.map((a) => a.url).join(', ')}`
+          .trim()
+          .slice(0, 4000),
       );
 
     await this.cacheService.set(
@@ -308,9 +331,20 @@ export class QuoteManagementCommands {
       10 * 60,
     );
 
-    modal.addComponents(
-      new ActionRowBuilder<TextInputBuilder>().addComponents(remarkInput),
-      new ActionRowBuilder<TextInputBuilder>().addComponents(contentInput),
+    // Label-wrapped inputs: Discord deprecated ActionRow + TextInput in modals.
+    const contentLabel = new LabelBuilder()
+      .setLabel('Content')
+      .setTextInputComponent(contentInput);
+    if (embeds.length > 0) {
+      contentLabel.setDescription('Optional because embeds exist');
+    }
+
+    modal.addLabelComponents(
+      new LabelBuilder()
+        .setLabel('Remark')
+        .setDescription('No spaces or special characters')
+        .setTextInputComponent(remarkInput),
+      contentLabel,
     );
 
     await interaction.showModal(modal);

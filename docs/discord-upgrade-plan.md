@@ -78,7 +78,7 @@ Sources: [change log](https://docs.discord.com/developers/change-log) ✅, [API 
 
 - **7.1.1 is latest** (2026-10-28). ✅ [releases](https://github.com/necordjs/necord/releases) / [CHANGELOG](https://github.com/necordjs/necord/blob/master/CHANGELOG.md)
   - 7.0.0 (2026-09-01): the only breaking change listed is "Necord is now distributed as ESM." (build moved to ESM, vitest, oxlint).
-  - 7.1.0: user primary-guild add/remove events; fix for update events firing on unrelated changes. 7.1.1: empty changelog entry ⚠️ content unknown.
+  - 7.1.0: user primary-guild add/remove events; fix for update events firing on unrelated changes. 7.1.1: empty changelog entry, published one minute after 7.1.0 ⚠️ content unknown, and there is no upstream source to settle it (accepted as unknowable).
   - 6.14.0: text-command `aliases` (we rely on this). 6.13.0: TypeScript 6. 6.12.0: scoped custom listeners. 6.11.1: `ready` → `clientReady`.
 - **No release adds components-v2 decorators, modal label decorators, polls, entitlements or contexts.** Necord passes command metadata straight through: `RootCommandMeta = { guilds?: Snowflake[] } & ChatInputApplicationCommandData` 🔎 (`necord/dist/commands/slash-commands/slash-command.discovery.d.ts:4`). So `contexts` / `integrationTypes` already work in `@SlashCommand(...)` on 6.14 🔎, and components v2 need no Necord support because they are discord.js payloads. Interactions from v2 buttons and selects still route through `@Button` / `@StringSelect`. Modal fields wrapped in a Label: whether `@Fields`/`ModalContext` read them on 6.14 is ⚠️ untested; `interaction.fields.getTextInputValue()` in discord.js 14.26+ should work.
 - **discord.js v15**: Necord 7.1.1 still declares `peer discord.js ^14.0.1` 🔎. Necord has **no v15 support yet** ⚠️ (no release or doc mentions it).
@@ -93,7 +93,7 @@ Sources: [change log](https://docs.discord.com/developers/change-log) ✅, [API 
 - **Jest can load ESM-only v12 packages only on Node ≥ 24.9** (else `ERR_REQUIRE_ASYNC_MODULE`); Vitest is suggested.
 - Other: `@Optional()` no longer inherited by redeclared constructors; lifecycle hook ordering changed; `@nestjs/config` Joi needs v18+ (we have `joi ^18.0.2` ✔); webpack deprecated for Rspack. Express 5 status ⚠️ not stated on the page.
 
-**This changes the HANDOFF §4.4 conclusion.** The earlier attempt treated "Necord 7 is ESM" as "the app must become ESM". Nest's own guide says a CJS app can consume ESM-only v12 packages via `require(esm)`. That makes a **CJS-preserving** Nest 12 + Necord 7 upgrade plausible, but it is ⚠️ **unverified for Necord 7**. It fails if any module in the graph uses top-level await (`ERR_REQUIRE_ASYNC_MODULE`), and TypeScript needs `module: nodenext` (we already have it, `tsconfig.json:3`) to type-check `import` of ESM-only packages from CJS. Phase 3 starts with a spike for this reason.
+**This changes the HANDOFF §4.4 conclusion.** The earlier attempt treated "Necord 7 is ESM" as "the app must become ESM". Nest's own guide says a CJS app can consume ESM-only v12 packages via `require(esm)`. **Measured 2026-12-04 (§8):** from a plain CommonJS script on Node 24.14.1, `require('@nestjs/core')` 12.6.3, `require('necord')` 7.1.1 and `require('discord.js')` 15.0.0-dev all succeed, and `NestFactory.createApplicationContext` with `NecordModule.forRoot(...)` gets through DI all the way to the gateway login (fails with `TokenInvalid` because the token was fake). So the **CJS-preserving path works at the package level** 🔎. Not yet checked: the TypeScript side (`module: nodenext` is already set, `tsconfig.json:3`, but the discord.js `.d.mts`/`.d.ts` typing split from HANDOFF §4.4 may still need the `paths` pin) and our other `@nestjs/*` satellites on v12.
 
 ---
 
@@ -130,7 +130,7 @@ Searched `src/` only (`legacy/` is excluded from the build in `tsconfig.json`).
 | Item | Status upstream | Us |
 |---|---|---|
 | `username#discriminator` display | Discriminators are `0` for migrated users | **Affects us**: `src/features/nhentai/nhentai.events.ts:39` |
-| `User#tag` | Still present in 14.28 and returns plain `username` for migrated users 🔎; v15 status ⚠️ | **Affects us (cosmetic, low)**: `src/api/health/health.service.ts:36`, `src/features/delivery-tracker/commands/track-edit.commands.ts:76`, `:125`, `track.commands.ts:670`, `:717`, `delivery-tracker.helper.ts:331`, `:354`, `:370`, `:384`, `:393`. Prefer `displayName` for user-facing text |
+| `User#tag` | Still present in 14.28; the getter returns plain `username` when `discriminator` is `'0'`/`'0000'` (`discord.js/src/structures/User.js:327-333`) 🔎, so `.tag` itself never printed `#0`, the hand-built footer did. Treated as on its way out for v15 (guide silent ⚠️) | **Fixed in Phase 0** → `.username` at `src/api/health/health.service.ts:36`, `src/features/delivery-tracker/commands/track-edit.commands.ts:76`, `:125`, `track.commands.ts:670`, `:717`, `delivery-tracker.helper.ts:331`, `:354`, `:370`, `:384`, `:393` |
 | OAuth DTO `discriminator: '0'` | — | `src/api/auth/auth.service.ts:23`, `:123`. Internal shape only, not used |
 | `fetchReply` | Deprecated in 14.x 🔎, removed in v15 ✅ | **Affects us**: `src/shared/pagination/pagination.service.ts:83`, `src/features/minigames/commands/jankenpon.commands.ts:65` |
 | `ephemeral` reply option | Removed in v15 ✅ | **Not used.** Every `ephemeral:` hit in `src/` is our own `PaginationOptions.ephemeral` (`pagination.service.ts:26`, `:42`), translated to `MessageFlags.Ephemeral` at `:57` and `:82`. All `deferReply` calls already use `flags` |
@@ -158,7 +158,9 @@ Ordered by risk, lowest first. Each phase is a separate PR and a separate Render
 
 ---
 
-### Phase 0: Hygiene on the current stack (no dependency changes)
+### Phase 0: Hygiene on the current stack (no dependency changes). ✅ Implemented in commit `b983550`
+
+Done: nhentai footer, `.tag` → `.username` (10 sites), pagination `withResponse` + menu fallback to buttons above 25 pages, jankenpon `fetchReply` removed, quote modal on `LabelBuilder`, Dockerfile pinned to `node:24-alpine` (the floating `lts` tag now resolves to Node 26 "Lithium", LTS since Oct 2026 per [nodejs.org/dist/index.json](https://nodejs.org/dist/index.json); local dev runs Node 24). `tsc --noEmit` and ESLint are clean. **The manual Discord checklist below has not been run yet.**
 
 - **Scope**: fix the deprecated usages that exist today.
   - `nhentai.events.ts:39`: drop `#discriminator`.
@@ -169,7 +171,7 @@ Ordered by risk, lowest first. Each phase is a separate PR and a separate Render
 - **Breaking changes**: none for users. The modal looks slightly different (label and description).
 - **Files**: 4–6 files listed above.
 - **Effort**: 1–2 h.
-- **Memory/CPU**: none.
+- **Memory/CPU**: none. No dependency changes; `withResponse` returns the same `Message` object `fetchReply` did. The Node 26 → 24 pin (if prod had picked up 26) may shift baseline RSS slightly either way ⚠️; compare `/api/health` `memory.rss` before and after deploy.
 - **Manual Discord checklist**:
   - [ ] `/nhentai` gallery card (and the auto-embed on a pasted code): footer shows the plain username.
   - [ ] Paginated command in button mode (`/mal anime` search, `/buruaka student`): first/prev/next/last/exit work; ephemeral and public variants both work.
@@ -219,7 +221,7 @@ Ordered by risk, lowest first. Each phase is a separate PR and a separate Render
 ### Phase 3: NestJS 11 → 12 + Necord 6.14 → 7.1, keeping CommonJS (dependency upgrade)
 
 - **Why now (or why not)**: gains are small: Necord 7.1 only adds primary-guild events and an update-event fix ✅. The value is staying on maintained majors, since NestJS 11 is now the `legacy` tag 🔎. Risk is medium/high because of ESM interop. **Recommend doing it only after Phases 0–2, and only after a timed spike.**
-- **Spike first (≤ ½ day)**: on a branch, bump `@nestjs/*` to 12 and `necord` to 7.1.1, **keep `"type": "commonjs"`**, run `npm run build && node dist/main` on Node 24. Pass criteria: the app boots, logs in, and registers commands. If it fails with `ERR_REQUIRE_ESM` / `ERR_REQUIRE_ASYNC_MODULE` or extensionless-import resolution errors, fall back to the full ESM conversion described in HANDOFF §4.4 (`"type": "module"`, `.js` import suffixes, Jest → Vitest, `paths` pin for `discord.js` typings), and re-estimate.
+- **Spike first (≤ ½ day)**: the runtime half already passed (§8: Nest 12 + Necord 7 load via `require()` and bootstrap). Remaining: on a branch, bump **all** `@nestjs/*` to 12 and `necord` to 7.1.1, **keep `"type": "commonjs"`**, then `npm run build && node dist/main` on Node 24 with a **dev bot token** (never the prod token: two sessions on one token would both answer every command). Pass criteria: `tsc` compiles (add the `paths` pin for `discord.js` typings if needed), the app boots, logs in and registers commands. Fall back to the full ESM conversion in HANDOFF §4.4 only if `tsc` can't be satisfied.
 - **Breaking changes** ✅ [Nest migration guide](https://docs.nestjs.com/migration-guide):
   - All `@nestjs/*` packages must move together: core, common, platform-express, config, mongoose, swagger, schedule, axios, cache-manager, jwt, passport, event-emitter, websockets, platform-socket.io. ⚠️ v12-compatible versions of each satellite package not checked individually.
   - `@nestjs/cli`/`schematics` 12 need **TypeScript 6** and Node ≥ 22.22.3 / 24.15 for the CLI.
@@ -228,7 +230,7 @@ Ordered by risk, lowest first. Each phase is a separate PR and a separate Render
   - Necord 7: ESM distribution only ✅. No decorator renames are listed ✅, but 7.1.1's changelog is empty ⚠️.
 - **Files**: `package.json`, `package-lock.json`, `tsconfig*.json`, `nest-cli.json`, `eslint.config.mjs`, `Dockerfile` (Node 24), possibly every `import` if the ESM fallback is needed (~224 `.ts` files).
 - **Effort**: CJS path 0.5–1 day; ESM fallback 2–3 days.
-- **Memory/CPU** ⚠️ unmeasured: `require(esm)` adds no runtime layer, but ESM module records can raise baseline heap a little; Nest 12's ESM build may also change startup time on 0.1 CPU. Measure idle RSS and boot-to-ready time before and after; abort if idle RSS rises by more than ~30 MB (headroom is under 200 MB).
+- **Memory/CPU** (measured, §8): Nest 12 + Necord 7 vs Nest 11 + Necord 6, both on discord.js 14.28.1: **+1.2 MB RSS** (127.7 vs 126.5 MB median), heap used −0.2 MB. Negligible against ~200 MB headroom. Still re-check idle RSS and boot-to-ready time on Render after deploy (0.1 CPU makes boot time the more likely regression ⚠️ not measured); abort if idle RSS rises by more than ~30 MB.
 - **Manual checklist**:
   - [ ] Cold boot on Render reaches `clientReady` and `/api/health` returns ready; record boot time and idle RSS.
   - [ ] Full Phase 1 command smoke test (all groups, context menus, text commands with aliases).
@@ -252,7 +254,7 @@ Ordered by risk, lowest first. Each phase is a separate PR and a separate Render
 - **Breaking changes**: see §1.2. Per the audit, the surface in this repo is small (2 hard hits plus Phase 0 leftovers), thanks to Phase 0.
 - **Files**: `package.json`, lockfile, `health.service.ts`, `currency.commands.ts`, `pagination.service.ts`, `Dockerfile`.
 - **Effort**: 2–4 h of code once unblocked, plus a soak period.
-- **Memory/CPU** ⚠️: new `@discordjs/ws` 3 / `undici` 8 stack; unmeasured. Watch idle RSS and gateway reconnect behaviour over a full Render sleep/wake cycle.
+- **Memory/CPU** (measured at load time, §8): discord.js 15.0.0-dev vs 14.28.1: **+2.1 MB RSS** (89.0 vs 86.9 MB), heap used +0.4 MB; V8 reserves +17 MB more heap (`heapTotal` 52 vs 35 MB) but little of it is touched. v15 also loads via `require()` from CJS. **Not measured:** steady state with a live gateway session (caches, `@discordjs/ws` 3, `undici` 8). Watch idle RSS and gateway reconnects over a full Render sleep/wake cycle.
 - **Manual checklist**: the Phase 3 list, plus:
   - [ ] Gateway reconnect after a Render spin-down and keep-alive wake.
   - [ ] `/api/health` latency field populated.
@@ -262,8 +264,8 @@ Ordered by risk, lowest first. Each phase is a separate PR and a separate Render
 
 ## 6. Top risks
 
-1. **ESM interop in Phase 3.** `require(esm)` of Necord 7 / Nest 12 from our CJS build is unverified; failure means a 2–3 day full ESM conversion touching ~224 files. Mitigation: time-boxed spike, isolated PR.
-2. **Memory headroom on Render free.** ~315 MB idle of 512 MB. Nest 12 ESM, discord.js 15's new WS stack and any media-heavy v2 features (20 MiB uploads) can each push RSS. Mitigation: measure idle RSS before and after every phase; abort threshold ~+30 MB.
+1. **ESM interop in Phase 3 (reduced).** Runtime `require()` of Nest 12 / Necord 7 from CJS now works (§8). What's left is TypeScript type resolution and the `@nestjs/*` satellite packages; worst case is still a 2–3 day ESM conversion. Mitigation: time-boxed spike with a dev token, isolated PR.
+2. **Memory headroom on Render free.** ~315 MB idle of 512 MB. The framework/library upgrades themselves cost little at load time (+1.2 MB and +2.1 MB, §8). The real risks are untested live-gateway behaviour in discord.js 15 and media-heavy v2 features (20 MiB uploads buffered in memory). Mitigation: compare `/api/health` RSS before and after every phase; abort threshold ~+30 MB.
 3. **Necord lags discord.js v15.** No Necord release supports v15 yet; forcing it would break peer deps and decorators. Mitigation: Phase 4 stays blocked; Phases 0–2 already deliver the new Discord features on v14.
 4. **Command registration churn (Phase 1/2).** Changing `contexts` re-registers global commands; a mistake hides commands from users, and propagation may lag. Mitigation: test on a dev bot or with `guilds:` scoping first.
 5. **Components v2 is one-way per message** and drops `content`/`embeds`; per-client rendering differs. Mitigation: per-feature opt-in, test on mobile and desktop, keep the embed path.
@@ -274,7 +276,28 @@ Smaller: the floating `node:lts-alpine` base can jump Node majors silently; dupl
 
 **Phase 0 together with the Docker Node pin from Phase 1.** It needs no dependency changes, takes about two hours, removes every v15-removed API we use except two one-liners, and fixes a visible bug (`name#0` in nhentai footers). Then do Phase 1 (contexts, which also fixes the `/check-info` DM crash), and Phase 2 at leisure. Schedule the Phase 3 spike separately. Leave Phase 4 parked until Necord ships v15 support.
 
-## 8. Sources
+## 8. Memory benchmark (2026-12-04)
+
+**Method.** Four isolated installs (`npm i --ignore-scripts`):
+- (a) `discord.js@14.28.1`
+- (b) `discord.js@15.0.0-dev.1796299384`
+- (c) `@nestjs/core@11.2.12` + `necord@6.14.0` + `discord.js@14.28.1`
+- (d) `@nestjs/core@12.6.3` + `necord@7.1.1` + `discord.js@14.28.1`
+
+A CommonJS script loaded each stack with `require()`, built a `Client` with the production options from `src/core/bot/bot.module.ts` (same intents, partials, cache limits and sweepers), and for (c)/(d) bootstrapped `NestFactory.createApplicationContext` with `NecordModule.forRoot(...)` up to the gateway login. A fake token was used, so login fails with `TokenInvalid`. Memory was read with `process.memoryUsage()` after two forced GCs (`--expose-gc`). Three runs each; medians below. Node 24.14.1 on Windows 11. On exit, Windows printed a libuv `UV_HANDLE_CLOSING` assertion after `process.exit` in the Nest runs; it happened after measurement and did not affect results.
+
+| Stack | Point measured | RSS (MB) | heapUsed (MB) | heapTotal (MB) |
+|---|---|---|---|---|
+| (a) discord.js 14.28.1 | Client constructed | 86.9 | 17.2 | 34.7 |
+| (b) discord.js 15-dev | Client constructed | 89.0 | 17.6 | 52.1 |
+| (c) Nest 11 + Necord 6.14 | app context bootstrapped | 126.5 | 26.6 | 61.3 |
+| (d) Nest 12 + Necord 7.1.1 | app context bootstrapped | 127.7 | 26.4 | 61.4 |
+
+Baseline (empty Node process): ~47.2 MB RSS. All four stacks loaded with plain `require()`; no `ERR_REQUIRE_ESM` / `ERR_REQUIRE_ASYNC_MODULE`.
+
+**Limits.** This measures load and bootstrap cost, not steady state: no live gateway session, no guild/member/message caches, and none of our other modules (Mongoose, Swagger, socket.io, feature services). Those parts are the same across the compared stacks, except that discord.js 15's gateway and REST internals differ at runtime, which this cannot show. Phase 0 changes no dependencies, so it was not benchmarked. A full-app measurement needs a dev bot token and a dev MongoDB; with the prod token, the bot would answer twice.
+
+## 9. Sources
 
 - Discord: [change log](https://docs.discord.com/developers/change-log) · [API reference/versioning](https://docs.discord.com/developers/reference) · [components reference](https://docs.discord.com/developers/components/reference)
 - discord.js: [GitHub releases](https://github.com/discordjs/discord.js/releases) · [releases p.2](https://github.com/discordjs/discord.js/releases?page=2) · [v15 guide (source)](https://raw.githubusercontent.com/discordjs/discord.js/main/apps/guide/content/docs/v15/index.mdx) · [main docs](https://discord.js.org/docs/packages/discord.js/main) · [package.json on main](https://raw.githubusercontent.com/discordjs/discord.js/main/packages/discord.js/package.json) · [npm versions](https://www.npmjs.com/package/discord.js?activeTab=versions)

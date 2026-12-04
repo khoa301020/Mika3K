@@ -1,42 +1,29 @@
 ## build runner
-FROM node:lts-alpine as build-runner
+FROM node:lts-alpine AS build-runner
 
-# Set temp directory
 WORKDIR /tmp/app
 
-# Move package.json
-COPY package.json ./
+# Deterministic install from the lockfile
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 
-# Update npm
-RUN npm install -g npm@latest
-
-# Install dependencies
-RUN npm install
-
-# Move source files
 COPY src ./src
 COPY nest-cli.json tsconfig.build.json tsconfig.json ./
-
-# Build project
 RUN npm run build
 
 ## production runner
-FROM node:lts-alpine as prod-runner
+FROM node:lts-alpine AS prod-runner
 
-# Set work directory
+ENV NODE_ENV=production
 WORKDIR /app
 
-# Copy package.json
-COPY --from=build-runner /tmp/app/package.json ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
-# Update npm
-RUN npm install -g npm@latest
-
-# Install dependencies
-RUN npm install --omit=dev
-
-# Move build files
 COPY --from=build-runner /tmp/app/dist ./dist
+
+# Run as the unprivileged user shipped with the node image
+USER node
 
 # Start bot
 CMD [ "node", "dist/main.js" ]

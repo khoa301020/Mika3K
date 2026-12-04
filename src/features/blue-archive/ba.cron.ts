@@ -25,8 +25,12 @@ export class BaCronService {
     void this.cacheService.set('BA_init', true);
   }
 
+  private isRunning = false;
+
   @Cron('0 0 * * * *') // Every hour
   async checkSchaleDBUpdate() {
+    if (this.isRunning) return;
+    this.isRunning = true;
     try {
       const { data } = await this.httpService.get(
         'https://api.github.com/repos/lonqie/SchaleDB/branches/main',
@@ -70,9 +74,9 @@ export class BaCronService {
           iconURL: this.client.user?.avatarURL() ?? undefined,
         });
 
-      const channels = await this.notifyModel.find({
-        notifyType: C.BA_SCHALEDB_UPDATE,
-      });
+      const channels = await this.notifyModel
+        .find({ notifyType: C.BA_SCHALEDB_UPDATE })
+        .lean();
       for (const ch of channels) {
         try {
           const channel = this.client.channels.cache.get(ch.channelId) as
@@ -87,6 +91,8 @@ export class BaCronService {
       this.logger.log(`SchaleDB updated to [${sha}]`);
     } catch (err: any) {
       this.logger.error(`SchaleDB check failed: ${err.message}`);
+    } finally {
+      this.isRunning = false;
     }
   }
 

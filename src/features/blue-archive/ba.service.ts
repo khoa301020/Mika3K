@@ -18,6 +18,7 @@ import type { IFurniture } from './types/furniture';
 import { datetimeConverter } from '../../shared/utils';
 
 // Helper to create a passthrough schema (strict: false accepts any data)
+const BULK_CHUNK_SIZE = 500;
 const anySchema = () => new Schema({}, { strict: false });
 
 @Injectable()
@@ -96,7 +97,11 @@ export class BaService implements OnModuleInit {
     dataPath?: string,
   ) {
     const response = await this.httpService.get(url);
-    let items = response.data;
+    await this.importItems(response.data, modelName, dataPath);
+  }
+
+  private async importItems(data: any, modelName: string, dataPath?: string) {
+    let items = data;
     if (dataPath) items = items[dataPath];
     if (!Array.isArray(items)) items = Object.values(items);
     const count = await this.upsertMany(
@@ -118,16 +123,20 @@ export class BaService implements OnModuleInit {
     filterOf: (doc: T) => Record<string, unknown>,
   ): Promise<number> {
     if (docs.length === 0) return 0;
-    await model.bulkWrite(
-      docs.map((doc) => ({
-        updateOne: {
-          filter: filterOf(doc),
-          update: { $set: doc },
-          upsert: true,
-        },
-      })),
-      { ordered: false },
-    );
+    // Chunked so the op array stays small, yielding to the event loop between batches.
+    for (let i = 0; i < docs.length; i += BULK_CHUNK_SIZE) {
+      await model.bulkWrite(
+        docs.slice(i, i + BULK_CHUNK_SIZE).map((doc) => ({
+          updateOne: {
+            filter: filterOf(doc),
+            update: { $set: doc },
+            upsert: true,
+          },
+        })),
+        { ordered: false },
+      );
+      await new Promise((resolve) => setImmediate(resolve));
+    }
     return docs.length;
   }
 
@@ -141,26 +150,26 @@ export class BaService implements OnModuleInit {
       () => this.fetchAndImport(C.EQUIPMENT_DATA_URL, 'Equipments'),
       () => this.fetchAndImport(C.FURNITURE_DATA_URL, 'Furnitures'),
       () => this.fetchAndImport(C.ITEMS_DATA_URL, 'Items'),
-      () => this.fetchAndImport(C.RAIDS_DATA_URL, 'Raids', 'Raid'),
       () => this.fetchAndImport(C.SUMMONS_DATA_URL, 'Summons'),
-      () => this.syncRaidSeasons(),
-      () => this.syncTimeAttacks(),
-      () => this.fetchAndImport(C.RAIDS_DATA_URL, 'WorldRaids', 'WorldRaid'),
-      () =>
-        this.fetchAndImport(
-          C.RAIDS_DATA_URL,
-          'MultiFloorRaids',
-          'MultiFloorRaid',
-        ),
+      () => this.syncRaidsData(),
     ];
     for (const task of tasks) {
       await task();
     }
   }
 
-  private async syncRaidSeasons() {
-    const response = await this.httpService.get(C.RAIDS_DATA_URL);
-    const raidSeasons: IRaidSeason[] = response.data.RaidSeasons;
+  /** The raids payload is large: fetch it once and release it when done. */
+  private async syncRaidsData() {
+    const { data } = await this.httpService.get(C.RAIDS_DATA_URL);
+    await this.importItems(data, 'Raids', 'Raid');
+    await this.syncRaidSeasons(data);
+    await this.syncTimeAttacks(data);
+    await this.importItems(data, 'WorldRaids', 'WorldRaid');
+    await this.importItems(data, 'MultiFloorRaids', 'MultiFloorRaid');
+  }
+
+  private async syncRaidSeasons(data: any) {
+    const raidSeasons: IRaidSeason[] = data.RaidSeasons;
     const seasons: Season[] = raidSeasons
       .map((rs: IRaidSeason, index: number) =>
         rs.Seasons.map((s: Season) => {
@@ -181,9 +190,7 @@ export class BaService implements OnModuleInit {
     await this.cacheService.set('BA_RaidSeasonsCount', count);
   }
 
-  private async syncTimeAttacks() {
-    const response = await this.httpService.get(C.RAIDS_DATA_URL);
-    const raids = response.data;
+  private async syncTimeAttacks(raids: any) {
     const timeAttacks: ITimeAttack[] = raids.TimeAttack;
     const timeAttackRules: ITimeAttackRule[] = raids.TimeAttackRules;
 

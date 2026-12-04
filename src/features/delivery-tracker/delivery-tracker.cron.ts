@@ -53,7 +53,16 @@ export class DeliveryTrackerCron {
 
   // ─── Code-Centric Polling ─────────────────────────────────────
 
+  private readonly polling = new Set<string>();
+
   private async pollProvider(provider: ITrackerProvider): Promise<void> {
+    if (this.polling.has(provider.providerName)) {
+      this.logger.warn(
+        `Previous ${provider.providerName} poll still running, skipping.`,
+      );
+      return;
+    }
+    this.polling.add(provider.providerName);
     this.logger.log(`Polling ${provider.providerName} trackers...`);
 
     try {
@@ -126,6 +135,8 @@ export class DeliveryTrackerCron {
         `Error during ${provider.providerName} polling:`,
         error,
       );
+    } finally {
+      this.polling.delete(provider.providerName);
     }
   }
 

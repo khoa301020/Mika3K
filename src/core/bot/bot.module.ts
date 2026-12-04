@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { IntentsBitField, Partials } from 'discord.js';
+import { IntentsBitField, Options, Partials } from 'discord.js';
 import { NecordModule } from 'necord';
 import { BotGateway } from './bot.gateway';
 
@@ -21,6 +21,17 @@ import { BotGateway } from './bot.gateway';
           IntentsBitField.Flags.DirectMessageReactions,
         ],
         partials: [Partials.Channel, Partials.Message],
+        // Bound client caches: default message cache is unlimited and
+        // presences are never used, which grows heap on a 512 MB instance.
+        makeCache: Options.cacheWithLimits({
+          ...Options.DefaultMakeCacheSettings,
+          MessageManager: 50,
+          PresenceManager: 0,
+        }),
+        sweepers: {
+          ...Options.DefaultSweeperSettings,
+          messages: { interval: 1800, lifetime: 900 },
+        },
       }),
       inject: [ConfigService],
     }),

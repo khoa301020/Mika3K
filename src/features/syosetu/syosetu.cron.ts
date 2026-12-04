@@ -13,8 +13,20 @@ export class SyosetuCron {
     private readonly client: Client,
   ) {}
 
+  private isRunning = false;
+
   @Cron(CronExpression.EVERY_HOUR)
   async checkSyosetuUpdates() {
+    if (this.isRunning) return;
+    this.isRunning = true;
+    try {
+      await this.runCheck();
+    } finally {
+      this.isRunning = false;
+    }
+  }
+
+  private async runCheck() {
     this.logger.log('Checking Syosetu updates...');
 
     try {

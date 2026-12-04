@@ -15,4 +15,4 @@ jobs:
     timeout-minutes: 3
     steps:
       - name: Ping Render service
-        run: curl -fsS -o /dev/null -w '%{http_code}\n' --retry 3 --retry-delay 20 --max-time 90 "https://mika3k-bot.onrender.com/api/docs"
+        run: curl -fsS -o /dev/null -w '%{http_code}\n' --retry 3 --retry-delay 20 --max-time 90 "https://mika3k-bot.onrender.com/api/health/live"

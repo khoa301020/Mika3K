@@ -12,8 +12,8 @@ services:
     branch: main
     autoDeployTrigger: commit
     numInstances: 1
-    # /api/health requires JWT; Swagger docs are public and return 200 once Nest is listening.
-    healthCheckPath: /api/docs
+    # Public liveness probe (the rest of /api/health requires a JWT).
+    healthCheckPath: /api/health/live
     envVars:
       - { key: BOT_ENV, sync: false }
       - key: BA_SYNC_ON_STARTUP

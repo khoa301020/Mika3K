@@ -27,7 +27,7 @@ Dashboard: https://dashboard.render.com/web/srv-dc945n59el5s73aiqea0
 1. **Open a PR** `chore/render-migration` → `main`, review, merge.
    - The branch is 9 commits ahead of `origin/main` (see §5). `origin/main` already contains a merged Fly.io PR that added `fly.toml`; it was left untouched.
 2. **Point the Render service at `main`** after merging (Dashboard → Settings → Branch). `render.yaml` already says `branch: main`.
-3. **Keep-alive starts only after merge.** `.github/workflows/render-keepalive.yml` pings `/api/docs` every 10 min, but GitHub runs scheduled workflows only from the default branch. Until merged, the free instance spins down after 15 min idle and the bot goes offline.
+3. **Keep-alive starts only after merge.** `.github/workflows/render-keepalive.yml` pings `/api/health/live` every 10 min, but GitHub runs scheduled workflows only from the default branch. Until merged, the free instance spins down after 15 min idle and the bot goes offline.
 4. **`FLARESOLVERR_ENDPOINT`** in env group `Mika3K` still points at a Railway URL (`flaresolverr-server-production.up.railway.app`), which died with the Railway workspace. Host FlareSolverr elsewhere and update the value. Features using it (nhentai fetching) fail until then.
 5. **`DISCORD_CALLBACK_URL`** still points at the old Railway domain. Set it to `https://mika3k-bot.onrender.com/api/auth/discord/callback` in env group `Mika3K` **and** add it to OAuth2 redirects in the Discord Developer Portal.
 6. **Optional**: delete `render-prod.env` from the old machine's scratchpad (`/tmp/claude-1000/s/994712640789/scratchpad/render-prod.env`). It holds production secrets in plain text. Not relevant to a new machine.
@@ -39,7 +39,7 @@ Dashboard: https://dashboard.render.com/web/srv-dc945n59el5s73aiqea0
 
 ### Service
 - Created with the Render CLI (`render services create`), **not** from the Blueprint, so `render.yaml` is documentation/validation only. The CLI (v2.41) can validate Blueprints but cannot create them or edit env vars.
-- Docker runtime from `./Dockerfile`, health check path `/api/docs` (the `/api/health` endpoint needs a JWT, so it can't be used).
+- Docker runtime from `./Dockerfile`, health check path `/api/health/live` (public liveness probe; the rest of `/api/health` needs a JWT). The live service was created with `/api/docs`: change it in Dashboard → Settings → Health Check Path once the endpoint is deployed.
 - Auto-deploy on push to the configured branch.
 
 ### Environment
@@ -124,7 +124,6 @@ Use `-o json --confirm` (or `-o text`) for non-interactive use.
 - **Major upgrades** deferred: NestJS 12 + Necord 7 (needs an ESM migration), TypeScript 7, ESLint 10, quickchart-js 4.
 - Idle RSS (~315 MB) is close to 512 MB. Options: lazy-load Swagger, `--max-semi-space-size`, cap member/user caches (check that no command depends on them first).
 - Make `BA_SYNC_ON_STARTUP=false` the code default; investigate why the full sync is so slow.
-- Add a public, unauthenticated liveness endpoint (e.g. `/api/health/live`) and use it for the Render health check and keep-alive instead of `/api/docs`.
 - `render.yaml` and `fly.toml` both exist. Pick one platform's config to keep once the migration is settled.
 - Replace `console.error` in the process handlers with the Nest `AppLoggerService`.
 

@@ -99,9 +99,9 @@ export class NHentaiSearchCommands {
       return interaction.editReply({
         embeds: [NHentaiEmbed(data, interaction.user)],
       });
-    } catch {
+    } catch (err: any) {
       return interaction.editReply({
-        content: '❌ Error occurred while checking.',
+        content: err.message || '❌ Error occurred while checking.',
       });
     }
   }
@@ -128,22 +128,21 @@ export class NHentaiSearchCommands {
 
     await interaction.deferReply();
 
-    for (let i = 0; i < 5; i++) {
-      const randomId = Math.floor(Math.random() * 500000) + 1;
-      try {
-        const data = await this.nhentaiService.getGallery(randomId);
-        if (data) {
-          return interaction.editReply({
-            embeds: [NHentaiEmbed(data, interaction.user)],
-          });
-        }
-      } catch {
-        // Ignore and retry
+    try {
+      const data = await this.nhentaiService.getRandomGallery();
+      if (data) {
+        return interaction.editReply({
+          embeds: [NHentaiEmbed(data, interaction.user)],
+        });
       }
+      return interaction.editReply({
+        content: '❌ Could not get a random gallery.',
+      });
+    } catch (err: any) {
+      return interaction.editReply({
+        content: err.message || '❌ Error occurred.',
+      });
     }
-    return interaction.editReply({
-      content: '❌ Could not find a random gallery after several attempts.',
-    });
   }
 
   // --- Context Menu: Search NHentai ---
@@ -304,14 +303,11 @@ export class NHentaiSearchCommands {
     }
 
     try {
-      for (let i = 0; i < 5; i++) {
-        const randomId = Math.floor(Math.random() * 500000) + 1;
-        const data = await this.nhentaiService.getGallery(randomId);
-        if (data) {
-          return message.reply({
-            embeds: [NHentaiEmbed(data, message.author)],
-          });
-        }
+      const data = await this.nhentaiService.getRandomGallery();
+      if (data) {
+        return message.reply({
+          embeds: [NHentaiEmbed(data, message.author)],
+        });
       }
       return message.reply('❌ No result found');
     } catch (err: any) {
@@ -368,20 +364,11 @@ export class NHentaiSearchCommands {
 
         const list = data.result;
 
-        const pages = list.map((book, index) => {
-          const bookData = {
-            ...book,
-            total_search_page: data.num_pages,
-            current_search_page: 1,
-          };
-          const embed = NHentaiEmbed(
-            bookData,
-            interaction.user,
-            index + 1,
-            list.length,
-          );
-          return { embeds: [embed] };
-        });
+        const pages = list.map((book, index) => ({
+          embeds: [
+            NHentaiEmbed(book, interaction.user, index + 1, list.length),
+          ],
+        }));
 
         return await this.paginationService.paginate(interaction, pages, {
           type: 'button',

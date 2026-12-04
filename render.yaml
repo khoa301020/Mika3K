@@ -33,12 +33,7 @@ services:
       - { key: OWNER_ID, sync: false }
       - { key: LOG_CHANNEL_ID, sync: false }
       - { key: CURRENCY_CONVERTER_API_KEY, sync: false }
-      - { key: NHENTAI_ORIGIN_API, sync: false }
-      - { key: NHENTAI_USE_ORIGIN, sync: false }
-      - { key: NHENTAI_COOKIE, sync: false }
-      - { key: NHENTAI_USER_AGENT, sync: false }
-      - { key: NHENTAI_MAX_ID, sync: false }
-      - { key: FLARESOLVERR_ENDPOINT, sync: false }
+      - { key: NHENTAI_API_KEY, sync: false }
       - { key: PIXIV_CLIENT_ID, sync: false }
       - { key: PIXIV_CLIENT_SECRET, sync: false }
       - { key: PIXIV_HASH_SECRET, sync: false }

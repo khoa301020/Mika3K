@@ -7,6 +7,7 @@ import {
   NotifyType,
 } from '../../../shared/notify-channel';
 import { BaNotifyDto } from '../dto';
+import { GUILD_ONLY } from '../../../shared/utils';
 
 @Injectable()
 export class NotifyCommands {
@@ -14,6 +15,7 @@ export class NotifyCommands {
 
   @SlashCommand({
     name: 'ba-notify',
+    contexts: GUILD_ONLY,
     description: 'Toggle SchaleDB update notifications for this channel',
   })
   public async toggleNotify(

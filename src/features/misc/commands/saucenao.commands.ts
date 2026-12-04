@@ -17,6 +17,7 @@ import { PaginationService } from '../../../shared/pagination';
 import { SaucenaoDto } from '../dto';
 import { MiscEmbeds } from '../misc.embeds';
 import { MiscService } from '../misc.service';
+import { GUILD_AND_DM } from '../../../shared/utils';
 
 @Injectable()
 export class SaucenaoCommands {
@@ -68,7 +69,11 @@ export class SaucenaoCommands {
     });
   }
 
-  @SlashCommand({ name: 'saucenao', description: 'SauceNAO image search' })
+  @SlashCommand({
+    name: 'saucenao',
+    description: 'SauceNAO image search',
+    contexts: GUILD_AND_DM,
+  })
   async saucenao(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: SaucenaoDto,
@@ -94,7 +99,7 @@ export class SaucenaoCommands {
     return this.handleSaucenaoResult(interaction, imageUrl, !dto.isPublic);
   }
 
-  @MessageCommand({ name: 'Search SauceNAO' })
+  @MessageCommand({ name: 'Search SauceNAO', contexts: GUILD_AND_DM })
   async saucenaoContext(@Context() [interaction]: MessageCommandContext) {
     await interaction.deferReply();
 

@@ -9,7 +9,11 @@ import {
   StringOption,
   TextCommand,
 } from 'necord';
-import { getRandomInteger, randomArray } from '../../../shared/utils';
+import {
+  getRandomInteger,
+  randomArray,
+  GUILD_AND_DM,
+} from '../../../shared/utils';
 
 class PickDto {
   @StringOption({
@@ -22,7 +26,11 @@ class PickDto {
 
 @Injectable()
 export class PickCommands {
-  @SlashCommand({ name: 'pick', description: 'Pick random option(s)' })
+  @SlashCommand({
+    name: 'pick',
+    description: 'Pick random option(s)',
+    contexts: GUILD_AND_DM,
+  })
   async pick(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: PickDto,

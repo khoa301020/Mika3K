@@ -73,7 +73,7 @@ export class TrackEditCommands {
             return;
           }
 
-          const userTag = dto.user?.tag || `<@${targetUserId}>`;
+          const userTag = dto.user?.username || `<@${targetUserId}>`;
 
           await this.trackerHelper.sendWatchalongInvites(
             [tracker as any],
@@ -122,7 +122,7 @@ export class TrackEditCommands {
             targetUserId,
           );
 
-          const userTag = dto.user?.tag || `<@${targetUserId}>`;
+          const userTag = dto.user?.username || `<@${targetUserId}>`;
 
           await interaction.editReply({
             embeds: [

@@ -16,9 +16,11 @@ import {
   TextCommand,
 } from 'necord';
 import { PaginationService } from '../../../shared/pagination';
-import { NHentaiEmbed } from '../nhentai.events';
+import { NHentaiCard, NHentaiEmbed } from '../nhentai.events';
+import { v2PlainText } from '../../../shared/components-v2';
 import type { INHentai } from '../nhentai.service';
 import { NHentaiService } from '../nhentai.service';
+import { GUILD_ONLY } from '../../../shared/utils';
 
 class NHentaiSearchDto {
   @StringOption({
@@ -96,9 +98,7 @@ export class NHentaiSearchCommands {
       const data = await this.nhentaiService.getGallery(dto.code);
       if (!data)
         return interaction.editReply({ content: '❌ Nuked or not found.' });
-      return interaction.editReply({
-        embeds: [NHentaiEmbed(data, interaction.user)],
-      });
+      return interaction.editReply(NHentaiCard(data, interaction.user));
     } catch (err: any) {
       return interaction.editReply({
         content: err.message || '❌ Error occurred while checking.',
@@ -131,9 +131,7 @@ export class NHentaiSearchCommands {
     try {
       const data = await this.nhentaiService.getRandomGallery();
       if (data) {
-        return interaction.editReply({
-          embeds: [NHentaiEmbed(data, interaction.user)],
-        });
+        return interaction.editReply(NHentaiCard(data, interaction.user));
       }
       return interaction.editReply({
         content: '❌ Could not get a random gallery.',
@@ -147,7 +145,7 @@ export class NHentaiSearchCommands {
 
   // --- Context Menu: Search NHentai ---
 
-  @MessageCommand({ name: 'Search NHentai' })
+  @MessageCommand({ name: 'Search NHentai', contexts: GUILD_ONLY })
   public async searchNHentaiContext(
     @Context() [interaction]: MessageCommandContext,
   ) {
@@ -166,7 +164,7 @@ export class NHentaiSearchCommands {
     const message = interaction.targetMessage;
 
     const query =
-      `${message.content} ${message.embeds.length > 0 ? message.embeds.map((e) => e.title || '').join(' ') : ''}`
+      `${message.content || v2PlainText(message.components)} ${message.embeds.length > 0 ? message.embeds.map((e) => e.title || '').join(' ') : ''}`
         .replace(/<a?:.+?:\d+>/g, '')
         .replace(/<@!?\d+>/g, '')
         .replace(/https?:\/\/\S+/g, '')
@@ -220,9 +218,7 @@ export class NHentaiSearchCommands {
       if (results.length === 0) return message.reply('❌ No code found');
 
       if (results.length === 1) {
-        return message.reply({
-          embeds: [NHentaiEmbed(results[0], message.author)],
-        });
+        return message.reply(NHentaiCard(results[0], message.author));
       }
 
       const embeds = results
@@ -305,9 +301,7 @@ export class NHentaiSearchCommands {
     try {
       const data = await this.nhentaiService.getRandomGallery();
       if (data) {
-        return message.reply({
-          embeds: [NHentaiEmbed(data, message.author)],
-        });
+        return message.reply(NHentaiCard(data, message.author));
       }
       return message.reply('❌ No result found');
     } catch (err: any) {
@@ -340,8 +334,9 @@ export class NHentaiSearchCommands {
           return interaction.editReply({ content: '❌ No code found' });
 
         if (results.length === 1) {
-          const embed = NHentaiEmbed(results[0], interaction.user);
-          return await interaction.editReply({ embeds: [embed] });
+          return await interaction.editReply(
+            NHentaiCard(results[0], interaction.user),
+          );
         } else {
           const pages = results.map((book, index) => {
             const embed = NHentaiEmbed(
@@ -353,6 +348,7 @@ export class NHentaiSearchCommands {
             return { embeds: [embed] };
           });
           return await this.paginationService.paginate(interaction, pages, {
+            layout: 'v2',
             type: 'button',
             ephemeral: isEphemeral,
           });
@@ -371,6 +367,7 @@ export class NHentaiSearchCommands {
         }));
 
         return await this.paginationService.paginate(interaction, pages, {
+          layout: 'v2',
           type: 'button',
           ephemeral: isEphemeral,
         });

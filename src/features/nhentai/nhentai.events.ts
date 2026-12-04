@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Context, On } from 'necord';
 import type { ContextOf } from 'necord';
-import { ChannelType, EmbedBuilder, User } from 'discord.js';
+import { ChannelType, EmbedBuilder, MessageFlags, User } from 'discord.js';
+import { embedToContainer, TextBudget } from '../../shared/components-v2';
 import { NHentaiService, INHentai } from './nhentai.service';
 import { NotifyChannelService, NotifyType } from '../../shared/notify-channel';
 
@@ -36,7 +37,7 @@ export const NHentaiEmbed = (
     .setURL(`https://nhentai.net/g/${data.id}`)
     .setThumbnail(data.coverUrl)
     .setFooter({
-      text: `${author.username}#${author.discriminator}${page && totalPages ? ` | Page ${page}/${totalPages}` : ''}`,
+      text: `${author.username}${page && totalPages ? ` | Page ${page}/${totalPages}` : ''}`,
       iconURL: author.displayAvatarURL(),
     });
 
@@ -63,6 +64,18 @@ export const NHentaiEmbed = (
   if (data.upload_date) embed.setTimestamp(data.upload_date * 1000);
   return embed;
 };
+
+/**
+ * Single-gallery message body as a components-v2 card. Multi-gallery replies
+ * stay as embeds: ten v2 cards would exceed the 40-component and 4000-char
+ * per-message limits.
+ */
+export const NHentaiCard = (data: INHentai, author: User) => ({
+  components: [
+    embedToContainer(NHentaiEmbed(data, author), { budget: new TextBudget() }),
+  ],
+  flags: MessageFlags.IsComponentsV2 as const,
+});
 
 @Injectable()
 export class NHentaiEvents {
@@ -123,13 +136,14 @@ export class NHentaiEvents {
       return;
     }
 
-    const embeds = results.map((result) =>
-      NHentaiEmbed(result, message.author),
-    );
+    const body =
+      results.length === 1
+        ? NHentaiCard(results[0], message.author)
+        : { embeds: results.map((r) => NHentaiEmbed(r, message.author)) };
 
     await message
       .reply({
-        embeds: [...embeds],
+        ...body,
         allowedMentions: { repliedUser: false },
       })
       .catch((err) => this.logger.error('Could not send nHentai embeds', err));

@@ -5,3 +5,4 @@ export type {
   PaginationType,
   PaginationOptions,
 } from './pagination.service';
+export type { PaginationLayout } from './pagination.service';

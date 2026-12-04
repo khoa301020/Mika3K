@@ -22,8 +22,11 @@ export class GuildsService {
     const channels = guild.channels.cache
       .filter(
         (ch) =>
-          ch.type === ChannelType.GuildText ||
-          ch.type === ChannelType.GuildVoice,
+          (ch.type === ChannelType.GuildText ||
+            ch.type === ChannelType.GuildVoice) &&
+          // Since 2026-11-16 Discord obfuscates channels the bot can't view
+          // (name "___hidden___", CHANNEL_OBFUSCATED flag); skip them.
+          ch.viewable,
       )
       .map((ch) => ({
         id: ch.id,

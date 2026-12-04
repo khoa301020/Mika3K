@@ -48,6 +48,7 @@ export class CharacterCommands {
         ],
       }));
       return this.paginationService.paginate(interaction, pages, {
+        layout: 'v2',
         ephemeral: !dto.display,
       });
     } catch (err: any) {

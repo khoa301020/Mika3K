@@ -1,28 +1,33 @@
-import { APIEmbed, EmbedBuilder, Client } from 'discord.js';
+import { APIEmbed, Client, TextDisplayBuilder } from 'discord.js';
+import {
+  embedToContainer,
+  MEDIA_GALLERY_MAX_ITEMS,
+  TextBudget,
+  V2TopLevelComponent,
+} from '../../shared/components-v2';
 import { IFxEmbed } from './types';
 import { SnsEmbedConstants } from './sns-embed.constants';
 
-function splitToChunks<T>(arr: T[], chunkSize: number): T[][] {
-  const result: T[][] = [];
-  for (let i = 0; i < arr.length; i += chunkSize) {
-    result.push(arr.slice(i, i + chunkSize));
-  }
-  return result;
+/** At most 4 galleries of 10 items keeps the message well under 40 components. */
+const MAX_MEDIA_ITEMS = MEDIA_GALLERY_MAX_ITEMS * 4;
+
+export interface FxSnsMessageOptions {
+  /** File names of uploaded attachments (videos), shown in the gallery. */
+  attachmentNames?: string[];
+  /** Warning shown above the card (e.g. videos skipped for size). */
+  warning?: string;
 }
 
-function omit<T extends Record<string, any>>(
-  obj: T,
-  ...keys: string[]
-): Partial<T> {
-  const result = { ...obj };
-  keys.forEach((key) => delete result[key]);
-  return result;
-}
-
-export const FxSnsEmbed = (
+/**
+ * Builds a components-v2 card for a tweet/TikTok/profile: one container
+ * with author, title, text and fields, plus every photo and uploaded video
+ * in media galleries (instead of one embed per image).
+ */
+export const FxSnsMessage = (
   snsEmbedData: IFxEmbed,
   client?: Client,
-): EmbedBuilder[][] => {
+  { attachmentNames = [], warning }: FxSnsMessageOptions = {},
+): V2TopLevelComponent[] => {
   const embed: APIEmbed = {
     color: snsEmbedData.themeColor,
     url: snsEmbedData.url,
@@ -42,10 +47,7 @@ export const FxSnsEmbed = (
       SnsEmbedConstants.EMBED_DESCRIPTION_LIMIT,
     ),
     timestamp: new Date().toISOString(),
-    footer: {
-      text: `${client?.user?.displayName || 'Mika3K'}`,
-      icon_url: snsEmbedData.icon,
-    },
+    footer: { text: `${client?.user?.displayName || 'Mika3K'}` },
     fields:
       snsEmbedData.fields?.map((field) => ({
         name: field.name.slice(0, SnsEmbedConstants.EMBED_FIELD_NAME_LIMIT),
@@ -54,44 +56,21 @@ export const FxSnsEmbed = (
       })) || [],
   };
 
-  if (snsEmbedData.videos?.length || !snsEmbedData.images?.length)
-    return [[EmbedBuilder.from(embed)]];
+  const media = [
+    ...attachmentNames.map((name) => `attachment://${name}`),
+    ...(snsEmbedData.images ?? []),
+  ];
+  const shown = media.slice(0, MAX_MEDIA_ITEMS);
+  const hidden = media.length - shown.length;
+  if (hidden > 0 && embed.footer) {
+    embed.footer.text += ` · +${hidden} more`;
+  }
 
-  const imageChunks = splitToChunks(
-    snsEmbedData.images,
-    SnsEmbedConstants.EMBED_IMAGE_LIMIT,
-  );
-
-  if (imageChunks.length === 0) return [[EmbedBuilder.from(embed)]];
-
-  const imageEmbeds: EmbedBuilder[] = [];
-
-  imageChunks.forEach((chunk, index) => {
-    embed.footer!.text = `${client?.user?.displayName || 'Mika3K'} (${index * 4 + 1} ~ ${index * 4 + chunk.length} of ${snsEmbedData.images?.length})`;
-
-    if (index === 0)
-      imageEmbeds.push(
-        ...chunk.map((url) => EmbedBuilder.from(embed).setImage(url)),
-      );
-    else
-      imageEmbeds.push(
-        ...chunk.map((url) =>
-          EmbedBuilder.from(
-            omit(
-              embed,
-              'author',
-              'title',
-              'description',
-              'thumbnail',
-            ) as APIEmbed,
-          )
-            .setImage(url)
-            .setURL(`${embed.url}#${imageChunks.indexOf(chunk) + 1}`),
-        ),
-      );
-  });
-
-  return imageEmbeds.length > 0
-    ? splitToChunks(imageEmbeds, 8)
-    : [[EmbedBuilder.from(embed)]];
+  const budget = new TextBudget();
+  const components: V2TopLevelComponent[] = [];
+  if (warning) {
+    components.push(new TextDisplayBuilder().setContent(budget.take(warning)));
+  }
+  components.push(embedToContainer(embed, { budget, images: shown }));
+  return components;
 };

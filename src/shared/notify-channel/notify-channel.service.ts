@@ -40,4 +40,22 @@ export class NotifyChannelService {
   async findAll(): Promise<NotifyChannelDocument[]> {
     return this.notifyChannelModel.find().lean();
   }
+
+  async findByType(notifyType: NotifyType): Promise<NotifyChannelDocument[]> {
+    return this.notifyChannelModel.find({ notifyType }).lean();
+  }
+
+  /**
+   * Move subscriptions stored under an obsolete notifyType value to `to`,
+   * without creating duplicates for channels already subscribed under `to`.
+   */
+  async renameType(from: string, to: NotifyType): Promise<number> {
+    const filter = { notifyType: from as NotifyType };
+    const stale = await this.notifyChannelModel.find(filter).lean();
+    for (const doc of stale) {
+      await this.enableChannel(doc.guildId, doc.channelId, to);
+    }
+    if (stale.length) await this.notifyChannelModel.deleteMany(filter);
+    return stale.length;
+  }
 }

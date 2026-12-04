@@ -1,16 +1,18 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Client, EmbedBuilder, TextChannel } from 'discord.js';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
 import { AppHttpService } from '../../shared/http';
 import { AppCacheService } from '../../shared/cache';
+import { NotifyChannelService, NotifyType } from '../../shared/notify-channel';
 import { BaService } from './ba.service';
-import { NotifyChannel, type NotifyChannelDocument } from './ba.schemas';
 import * as C from './ba.constants';
+import type { IConfig } from './types/config';
+
+/** notifyType the v2 BA commands stored before they moved to NotifyType. */
+const OBSOLETE_BA_NOTIFY_TYPE = 'BA_SCHALEDB_UPDATE';
 
 @Injectable()
-export class BaCronService {
+export class BaCronService implements OnModuleInit {
   private readonly logger = new Logger(BaCronService.name);
 
   constructor(
@@ -18,46 +20,61 @@ export class BaCronService {
     private readonly cacheService: AppCacheService,
     private readonly baService: BaService,
     private readonly client: Client,
-    @InjectModel(NotifyChannel.name)
-    private readonly notifyModel: Model<NotifyChannelDocument>,
-  ) {
-    // Mark as init so first sync doesn't trigger notifications
-    void this.cacheService.set('BA_init', true);
+    private readonly notifyChannelService: NotifyChannelService,
+  ) {}
+
+  async onModuleInit(): Promise<void> {
+    try {
+      const moved = await this.notifyChannelService.renameType(
+        OBSOLETE_BA_NOTIFY_TYPE,
+        NotifyType.BA_SCHALEDB_UPDATE,
+      );
+      if (moved) {
+        this.logger.log(`Migrated ${moved} SchaleDB notify subscription(s)`);
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`SchaleDB notify migration failed: ${message}`);
+    }
   }
 
   private isRunning = false;
 
+  /**
+   * schaledb.com bumps `build` (a unix timestamp) in config.min.json on each
+   * data release. The old GitHub repo stopped updating in 2024-08.
+   */
   @Cron('0 0 * * * *') // Every hour
   async checkSchaleDBUpdate() {
     if (this.isRunning) return;
     this.isRunning = true;
     try {
-      const { data } = await this.httpService.get(
-        'https://api.github.com/repos/lonqie/SchaleDB/branches/main',
+      const { data: config } = await this.httpService.get<IConfig>(
+        C.CONFIG_DATA_URL,
       );
-      const sha = data.commit.sha;
-      if ((await this.cacheService.get('SchaleDB_SHA')) === sha) return;
+      const build = config.build;
+      // Set by BaService.cacheCommonData (startup sync or a previous run).
+      const previousBuild = (await this.cacheService.get<IConfig>('BA_Common'))
+        ?.build;
+      if (previousBuild === build) return;
 
-      await this.cacheService.set('SchaleDB_SHA', sha);
       await this.baService.cacheCommonData();
-
       const currentCounts = await this.getDataCounts();
       await this.baService.syncAll();
       const newCounts = await this.getDataCounts();
 
-      // Skip notification on first sync
-      if (await this.cacheService.get('BA_init')) {
-        await this.cacheService.del('BA_init');
-        this.logger.log(`SchaleDB initial sync complete [${sha}]`);
+      // Nothing to compare against yet (startup sync disabled): no notification.
+      if (previousBuild === undefined) {
+        this.logger.log(`SchaleDB initial sync complete [build ${build}]`);
         return;
       }
 
       // Build notification embed
       const embed = new EmbedBuilder()
         .setTitle(`SchaleDB updated`)
-        .setURL(data.commit.html_url)
+        .setURL(`${C.SCHALE_BASE}/home`)
         .setColor(0x00ff00)
-        .setDescription(data.commit.commit.message)
+        .setDescription(`Data build \`${build}\` (<t:${build}:f>)`)
         .addFields({
           name: 'Changes',
           value: `\`\`\`${Object.entries(newCounts)
@@ -74,9 +91,9 @@ export class BaCronService {
           iconURL: this.client.user?.avatarURL() ?? undefined,
         });
 
-      const channels = await this.notifyModel
-        .find({ notifyType: C.BA_SCHALEDB_UPDATE })
-        .lean();
+      const channels = await this.notifyChannelService.findByType(
+        NotifyType.BA_SCHALEDB_UPDATE,
+      );
       for (const ch of channels) {
         try {
           const channel = this.client.channels.cache.get(ch.channelId) as
@@ -87,7 +104,7 @@ export class BaCronService {
         }
       }
 
-      this.logger.log(`SchaleDB updated to [${sha}]`);
+      this.logger.log(`SchaleDB updated to build ${build}`);
     } catch (err: any) {
       this.logger.error(`SchaleDB check failed: ${err.message}`);
     } finally {

@@ -1,20 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
 import { MessageFlags } from 'discord.js';
-import { Model } from 'mongoose';
 import type { SlashCommandContext, TextCommandContext } from 'necord';
 import { Arguments, Context, Options, SlashCommand, TextCommand } from 'necord';
-import * as C from '../ba.constants';
-import { NotifyChannel, type NotifyChannelDocument } from '../ba.schemas';
+import {
+  NotifyChannelService,
+  NotifyType,
+} from '../../../shared/notify-channel';
 import { BaNotifyDto } from '../dto';
 import { GUILD_ONLY } from '../../../shared/utils';
 
 @Injectable()
 export class NotifyCommands {
-  constructor(
-    @InjectModel(NotifyChannel.name)
-    private readonly notifyModel: Model<NotifyChannelDocument>,
-  ) {}
+  constructor(private readonly notifyChannelService: NotifyChannelService) {}
 
   @SlashCommand({
     name: 'ba-notify',
@@ -34,24 +31,20 @@ export class NotifyCommands {
     }
 
     if (dto.action === 'on') {
-      await this.notifyModel.findOneAndUpdate(
-        { channelId: interaction.channelId, notifyType: C.BA_SCHALEDB_UPDATE },
-        {
-          guildId: interaction.guildId!,
-          channelId: interaction.channelId,
-          notifyType: C.BA_SCHALEDB_UPDATE,
-        },
-        { upsert: true },
+      await this.notifyChannelService.enableChannel(
+        interaction.guildId!,
+        interaction.channelId,
+        NotifyType.BA_SCHALEDB_UPDATE,
       );
       return interaction.editReply({
         content:
           '✅ SchaleDB update notifications **enabled** for this channel.',
       });
     } else {
-      await this.notifyModel.findOneAndDelete({
-        channelId: interaction.channelId,
-        notifyType: C.BA_SCHALEDB_UPDATE,
-      });
+      await this.notifyChannelService.disableChannel(
+        interaction.channelId,
+        NotifyType.BA_SCHALEDB_UPDATE,
+      );
       return interaction.editReply({
         content:
           '✅ SchaleDB update notifications **disabled** for this channel.',
@@ -78,21 +71,17 @@ export class NotifyCommands {
     }
 
     if (action === 'add') {
-      await this.notifyModel.findOneAndUpdate(
-        { channelId: message.channelId },
-        {
-          guildId: message.guildId,
-          channelId: message.channelId,
-          notifyType: 'BA_SCHALEDB_UPDATE',
-        },
-        { upsert: true },
+      await this.notifyChannelService.enableChannel(
+        message.guildId ?? '',
+        message.channelId,
+        NotifyType.BA_SCHALEDB_UPDATE,
       );
       return message.reply('✅ Notify channel added');
     } else {
-      await this.notifyModel.deleteOne({
-        channelId: message.channelId,
-        notifyType: 'BA_SCHALEDB_UPDATE',
-      });
+      await this.notifyChannelService.disableChannel(
+        message.channelId,
+        NotifyType.BA_SCHALEDB_UPDATE,
+      );
       return message.reply('✅ Notify channel removed');
     }
   }

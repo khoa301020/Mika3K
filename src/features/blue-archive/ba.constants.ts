@@ -1,8 +1,10 @@
 import type { SkillType } from './types/student';
 
-export const SCHALE_GG_BASE = 'https://schale.gg';
-export const SCHALE_STUDENT_URL = SCHALE_GG_BASE + '/?chara=';
-export const SCHALE_RAID_URL = SCHALE_GG_BASE + '/?raid=';
+export const SCHALE_BASE = 'https://schaledb.com';
+/** Append a student's PathName. */
+export const SCHALE_STUDENT_URL = SCHALE_BASE + '/student/';
+/** Append a raid's PathName. */
+export const SCHALE_RAID_URL = SCHALE_BASE + '/raid/';
 
 export const REGIONS: Record<string, number> = {
   JAPAN: 0,
@@ -29,23 +31,27 @@ export const TRANSCENDENCE: Record<string, number[]> = {
 };
 
 // URLs
-export const SCHALE_GG_LOGO = 'https://schaledb.com/images/schale.png';
-export const SCHALE_GG_ARONA =
-  'https://raw.githubusercontent.com/lonqie/SchaleDB/main/images/ui/Image_Char_Arona2.png';
+// schaledb.com answers unknown paths with its SPA page (200 text/html), so a
+// wrong image path fails silently in Discord: check new paths with a HEAD.
+export const SCHALE_LOGO = `${SCHALE_BASE}/logo-dark.png`;
+export const SCHALE_ARONA = `${SCHALE_BASE}/images/ui/Image_Char_Arona2.png`;
 export const SCHALE_STUDENT_PORTRAIT_URL = (id: number) =>
-  `https://schaledb.com/images/student/portrait/${id}.webp`;
+  `${SCHALE_BASE}/images/student/portrait/${id}.webp`;
 export const SCHALE_STUDENT_ICON_URL = (id: number) =>
-  `https://schaledb.com/images/student/icon/${id}.webp`;
+  `${SCHALE_BASE}/images/student/icon/${id}.webp`;
 export const SCHALE_STUDENT_LOBBY_URL = (id: number) =>
-  `https://schaledb.com/images/student/lobby/${id}.webp`;
+  `${SCHALE_BASE}/images/student/lobby/${id}.webp`;
 export const SCHALE_STUDENT_WEAPON_URL = (weaponImg: string) =>
-  `https://schaledb.com/images/weapon/${weaponImg}.webp`;
+  `${SCHALE_BASE}/images/weapon/${weaponImg}.webp`;
 export const SCHALE_STUDENT_GEAR_URL = (id: number) =>
-  `https://schaledb.com/images/gear/icon/${id}.webp`;
-export const SCHALE_RAID_ICON_URL = (pathName: string, isInsane: boolean) =>
-  `https://schaledb.com/images/raid/icon/Icon_${pathName}${isInsane ? '_Insane' : ''}.png`;
-export const SCHALE_RAID_PORTRAIT_URL = (pathName: string, isInsane: boolean) =>
-  `https://schaledb.com/images/raid/Boss_Portrait_${pathName}${isInsane ? '_Insane' : ''}_Lobby.png`;
+  `${SCHALE_BASE}/images/gear/icon/${id}.webp`;
+/** Raid images are named after the raid's DevName, not its PathName. */
+/** Newer raids (Yesod, Drumbarka, Nightmare...) have no _Insane icon, so like
+ * the site itself, always use the normal one. */
+export const SCHALE_RAID_ICON_URL = (devName: string) =>
+  `${SCHALE_BASE}/images/raid/icon/Icon_${devName}.png`;
+export const SCHALE_RAID_PORTRAIT_URL = (devName: string, isInsane: boolean) =>
+  `${SCHALE_BASE}/images/raid/Boss_Portrait_${devName}${isInsane ? '_Insane' : ''}_Lobby.png`;
 
 export const CURRENCY_DATA_URL =
   'https://schaledb.com/data/en/currency.min.json';
@@ -65,29 +71,16 @@ export const CONFIG_DATA_URL = 'https://schaledb.com/data/config.min.json';
 
 // Icons
 export const COMMON_ROLE_ICON: Record<string, string> = {
-  DamageDealer: 'https://schaledb.com/data/images/ui/Role_DamageDealer.png',
-  Tanker: 'https://schaledb.com/data/images/ui/Role_Tanker.png',
-  Supporter: 'https://schaledb.com/data/images/ui/Role_Supporter.png',
-  Healer: 'https://schaledb.com/data/images/ui/Role_Healer.png',
-  Vehicle: 'https://schaledb.com/data/images/ui/Role_Vehicle.png',
+  DamageDealer: `${SCHALE_BASE}/images/ui/Role_DamageDealer.png`,
+  Tanker: `${SCHALE_BASE}/images/ui/Role_Tanker.png`,
+  Supporter: `${SCHALE_BASE}/images/ui/Role_Supporter.png`,
+  Healer: `${SCHALE_BASE}/images/ui/Role_Healer.png`,
+  Vehicle: `${SCHALE_BASE}/images/ui/Role_Vehicle.png`,
 };
-export const STUDENT_SCHOOL_LOGO: Record<string, string> = {
-  Abydos: 'https://schaledb.com/images/schoolicon/School_Icon_ABYDOS_W.png',
-  Arius: 'https://schaledb.com/images/schoolicon/School_Icon_ARIUS_W.png',
-  ETC: 'https://schaledb.com/images/schoolicon/School_Icon_ETC_W.png',
-  Gehenna: 'https://schaledb.com/images/schoolicon/School_Icon_GEHENNA_W.png',
-  Hyakkiyako:
-    'https://schaledb.com/images/schoolicon/School_Icon_HYAKKIYAKO_W.png',
-  Millennium:
-    'https://schaledb.com/images/schoolicon/School_Icon_MILLENNIUM_W.png',
-  RedWinter:
-    'https://schaledb.com/images/schoolicon/School_Icon_REDWINTER_W.png',
-  Shanghaijin:
-    'https://schaledb.com/images/schoolicon/School_Icon_SHANHAIJING_W.png',
-  SRT: 'https://schaledb.com/images/schoolicon/School_Icon_SRT_W.png',
-  Trinity: 'https://schaledb.com/images/schoolicon/School_Icon_TRINITY_W.png',
-  Valkyrie: 'https://schaledb.com/images/schoolicon/School_Icon_VALKYRIE_W.png',
-};
+/** Schools in the data that have no icon on schaledb.com. */
+const SCHOOLS_WITHOUT_ICON = new Set(['Sakugawa']);
+export const STUDENT_SCHOOL_LOGO_URL = (school: string) =>
+  `${SCHALE_BASE}/images/schoolicon/${SCHOOLS_WITHOUT_ICON.has(school) ? 'ETC' : school}.png`;
 
 // Student
 export const SORT_BY: Record<string, string> = {
@@ -241,9 +234,6 @@ export const RAID_DIFFICULTIES: Record<string, number> = {
   Insane: 5,
   Torment: 6,
 };
-
-// Notify
-export const BA_SCHALEDB_UPDATE = 'BA_SCHALEDB_UPDATE';
 
 // Common
 export const DEFAULT_EMBED_COLOR = 0x0099ff;

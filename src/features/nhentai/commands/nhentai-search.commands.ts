@@ -16,11 +16,12 @@ import {
   TextCommand,
 } from 'necord';
 import { PaginationService } from '../../../shared/pagination';
-import { NHentaiCard, NHentaiEmbed } from '../nhentai.events';
+import { NHentaiMessage, NHentaiEmbed } from '../nhentai.events';
 import { v2PlainText } from '../../../shared/components-v2';
 import type { INHentai } from '../nhentai.service';
 import { NHentaiService } from '../nhentai.service';
 import { GUILD_ONLY } from '../../../shared/utils';
+import { toV2 } from '../../../shared/components-v2';
 
 class NHentaiSearchDto {
   @StringOption({
@@ -98,7 +99,7 @@ export class NHentaiSearchCommands {
       const data = await this.nhentaiService.getGallery(dto.code);
       if (!data)
         return interaction.editReply({ content: '❌ Nuked or not found.' });
-      return interaction.editReply(NHentaiCard(data, interaction.user));
+      return interaction.editReply(NHentaiMessage(data, interaction.user));
     } catch (err: any) {
       return interaction.editReply({
         content: err.message || '❌ Error occurred while checking.',
@@ -131,7 +132,7 @@ export class NHentaiSearchCommands {
     try {
       const data = await this.nhentaiService.getRandomGallery();
       if (data) {
-        return interaction.editReply(NHentaiCard(data, interaction.user));
+        return interaction.editReply(NHentaiMessage(data, interaction.user));
       }
       return interaction.editReply({
         content: '❌ Could not get a random gallery.',
@@ -218,7 +219,7 @@ export class NHentaiSearchCommands {
       if (results.length === 0) return message.reply('❌ No code found');
 
       if (results.length === 1) {
-        return message.reply(NHentaiCard(results[0], message.author));
+        return message.reply(NHentaiMessage(results[0], message.author));
       }
 
       const embeds = results
@@ -226,7 +227,7 @@ export class NHentaiSearchCommands {
         .map((book, index) =>
           NHentaiEmbed(book, message.author, index + 1, results.length),
         );
-      return message.reply({ embeds });
+      return message.reply(toV2({ embeds }));
     } catch (err: any) {
       return message.reply(`❌ ${err.message || 'Error occurred'}`);
     }
@@ -280,7 +281,7 @@ export class NHentaiSearchCommands {
         .map((book, index) =>
           NHentaiEmbed(book, message.author, index + 1, data.result.length),
         );
-      return message.reply({ embeds });
+      return message.reply(toV2({ embeds }));
     } catch (err: any) {
       return message.reply(`❌ ${err.message || 'Error occurred'}`);
     }
@@ -301,7 +302,7 @@ export class NHentaiSearchCommands {
     try {
       const data = await this.nhentaiService.getRandomGallery();
       if (data) {
-        return message.reply(NHentaiCard(data, message.author));
+        return message.reply(NHentaiMessage(data, message.author));
       }
       return message.reply('❌ No result found');
     } catch (err: any) {
@@ -335,7 +336,7 @@ export class NHentaiSearchCommands {
 
         if (results.length === 1) {
           return await interaction.editReply(
-            NHentaiCard(results[0], interaction.user),
+            NHentaiMessage(results[0], interaction.user),
           );
         } else {
           const pages = results.map((book, index) => {
@@ -348,7 +349,6 @@ export class NHentaiSearchCommands {
             return { embeds: [embed] };
           });
           return await this.paginationService.paginate(interaction, pages, {
-            layout: 'v2',
             type: 'button',
             ephemeral: isEphemeral,
           });
@@ -367,7 +367,6 @@ export class NHentaiSearchCommands {
         }));
 
         return await this.paginationService.paginate(interaction, pages, {
-          layout: 'v2',
           type: 'button',
           ephemeral: isEphemeral,
         });

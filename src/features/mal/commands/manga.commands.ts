@@ -18,6 +18,7 @@ import * as C from '../mal.constants';
 import { MalEmbeds } from '../mal.embeds';
 import { MalService } from '../mal.service';
 import type { IGenre, IManga } from '../mal.types';
+import { toV2 } from '../../../shared/components-v2';
 
 // The entity ID travels in the customId (`name/<id>`) so the buttons
 // also work on components-v2 messages, which have no embed to parse.
@@ -183,14 +184,16 @@ export class MangaCommands {
         800,
         400,
       );
-      return interaction.editReply({
-        embeds: [
-          this.malEmbeds.mangaStatistics(
-            { overAllStat, chart, mal_id: malId },
-            interaction.user,
-          ),
-        ],
-      });
+      return interaction.editReply(
+        toV2({
+          embeds: [
+            this.malEmbeds.mangaStatistics(
+              { overAllStat, chart, mal_id: malId },
+              interaction.user,
+            ),
+          ],
+        }),
+      );
     } catch (err: any) {
       return interaction.editReply({ content: `❌ ${err.message}` });
     }

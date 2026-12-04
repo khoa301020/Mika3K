@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
   AttachmentBuilder,
+  ButtonInteraction,
   ChannelType,
   Client,
   MessageFlags,
@@ -33,6 +34,7 @@ import type {
 import { TrackDto, TrackInfoDto, TrackRefetchDto } from '../dto';
 import { DeliveryTrackerDocument } from '../schemas/delivery-tracker.schema';
 import { DeliveryCommandDecorator } from './decorators';
+import { toV2 } from '../../../shared/components-v2';
 
 @Injectable()
 @DeliveryCommandDecorator()
@@ -108,16 +110,18 @@ export class TrackCommands {
           ? "💡 **Tip:** Add the last 4 digits of the receiver's phone number after the code to securely see delivery photos! (e.g. `LEXST...VN 1234`)"
           : undefined;
 
-      await interaction.editReply({
-        content,
-        embeds: [
-          this.trackerEmbeds.trackerCreatedWithHistoryEmbed(
-            result.tracker,
-            provider,
-            last3,
-          ),
-        ],
-      });
+      await interaction.editReply(
+        toV2({
+          content,
+          embeds: [
+            this.trackerEmbeds.trackerCreatedWithHistoryEmbed(
+              result.tracker,
+              provider,
+              last3,
+            ),
+          ],
+        }),
+      );
 
       if (broadcastUser && broadcastUser.id !== interaction.user.id) {
         await this.trackerHelper.sendWatchalongInvites(
@@ -130,7 +134,7 @@ export class TrackCommands {
     } catch (error) {
       this.logger.error('Error in /track command:', error);
       await interaction.editReply(
-        '❌ An error occurred while creating the tracker.',
+        toV2({ content: '❌ An error occurred while creating the tracker.' }),
       );
     }
   }
@@ -229,7 +233,7 @@ export class TrackCommands {
           ? "💡 **Tip:** You tracked a LEX package. Add the last 4 digits of the receiver's phone number to see the final delivery photo! (e.g. `$track LEXST...VN 1234`)"
           : undefined;
 
-        await message.reply({ content, embeds });
+        await message.reply(toV2({ content, embeds }));
 
         // Send watchalong invites for all mentioned users across all created trackers
         if (broadcastUserIds.length) {
@@ -357,11 +361,16 @@ export class TrackCommands {
       );
 
       if (!trackers.length) {
-        await interaction.editReply({
-          embeds: [
-            this.trackerEmbeds.trackerListEmbed(trackers, interaction.user.id),
-          ],
-        });
+        await interaction.editReply(
+          toV2({
+            embeds: [
+              this.trackerEmbeds.trackerListEmbed(
+                trackers,
+                interaction.user.id,
+              ),
+            ],
+          }),
+        );
         return;
       }
 
@@ -387,7 +396,7 @@ export class TrackCommands {
       });
     } catch (error) {
       this.logger.error('Error in /track-list command:', error);
-      await interaction.editReply('❌ An error occurred.');
+      await interaction.editReply(toV2({ content: '❌ An error occurred.' }));
     }
   }
 
@@ -414,9 +423,11 @@ export class TrackCommands {
 
       if (tracker) {
         const isBroadcast = tracker.ownerId !== interaction.user.id;
-        await interaction.editReply({
-          embeds: [this.trackerEmbeds.trackerInfoEmbed(tracker, isBroadcast)],
-        });
+        await interaction.editReply(
+          toV2({
+            embeds: [this.trackerEmbeds.trackerInfoEmbed(tracker, isBroadcast)],
+          }),
+        );
         return;
       }
 
@@ -512,14 +523,16 @@ export class TrackCommands {
         }
       }
 
-      await interaction.editReply({
-        content: `💡 **Tip**: This code is currently **untracked**. Use \`/delivery track\` to get automatic notifications!`,
-        embeds: [embed],
-        files: attachments,
-      });
+      await interaction.editReply(
+        toV2({
+          content: `💡 **Tip**: This code is currently **untracked**. Use \`/delivery track\` to get automatic notifications!`,
+          embeds: [embed],
+          files: attachments,
+        }),
+      );
     } catch (error) {
       this.logger.error('Error in /track-info command:', error);
-      await interaction.editReply('❌ An error occurred.');
+      await interaction.editReply(toV2({ content: '❌ An error occurred.' }));
     }
   }
 
@@ -590,34 +603,40 @@ export class TrackCommands {
             updatedTracker.isFailed = isFailed;
           }
         }
-        await interaction.editReply({
-          content: `✅ Successfully fetched **${newRecords.length}** new update(s) for \`${tracker.trackingCode}\`.`,
-          embeds: [
-            this.trackerEmbeds.trackerInfoEmbed(
-              updatedTracker,
-              updatedTracker.ownerId !== interaction.user.id,
-            ),
-          ],
-        });
+        await interaction.editReply(
+          toV2({
+            content: `✅ Successfully fetched **${newRecords.length}** new update(s) for \`${tracker.trackingCode}\`.`,
+            embeds: [
+              this.trackerEmbeds.trackerInfoEmbed(
+                updatedTracker,
+                updatedTracker.ownerId !== interaction.user.id,
+              ),
+            ],
+          }),
+        );
       } else {
         // Just touch the polled time
         await this.trackerService.touchPolled(
           tracker.trackingCode,
           tracker.ownerId,
         );
-        await interaction.editReply({
-          content: `ℹ️ No new updates found for \`${tracker.trackingCode}\`.`,
-          embeds: [
-            this.trackerEmbeds.trackerInfoEmbed(
-              tracker,
-              tracker.ownerId !== interaction.user.id,
-            ),
-          ],
-        });
+        await interaction.editReply(
+          toV2({
+            content: `ℹ️ No new updates found for \`${tracker.trackingCode}\`.`,
+            embeds: [
+              this.trackerEmbeds.trackerInfoEmbed(
+                tracker,
+                tracker.ownerId !== interaction.user.id,
+              ),
+            ],
+          }),
+        );
       }
     } catch (error) {
       this.logger.error('Error in /track-refetch command:', error);
-      await interaction.editReply('❌ An error occurred while refetching.');
+      await interaction.editReply(
+        toV2({ content: '❌ An error occurred while refetching.' }),
+      );
     }
   }
 
@@ -642,11 +661,10 @@ export class TrackCommands {
         interaction.user.id,
       );
 
-      await interaction.update({
-        content:
-          '✅ You have accepted the tracking invite! You will receive updates.',
-        components: [],
-      });
+      await this.updateInvite(
+        interaction,
+        '✅ You have accepted the tracking invite! You will receive updates.',
+      );
 
       // Send current history to the newly approved user
       const tracker = await this.trackerService.getTrackerByCodeAndOwner(
@@ -655,9 +673,11 @@ export class TrackCommands {
       );
       if (tracker && tracker.records.length) {
         try {
-          await interaction.user.send({
-            embeds: [this.trackerEmbeds.trackerInfoEmbed(tracker, true)],
-          });
+          await interaction.user.send(
+            toV2({
+              embeds: [this.trackerEmbeds.trackerInfoEmbed(tracker, true)],
+            }),
+          );
         } catch {
           // User DMs might be restricted
         }
@@ -703,10 +723,10 @@ export class TrackCommands {
         interaction.user.id,
       );
 
-      await interaction.update({
-        content: '❌ You have declined the tracking invite.',
-        components: [],
-      });
+      await this.updateInvite(
+        interaction,
+        '❌ You have declined the tracking invite.',
+      );
 
       // Notify the owner about the rejection
       try {
@@ -726,5 +746,17 @@ export class TrackCommands {
         flags: [MessageFlags.Ephemeral],
       });
     }
+  }
+
+  /**
+   * Replaces an invite's buttons with the answer. Error replies after a v2
+   * edit must stay v2, and invites sent before the v2 switch stay classic.
+   */
+  private async updateInvite(interaction: ButtonInteraction, text: string) {
+    await interaction.update(
+      interaction.message.flags.has(MessageFlags.IsComponentsV2)
+        ? toV2({ content: text })
+        : { content: text, components: [] },
+    );
   }
 }

@@ -7,6 +7,7 @@ import { HoyolabRedeemDto } from '../dto/hoyolab.dto';
 import { HoyolabEmbeds } from '../hoyolab.embeds';
 import { HoyolabService } from '../hoyolab.service';
 import { IAccountRedeemState, THoyoGame } from '../types/hoyolab';
+import { toV2 } from '../../../shared/components-v2';
 
 @Injectable()
 @HoyolabCommandDecorator()
@@ -102,13 +103,15 @@ export class HoyolabRedeemCommands {
       }),
     );
 
-    await interaction.editReply({
-      content: `🚀 Starting redemption for **${totalAccounts}** accounts with **${giftcodes.length}** codes...`,
-      embeds: this.hoyolabEmbeds.redeemProgressEmbeds(
-        accountStates,
-        giftcodes.length,
-      ),
-    });
+    await interaction.editReply(
+      toV2({
+        content: `🚀 Starting redemption for **${totalAccounts}** accounts with **${giftcodes.length}** codes...`,
+        embeds: this.hoyolabEmbeds.redeemProgressEmbeds(
+          accountStates,
+          giftcodes.length,
+        ),
+      }),
+    );
 
     for (let i = 0; i < giftcodes.length; i++) {
       const giftcode = giftcodes[i];
@@ -139,31 +142,36 @@ export class HoyolabRedeemCommands {
             }
 
             try {
-              await interaction.editReply({
-                content: `🚀 Redeeming codes... (Processing code **${i + 1}/${giftcodes.length}**)`,
-                embeds: this.hoyolabEmbeds.redeemProgressEmbeds(
-                  accountStates,
-                  giftcodes.length,
-                ),
-              });
+              await interaction.editReply(
+                toV2({
+                  content: `🚀 Redeeming codes... (Processing code **${i + 1}/${giftcodes.length}**)`,
+                  embeds: this.hoyolabEmbeds.redeemProgressEmbeds(
+                    accountStates,
+                    giftcodes.length,
+                  ),
+                }),
+              );
             } catch {
               // Ignore rate limits or temporary errors during progress update
             }
           },
         );
       } catch (err: any) {
-        return interaction.editReply({
-          content: err.message || '❌ Target not redeemable',
-        });
+        // The reply is already a v2 message: edits must stay v2.
+        return interaction.editReply(
+          toV2({ content: err.message || '❌ Target not redeemable' }),
+        );
       }
     }
 
-    await interaction.editReply({
-      content: '✅ **Redemption Complete!** Summary below:',
-      embeds: this.hoyolabEmbeds.redeemProgressEmbeds(
-        accountStates,
-        giftcodes.length,
-      ),
-    });
+    await interaction.editReply(
+      toV2({
+        content: '✅ **Redemption Complete!** Summary below:',
+        embeds: this.hoyolabEmbeds.redeemProgressEmbeds(
+          accountStates,
+          giftcodes.length,
+        ),
+      }),
+    );
   }
 }

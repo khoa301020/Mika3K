@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { OnEvent } from '@nestjs/event-emitter';
 import { Client, TextChannel, EmbedBuilder } from 'discord.js';
 import type { ErrorPayload } from './database-logger.listener';
+import { toV2 } from '../../../shared/components-v2';
 
 @Injectable()
 export class DiscordLoggerListener {
@@ -24,7 +25,7 @@ export class DiscordLoggerListener {
 
       const embed = new EmbedBuilder()
         .setTitle(`❌ Error${payload.context ? ` in ${payload.context}` : ''}`)
-        .setDescription(`\`\`\`\n${payload.message.substring(0, 4000)}\n\`\`\``)
+        .setDescription(`\`\`\`\n${payload.message.substring(0, 2500)}\n\`\`\``)
         .setColor(0xff0000)
         .setTimestamp();
 
@@ -39,7 +40,7 @@ export class DiscordLoggerListener {
         });
       }
 
-      await (channel as TextChannel).send({ embeds: [embed] });
+      await (channel as TextChannel).send(toV2({ embeds: [embed] }));
     } catch (e) {
       console.error('Failed to send error to Discord', e);
     }

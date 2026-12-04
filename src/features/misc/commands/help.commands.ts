@@ -3,6 +3,7 @@ import { EmbedBuilder, MessageFlags } from 'discord.js';
 import type { SlashCommandContext } from 'necord';
 import { Context, SlashCommand } from 'necord';
 import { GUILD_AND_DM } from '../../../shared/utils';
+import { toV2 } from '../../../shared/components-v2';
 
 @Injectable()
 export class HelpCommands {
@@ -39,6 +40,6 @@ export class HelpCommands {
         iconURL: interaction.client.user?.displayAvatarURL(),
       });
 
-    return interaction.editReply({ embeds: [embed] });
+    return interaction.editReply(toV2({ embeds: [embed] }));
   }
 }

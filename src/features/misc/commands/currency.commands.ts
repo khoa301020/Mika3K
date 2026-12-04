@@ -14,6 +14,7 @@ import { CURRENCIES } from '../misc.constants';
 import { MiscEmbeds } from '../misc.embeds';
 import { MiscService } from '../misc.service';
 import { GUILD_AND_DM } from '../../../shared/utils';
+import { toV2 } from '../../../shared/components-v2';
 
 @Injectable()
 class CurrencyAutocompleteInterceptor extends AutocompleteInterceptor {
@@ -74,9 +75,11 @@ export class CurrencyCommands {
         to,
         amount,
       });
-      return interaction.reply({
-        embeds: [this.miscEmbeds.currencyExchange(result)],
-      });
+      return interaction.reply(
+        toV2({
+          embeds: [this.miscEmbeds.currencyExchange(result)],
+        }),
+      );
     } catch {
       return interaction.reply({
         content: '❌ Exchange failed',
@@ -116,9 +119,11 @@ export class CurrencyCommands {
         to: toUpper,
         amount,
       });
-      return message.reply({
-        embeds: [this.miscEmbeds.currencyExchange(result)],
-      });
+      return message.reply(
+        toV2({
+          embeds: [this.miscEmbeds.currencyExchange(result)],
+        }),
+      );
     } catch {
       return message.reply('❌ Exchange failed');
     }

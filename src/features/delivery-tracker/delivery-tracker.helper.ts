@@ -6,6 +6,7 @@ import {
   Client,
   MessageActionRowComponentBuilder,
   User,
+  MessageFlags,
 } from 'discord.js';
 import { DeliveryTrackerConstants } from './delivery-tracker.constants';
 import { DeliveryTrackerEmbeds } from './delivery-tracker.embeds';
@@ -21,6 +22,7 @@ import { LexProvider } from './providers/lex/lex.provider';
 import { SpxProvider } from './providers/spx/spx.provider';
 import { ITrackerProvider } from './providers/tracker-provider.interface';
 import { DeliveryTrackerDocument } from './schemas/delivery-tracker.schema';
+import { toV2 } from '../../shared/components-v2';
 
 const MENTION_REGEX = /^<@!?(\d{17,19})>$/;
 const RAW_ID_REGEX = /^\d{17,19}$/;
@@ -365,12 +367,17 @@ export class DeliveryTrackerHelper {
       );
 
       try {
-        const sentMsg = await targetUser.send({
-          embeds: [
-            this.trackerEmbeds.watchalongInviteEmbed(tracker, inviter.username),
-          ],
-          components: [row],
-        });
+        const sentMsg = await targetUser.send(
+          toV2({
+            embeds: [
+              this.trackerEmbeds.watchalongInviteEmbed(
+                tracker,
+                inviter.username,
+              ),
+            ],
+            components: [row],
+          }),
+        );
 
         // Store the invite message ID for cleanup on untrack
         await this.trackerService.updateInviteMessageId(
@@ -412,12 +419,14 @@ export class DeliveryTrackerHelper {
           const user = await this.client.users.fetch(target.userId);
           const dmChannel = await user.createDM();
           const msg = await dmChannel.messages.fetch(target.inviteMessageId);
-          await msg.edit({
-            content:
-              '⚠️ This tracking invite has been cancelled by the sender.',
-            embeds: [],
-            components: [],
-          });
+          const cancelled =
+            '⚠️ This tracking invite has been cancelled by the sender.';
+          // Invites sent before the v2 switch are classic messages.
+          await msg.edit(
+            msg.flags.has(MessageFlags.IsComponentsV2)
+              ? toV2({ content: cancelled })
+              : { content: cancelled, embeds: [], components: [] },
+          );
         } else if (target.status === 'approved') {
           // Notify approved users that tracking was cancelled
           if (target.type === 'dm') {

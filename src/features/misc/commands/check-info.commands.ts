@@ -16,6 +16,7 @@ import {
 import { CheckInfoDto } from '../dto';
 import { MiscEmbeds } from '../misc.embeds';
 import { GUILD_ONLY } from '../../../shared/utils';
+import { toV2 } from '../../../shared/components-v2';
 
 @Injectable()
 export class CheckInfoCommands {
@@ -40,10 +41,12 @@ export class CheckInfoCommands {
         flags: [MessageFlags.Ephemeral],
       });
 
-    return interaction.reply({
-      embeds: [this.miscEmbeds.userInfo(interaction.user, member)],
-      flags: [MessageFlags.Ephemeral],
-    });
+    return interaction.reply(
+      toV2({
+        embeds: [this.miscEmbeds.userInfo(interaction.user, member)],
+        flags: [MessageFlags.Ephemeral],
+      }),
+    );
   }
 
   @UserCommand({ name: 'Check user info', contexts: GUILD_ONLY })
@@ -59,10 +62,12 @@ export class CheckInfoCommands {
         flags: [MessageFlags.Ephemeral],
       });
 
-    return interaction.reply({
-      embeds: [this.miscEmbeds.userInfo(interaction.user, member)],
-      flags: [MessageFlags.Ephemeral],
-    });
+    return interaction.reply(
+      toV2({
+        embeds: [this.miscEmbeds.userInfo(interaction.user, member)],
+        flags: [MessageFlags.Ephemeral],
+      }),
+    );
   }
 
   @TextCommand({
@@ -83,8 +88,10 @@ export class CheckInfoCommands {
     const member = await message.guild.members.fetch(userId).catch(() => null);
     if (!member) return message.reply('❌ Invalid user');
 
-    return message.reply({
-      embeds: [this.miscEmbeds.userInfo(message.author, member)],
-    });
+    return message.reply(
+      toV2({
+        embeds: [this.miscEmbeds.userInfo(message.author, member)],
+      }),
+    );
   }
 }

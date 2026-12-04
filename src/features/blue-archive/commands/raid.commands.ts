@@ -7,6 +7,7 @@ import * as C from '../ba.constants';
 import { BaEmbeds } from '../ba.embeds';
 import { BaService } from '../ba.service';
 import { RaidSearchDto } from '../dto';
+import { toV2 } from '../../../shared/components-v2';
 
 @Injectable()
 @BuruakaCommandDecorator()
@@ -32,11 +33,13 @@ export class RaidCommands {
         return interaction.editReply({
           content: `❌ Unavailable difficulty **${dto.difficulty}** for **${raid.Name}**.`,
         });
-      return interaction.editReply({
-        embeds: [
-          await this.baEmbeds.raid(raid, dto.difficulty, interaction.user),
-        ],
-      });
+      return interaction.editReply(
+        toV2({
+          embeds: [
+            await this.baEmbeds.raid(raid, dto.difficulty, interaction.user),
+          ],
+        }),
+      );
     } catch (err: any) {
       return interaction.editReply({ content: `❌ ${err.message}` });
     }

@@ -1,5 +1,5 @@
 ## build runner
-FROM node:lts-alpine AS build-runner
+FROM node:24.23.0-alpine AS build-runner
 
 WORKDIR /tmp/app
 
@@ -12,7 +12,7 @@ COPY nest-cli.json tsconfig.build.json tsconfig.json ./
 RUN npm run build
 
 ## production runner
-FROM node:lts-alpine AS prod-runner
+FROM node:24.23.0-alpine AS prod-runner
 
 ENV NODE_ENV=production
 WORKDIR /app

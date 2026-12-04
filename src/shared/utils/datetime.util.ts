@@ -1,11 +1,9 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
-import relativeTime from 'dayjs/plugin/relativeTime';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
-dayjs.extend(relativeTime);
 
 export type DiscordTimestampType =
   | 'DEFAULT'
@@ -60,22 +58,6 @@ export function discordTimestamp(
   return `<t:${timestamp}${TIMESTAMP_FORMATS[type]}>`;
 }
 
-export function getRelativeTime(seconds: number): string {
-  if (seconds <= 0) return 'Already reached';
-  const d = Math.floor(seconds / 86400);
-  const h = Math.floor((seconds % 86400) / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  return [
-    d ? `${String(d).padStart(2, '0')}d` : '',
-    h ? `${String(h).padStart(2, '0')}h` : '',
-    m ? `${String(m).padStart(2, '0')}m` : '',
-    s ? `${String(s).padStart(2, '0')}s` : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-}
-
 export function getRelativeTimeBA(
   epochStart: number,
   epochEnd: number,
@@ -96,10 +78,6 @@ export function getRelativeTimeBA(
 
 export function isEnded(epoch: number): boolean {
   return Date.now() / 1000 >= epoch;
-}
-
-export function expireDate(expiresInSeconds: number): Date {
-  return new Date(Date.now() + expiresInSeconds * 1000);
 }
 
 export function convertTZ(date: Date, tzString: string): Date {

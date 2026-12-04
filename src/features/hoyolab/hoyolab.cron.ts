@@ -4,7 +4,6 @@ import { HoyolabService } from './hoyolab.service';
 import { AppHttpService } from '../../shared/http';
 import { HoYoLABConstants } from './hoyolab.constants';
 import { THoyoGame } from './types/hoyolab';
-import { Client } from 'discord.js';
 
 @Injectable()
 export class HoyolabCron {
@@ -13,7 +12,6 @@ export class HoyolabCron {
   constructor(
     private readonly hoyolabService: HoyolabService,
     private readonly httpService: AppHttpService,
-    private readonly client: Client,
   ) {}
 
   private isRunning = false;

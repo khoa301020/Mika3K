@@ -42,20 +42,3 @@ export interface IBroadcastTarget {
   status: BroadcastStatus;
   inviteMessageId?: string;
 }
-
-export interface IDeliveryTracker {
-  trackingCode: string;
-  provider: DeliveryProvider;
-  remark: string;
-  ownerId: string;
-  broadcastTargets: IBroadcastTarget[];
-  records: ITrackingRecord[];
-  lastKnownStatus: DeliveryStatus;
-  lastPolledAt: Date;
-  lastUpdatedAt: Date;
-  isEnded: boolean;
-  isFailed: boolean;
-  createdAt: Date;
-  providerMeta?: Record<string, any>;
-  aliasCodes?: string[];
-}

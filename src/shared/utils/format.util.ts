@@ -1,4 +1,3 @@
-import { ChannelType } from 'discord.js';
 import { BaseUserConfig, table } from 'table';
 
 export function formatNumber(num: number): string {
@@ -78,14 +77,6 @@ export function tableConverter(
   return table(data as any, config);
 }
 
-export function isTextBasedChannel(channel: ChannelType): boolean {
-  return [
-    ChannelType.GuildText,
-    ChannelType.PublicThread,
-    ChannelType.PrivateThread,
-  ].includes(channel);
-}
-
 export function select<T extends object, K extends keyof T>(
   obj: T,
   ...props: K[]
@@ -93,15 +84,6 @@ export function select<T extends object, K extends keyof T>(
   return Object.fromEntries(
     Object.entries(obj).filter(([k]) => props.includes(k as K)),
   ) as Pick<T, K>;
-}
-
-export function omit<T extends object, K extends keyof T>(
-  obj: T,
-  ...props: K[]
-): Omit<T, K> {
-  return Object.fromEntries(
-    Object.entries(obj).filter(([k]) => !props.includes(k as K)),
-  ) as Omit<T, K>;
 }
 
 export function isObjectEmpty(obj: object): boolean {

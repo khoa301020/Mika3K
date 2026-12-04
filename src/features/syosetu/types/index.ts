@@ -130,39 +130,9 @@ export type ISyosetuGeneralFields = Pick<
   | 'updated_at'
 >;
 
-export type ISyosetuGeneralEmbedFields = Omit<
-  ISyosetuGeneralFields,
-  | 'title'
-  | 'ncode'
-  | 'userid'
-  | 'writer'
-  | 'story'
-  | 'keyword'
-  | 'updated_at'
-  | 'biggenre'
-  | 'genre'
->;
-
 export type ISyosetuNovelTagsFields = Pick<
   ISyosetuNovel,
   'isr15' | 'isbl' | 'isgl' | 'iszankoku' | 'istensei' | 'istenni'
->;
-
-export type ISyosetuNovelStatusFields = Pick<ISyosetuNovel, 'end' | 'isstop'>;
-
-export type ISyosetuNovelPointsFields = Pick<
-  ISyosetuNovel,
-  | 'global_point'
-  | 'daily_point'
-  | 'weekly_point'
-  | 'monthly_point'
-  | 'quarter_point'
-  | 'yearly_point'
-  | 'fav_novel_cnt'
-  | 'impression_cnt'
-  | 'review_cnt'
-  | 'all_point'
-  | 'all_hyoka_cnt'
 >;
 
 export type TGzip = 1 | 2 | 3 | 4 | 5;
@@ -257,27 +227,4 @@ export type TStop = 1 | 2;
 export type TLastUp =
   'thisweek' | 'sevenday' | 'lastweek' | 'thismonth' | 'lastmonth';
 
-export interface ICommandMultiSelect {
-  id: number;
-  genre: string;
-  trans: string;
-}
-
-export interface ICommandSingleSelect {
-  key: string;
-  value: string;
-  trans: string;
-}
-
 export type TFollowTarget = 'users' | 'channels';
-export type TFollowAction = 'follow' | 'unfollow';
-
-export interface IMongooseDocumentNovel {
-  ncode: string;
-  metadata: ISyosetuMetadataFields;
-  followings: {
-    users: Array<string>;
-    channels: Array<string>;
-  };
-  lastSystemUpdate: Date;
-}

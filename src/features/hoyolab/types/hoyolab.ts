@@ -24,15 +24,6 @@ export class IHoYoLABGameAccount {
 }
 
 export type THoyoGame = 'genshin' | 'hsr' | 'hi3';
-export class IHoYoLABResponse {
-  retcode: number;
-  message: string;
-  data: IHoYoLABResponseUser | null;
-}
-
-export class IHoYoLABResponseUser {
-  list: Array<IHoYoLABGameAccount> | null;
-}
 
 export class IRedeemResult {
   remark: string;
@@ -45,12 +36,6 @@ export class IRedeemResultAccount {
   message: string;
   game?: THoyoGame;
   uid?: string;
-}
-
-export interface INoteResponse {
-  retcode: number;
-  message: string;
-  data: INoteHSRData | INoteGenshinData | null;
 }
 
 export interface INoteHSRData {

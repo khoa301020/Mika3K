@@ -24,13 +24,6 @@ export function splitToChunks<T>(array: T[], chunkSize: number): T[][] {
   return result;
 }
 
-export function arrayDiff<T extends { id: any }>(arr1: T[], arr2: T[]): T[] {
-  return arr1.filter((obj1) => {
-    const obj2 = arr2.find((o) => o.id === obj1.id);
-    return JSON.stringify(obj1) !== JSON.stringify(obj2);
-  });
-}
-
 export const sortArray = {
   asc: <T>(arr: T[], field: keyof T) =>
     [...arr].sort((a, b) => (a[field] > b[field] ? 1 : -1)),

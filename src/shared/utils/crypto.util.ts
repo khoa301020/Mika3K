@@ -1,12 +1,4 @@
-import { createHash, randomBytes } from 'crypto';
-
-export function generateCodeChallenge(): string {
-  return randomBytes(32)
-    .toString('base64')
-    .replace(/=/g, '')
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_');
-}
+import { createHash } from 'crypto';
 
 export function md5(input: string): string {
   return createHash('md5').update(input).digest('hex');

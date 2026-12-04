@@ -5,7 +5,7 @@
  * extracts WAF cookies, and pushes them to the bot's System Webhook.
  *
  * Environment variables (set as GitHub Secrets):
- *   - API_BASE_URL:          e.g. https://your-railway-url.up.railway.app
+ *   - API_BASE_URL:          e.g. https://mika3k-bot.onrender.com
  *   - SYSTEM_SECRET_TOKEN:   Matches the bot's SYSTEM_SECRET_TOKEN env var
  */
 

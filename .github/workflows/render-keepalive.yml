@@ -1,0 +1,18 @@
+name: Render keep-alive
+
+# Render free web services spin down after 15 min without inbound HTTP,
+# which would disconnect the Discord gateway. Ping every 10 minutes.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping Render service
+        run: curl -fsS -o /dev/null -w '%{http_code}\n' --retry 3 --retry-delay 20 --max-time 90 "https://mika3k-bot.onrender.com/api/docs"

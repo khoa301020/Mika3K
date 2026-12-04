@@ -1,12 +1,10 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { Client, EmbedBuilder, TextChannel } from 'discord.js';
-import { AppHttpService } from '../../shared/http';
-import { AppCacheService } from '../../shared/cache';
+import { ConfigService } from '@nestjs/config';
+import { Client, EmbedBuilder, Events, TextChannel } from 'discord.js';
 import { NotifyChannelService, NotifyType } from '../../shared/notify-channel';
 import { BaService } from './ba.service';
 import * as C from './ba.constants';
-import type { IConfig } from './types/config';
 
 /** notifyType the v2 BA commands stored before they moved to NotifyType. */
 const OBSOLETE_BA_NOTIFY_TYPE = 'BA_SCHALEDB_UPDATE';
@@ -16,14 +14,18 @@ export class BaCronService implements OnModuleInit {
   private readonly logger = new Logger(BaCronService.name);
 
   constructor(
-    private readonly httpService: AppHttpService,
-    private readonly cacheService: AppCacheService,
     private readonly baService: BaService,
     private readonly client: Client,
     private readonly notifyChannelService: NotifyChannelService,
+    private readonly configService: ConfigService,
   ) {}
 
   async onModuleInit(): Promise<void> {
+    // Wait for the Discord gateway: a full sync parses and writes large
+    // payloads, and running it during login starves the event loop so the
+    // handshake (and app.listen) never completes on small instances.
+    this.client.once(Events.ClientReady, () => void this.startup());
+
     try {
       const moved = await this.notifyChannelService.renameType(
         OBSOLETE_BA_NOTIFY_TYPE,
@@ -38,7 +40,24 @@ export class BaCronService implements OnModuleInit {
     }
   }
 
-  private isRunning = false;
+  /**
+   * Restarts are frequent on free instances (deploys, idle spin-down). The
+   * check below only fetches the small config + localization files, and runs
+   * the full sync only when SchaleDB's `build` differs from the one stored in
+   * Mongo by the last successful sync.
+   */
+  private async startup(): Promise<void> {
+    if (this.configService.get<boolean>('BA_SYNC_ON_STARTUP', true)) {
+      return this.checkSchaleDBUpdate();
+    }
+    this.logger.log('SchaleDB startup sync skipped (BA_SYNC_ON_STARTUP=false)');
+    try {
+      await this.baService.cacheCommonData();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`SchaleDB cache failed: ${message}`);
+    }
+  }
 
   /**
    * schaledb.com bumps `build` (a unix timestamp) in config.min.json on each
@@ -46,25 +65,14 @@ export class BaCronService implements OnModuleInit {
    */
   @Cron('0 0 * * * *') // Every hour
   async checkSchaleDBUpdate() {
-    if (this.isRunning) return;
-    this.isRunning = true;
     try {
-      const { data: config } = await this.httpService.get<IConfig>(
-        C.CONFIG_DATA_URL,
-      );
-      const build = config.build;
-      // Set by BaService.cacheCommonData (startup sync or a previous run).
-      const previousBuild = (await this.cacheService.get<IConfig>('BA_Common'))
-        ?.build;
-      if (previousBuild === build) return;
+      const config = await this.baService.cacheCommonData();
+      const result = await this.baService.syncIfOutdated(config);
+      if (!result) return;
+      const { build, counts, previousCounts } = result;
 
-      await this.baService.cacheCommonData();
-      const currentCounts = await this.getDataCounts();
-      await this.baService.syncAll();
-      const newCounts = await this.getDataCounts();
-
-      // Nothing to compare against yet (startup sync disabled): no notification.
-      if (previousBuild === undefined) {
+      // Nothing to compare against yet (empty database): no notification.
+      if (result.previousBuild === undefined) {
         this.logger.log(`SchaleDB initial sync complete [build ${build}]`);
         return;
       }
@@ -77,9 +85,9 @@ export class BaCronService implements OnModuleInit {
         .setDescription(`Data build \`${build}\` (<t:${build}:f>)`)
         .addFields({
           name: 'Changes',
-          value: `\`\`\`${Object.entries(newCounts)
+          value: `\`\`\`${Object.entries(counts)
             .map(([key, val]) => {
-              const old = currentCounts[key] ?? 0;
+              const old = previousCounts?.[key] ?? 0;
               const diff = val - old;
               return `・ ${key}: ${val}${diff !== 0 ? ` (${diff > 0 ? '+' : ''}${diff})` : ''}`;
             })
@@ -107,30 +115,6 @@ export class BaCronService implements OnModuleInit {
       this.logger.log(`SchaleDB updated to build ${build}`);
     } catch (err: any) {
       this.logger.error(`SchaleDB check failed: ${err.message}`);
-    } finally {
-      this.isRunning = false;
     }
-  }
-
-  private async getDataCounts(): Promise<Record<string, number>> {
-    return {
-      Students: (await this.cacheService.get<number>('BA_StudentsCount')) ?? 0,
-      Currencies:
-        (await this.cacheService.get<number>('BA_CurrenciesCount')) ?? 0,
-      Enemies: (await this.cacheService.get<number>('BA_EnemiesCount')) ?? 0,
-      Equipments:
-        (await this.cacheService.get<number>('BA_EquipmentsCount')) ?? 0,
-      Furnitures:
-        (await this.cacheService.get<number>('BA_FurnituresCount')) ?? 0,
-      Items: (await this.cacheService.get<number>('BA_ItemsCount')) ?? 0,
-      Raids: (await this.cacheService.get<number>('BA_RaidsCount')) ?? 0,
-      RaidSeasons:
-        (await this.cacheService.get<number>('BA_RaidSeasonsCount')) ?? 0,
-      TimeAttacks:
-        (await this.cacheService.get<number>('BA_TimeAttacksCount')) ?? 0,
-      WorldRaids:
-        (await this.cacheService.get<number>('BA_WorldRaidsCount')) ?? 0,
-      Summons: (await this.cacheService.get<number>('BA_SummonsCount')) ?? 0,
-    };
   }
 }

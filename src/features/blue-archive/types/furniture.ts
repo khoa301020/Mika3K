@@ -9,19 +9,27 @@ export interface IFurniture {
   Size: number[];
   Tags: string[];
   ShiftingCraftQuality?: number;
-  ShiftingCraftQualityCn?: number;
+  CraftQuality: number;
   SubCategory: SubCategory;
   SetGroupId: number;
   Name: string;
   Desc: string;
   Interaction: boolean[];
   Templates?: Array<number[]>;
-  ShiftingCraftQualityGlobal?: number;
+  ShiftingCraftRecipe?: ShiftingCraftRecipe;
 }
 
 export type Category = 'Interiors' | 'Decorations' | 'Furnitures';
 
-export type Rarity = 'N' | 'R' | 'SSR' | 'SR';
+export type Rarity = 'N' | 'R' | 'SR' | 'SSR';
+
+export interface ShiftingCraftRecipe {
+  Released: boolean[];
+  RequireItem: number[];
+  RequireGold: number;
+  IngredientTag: string[];
+  IngredientExp: number;
+}
 
 export type SubCategory =
   | 'Floor'
@@ -35,4 +43,5 @@ export type SubCategory =
   | 'Prop'
   | 'HomeAppliance'
   | 'Bed'
+  | 'Trophy'
   | 'FurnitureEtc';

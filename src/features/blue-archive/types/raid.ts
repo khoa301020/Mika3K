@@ -1,94 +1,47 @@
-import type { IEnemy } from './enemy';
+import type { Enemy } from './enemy';
 
 export interface IRaid {
   Id: number;
   IsReleased: boolean[];
   MaxDifficulty: number[];
   PathName: string;
-  DevName: string;
-  GroupName: string;
-  Faction: string;
   Terrain: Terrain[];
   BulletType: BulletType;
   BulletTypeInsane: BulletTypeInsane;
   ArmorType: string;
   EnemyList: Array<number[]>;
-  BossList?: Array<IEnemy[]>; // custom property
-  RaidSkill: RaidSkill[];
-  HasNormalAttack: number[];
+  RaidSkillList: Array<string[]>;
   BattleDuration: number[];
   Name: string;
-  Profile: string;
-  Icon?: string;
-  IconBG?: string;
+  DevName: string;
+  EnemyExtraStats?: { [key: string]: EnemyExtraStat[] };
+  RaidSkill?: Array<RaidSkill[]>; // custom property: RaidSkillList resolved per difficulty
+  BossList?: Array<Enemy[]>; // custom property
+}
+
+/** An entry of raids.min.json's `RaidSkills`, keyed by the names in `RaidSkillList`. */
+export interface RaidSkill {
+  Id: string; // custom property: its key in `RaidSkills`
+  Name: string;
+  Desc: string;
+  Icon: string;
+  ATGCost: number;
+  SkillType: 'Ex' | 'Passive';
+  Parameters?: Array<string[]>;
+  Additional?: unknown;
 }
 
 export type BulletType = 'Normal';
 
 export type BulletTypeInsane = 'Pierce' | 'Explosion' | 'Mystic';
 
-export interface RaidSkill {
-  Id: string;
-  SkillType: SkillType;
-  MinDifficulty?: number;
-  ATGCost: number;
-  Icon: string;
-  ShowInfo?: boolean;
-  Effects?: Effect[];
-  Name?: string;
-  Desc?: string;
-  Parameters?: Array<string[]>;
-  MaxDifficulty?: number;
-  EffectCombine?: EffectCombine[];
-  EffectCombineLabel?: EffectCombineLabel;
-  EffectStackLabel?: EffectStackLabel;
+export interface EnemyExtraStat {
+  Stat: Stat;
+  Amount: number;
+  Difficulty?: number[];
+  LabelStacks?: number;
 }
 
-export type EffectCombine =
-  | 'DMGSingle'
-  | 'DMGZone'
-  | 'DMGMulti'
-  | 'BuffAlly'
-  | 'BuffTarget'
-  | 'CrowdControl'
-  | 'DMGDot';
-
-export interface EffectCombineLabel {
-  StackLabel?: string[];
-  StackLabelTranslated?: string[];
-  Icon?: string[];
-  DisableFirst?: boolean;
-}
-
-export interface EffectStackLabel {
-  Label?: string[];
-  Icon?: string[];
-}
-
-export interface Effect {
-  Type: EffectCombine;
-  Scale?: Array<number[] | number>;
-  RestrictTo?: number[];
-  CriticalCheck?: CriticalCheck;
-  CanEvade?: boolean;
-  HitFrames?: number[];
-  Hits?: number[];
-  Value?: Array<number[]>;
-  Stat?: string;
-  Channel?: number;
-  CombineGroup?: number;
-  Chance?: string;
-  Icon?: string;
-  SubstituteCondition?: string;
-  SubstituteScale?: Array<number[]>;
-  Duration?: string;
-  Period?: string;
-  StackSame?: number;
-  StackingIcon?: string[];
-}
-
-export type CriticalCheck = 'Check' | 'Never' | 'Always';
-
-export type SkillType = 'raidautoattack' | 'EX' | 'Passive' | 'normal';
+export type Stat = 'MaxHP_Base' | 'MaxHP_Coefficient';
 
 export type Terrain = 'Outdoor' | 'Street' | 'Indoor';

@@ -5,11 +5,21 @@ import { decode } from 'html-entities';
 import { AppCacheService } from '../../shared/cache';
 import { BaService } from './ba.service';
 import * as C from './ba.constants';
-import type { IStudent, Skill, Equipment } from './types/student';
+import type {
+  IStudent,
+  SkillInfo,
+  Equipment,
+  ExtraSkillInfo,
+} from './types/student';
 import type { IFurniture } from './types/furniture';
 import type { IRaid, RaidSkill } from './types/raid';
-import type { IEnemy } from './types/enemy';
-import type { Region, CurrentGacha, CurrentEvent } from './types/config';
+import type { Enemy } from './types/enemy';
+import type {
+  Region,
+  CurrentGacha,
+  CurrentEvent,
+  CurrentRaid,
+} from './types/config';
 import type { ILocalization } from './types/localization';
 import {
   datetimeConverter,
@@ -38,7 +48,7 @@ export class BaEmbeds {
   async server(region: Region, author: User): Promise<EmbedBuilder> {
     const loc = await this.getLocalization();
     const raids = (region.CurrentRaid ?? []).filter(
-      (r: any) => r.raid.toString().length < 4 && !isEnded(r.end),
+      (r: CurrentRaid) => !isEnded(r.end),
     );
     const gachas = (region.CurrentGacha ?? []).filter(
       (g: CurrentGacha) => !isEnded(g.end),
@@ -126,8 +136,15 @@ export class BaEmbeds {
         name: 'Current & upcoming raids',
         value: raids
           .map(
-            (r: any) =>
-              `- [${loc?.AdaptationType[r.terrain]}] ${r.info?.Name} *(${getRelativeTimeBA(r.start, r.end)})*`,
+            (
+              r: CurrentRaid & { info?: { Name?: string; Terrain?: unknown } },
+            ) => {
+              const terrain =
+                typeof r.info?.Terrain === 'string'
+                  ? ` (${loc?.AdaptationType[r.info.Terrain] ?? r.info.Terrain})`
+                  : '';
+              return `- [${r.type}] ${r.info?.Name ?? r.raid}${terrain} *(${getRelativeTimeBA(r.start, r.end)})*`;
+            },
           )
           .join('\n'),
       });
@@ -161,7 +178,7 @@ export class BaEmbeds {
       .addFields(
         {
           name: 'Release',
-          value: `${student.IsReleased[1] ? 'Global' : 'JP only'} (${C.STUDENT_TYPE[student.IsLimited]})`,
+          value: `${student.IsReleased[1] ? 'Global' : 'JP only'} (${C.STUDENT_TYPE[student.IsLimited[0]] ?? student.IsLimited[0]})`,
           inline: true,
         },
         { name: 'Illustrator', value: student.Illustrator, inline: true },
@@ -280,46 +297,56 @@ export class BaEmbeds {
     const skillOrder = ['Ex', 'Public', 'Passive', 'ExtraPassive'];
     const skills = Object.entries(student.Skills || {})
       .filter(([key]) => skillOrder.includes(key))
-      .map(([key, s]: [string, any]) =>
-        BaService.transformStudentSkillStat({ ...s, SkillType: key }, loc),
+      .map(([key, s]): SkillInfo =>
+        BaService.transformStudentSkillStat(
+          { ...(s as SkillInfo), SkillType: key },
+          loc,
+        ),
       )
       .sort(
-        (a: Skill, b: Skill) =>
+        (a, b) =>
           skillOrder.indexOf(a.SkillType) - skillOrder.indexOf(b.SkillType),
       );
 
-    skills.forEach((skill: Skill) => {
-      let title = `[${C.SKILL_MAP[skill.SkillType]}] ${skill.Name}`;
+    skills.forEach((skill) => {
+      let title = `[${C.SKILL_MAP[skill.SkillType] ?? skill.SkillType}] ${skill.Name}`;
       const skillSummons = student.Summons.filter(
         (s) => s.SourceSkill === skill.SkillType,
       );
       const summonFields: APIEmbedField[] = [];
       skillSummons.forEach((summon) => {
-        summon.Info?.Skills.filter(
-          (ss: any) => ss.SkillType !== 'passive',
-        ).forEach((ss: any) => {
-          if (ss.SkillType === 'autoattack') {
-            const attack = ss.Effects?.shift();
-            const scale = attack?.Scale?.shift();
-            const hits = attack?.Hits;
-            skill.Desc += `\n\n[${summon.Info?.Name}]: Attack deals ${(scale ?? 0) / 100}% damage (${average(hits ?? []) / 100}% x ${hits?.length ?? 0} hits).`;
-          } else {
-            const t = BaService.transformStudentSkillStat(ss, loc);
-            summonFields.push({
-              name: `[${C.SKILL_MAP[summon.SourceSkill]}] [${summon.Info?.Name}] ${t.Name}`,
-              value: `\`\`\`${t.Desc}\`\`\``,
-            });
-          }
-        });
+        summon.Info?.Skills.filter((ss) => ss.Type !== 'Passive').forEach(
+          (ss) => {
+            if (ss.Type === 'Normal') {
+              // The summon's auto attack: no name/description, just a damage effect.
+              const attack = ss.Effects?.[0];
+              const scale = attack?.Scale?.[0];
+              const hits = attack?.Hits;
+              skill.Desc += `\n\n[${summon.Info?.Name}]: Attack deals ${(scale ?? 0) / 100}% damage (${average(hits ?? []) / 100}% x ${hits?.length ?? 0} hits).`;
+            } else {
+              const t = BaService.transformStudentSkillStat(
+                { ...ss, SkillType: ss.Type },
+                loc,
+              );
+              summonFields.push({
+                name: `[${C.SKILL_MAP[summon.SourceSkill]}] [${summon.Info?.Name}] ${t.Name}`,
+                value: `\`\`\`${t.Desc}\`\`\``,
+              });
+            }
+          },
+        );
       });
       if (skill.SkillType === 'Ex')
         title += ` \`(COST: ${skill.Cost?.join('->')})\``;
       fields.push({ name: title, value: `\`\`\`${skill.Desc}\`\`\`` });
       fields.push(...summonFields);
       if (skill.ExtraSkills?.length) {
-        skill.ExtraSkills.forEach((es) => {
-          const d = BaService.transformStudentSkillStat(es, loc);
-          let n = `[${C.SKILL_MAP[es.SkillType]}] ${d.Name}`;
+        skill.ExtraSkills.forEach((es: ExtraSkillInfo) => {
+          const d = BaService.transformStudentSkillStat(
+            { ...es, SkillType: es.Type },
+            loc,
+          );
+          let n = `[${C.SKILL_MAP[es.Type ?? ''] ?? es.Type}] ${d.Name}`;
           if (es.TSAId) n += ` \`(TSA: ${es.TSAName})\``;
           fields.push({ name: n, value: `\`\`\`${d.Desc}\`\`\`` });
         });
@@ -424,10 +451,9 @@ export class BaEmbeds {
   ): Promise<EmbedBuilder> {
     const loc = await this.getLocalization();
     const diffIdx = C.RAID_DIFFICULTIES[difficulty];
-    const skills = raid.RaidSkill.filter(
-      (s: RaidSkill) =>
-        s.SkillType !== 'raidautoattack' && diffIdx >= (s.MinDifficulty ?? 0),
-    ).map((s: RaidSkill) => BaService.transformRaidSkillStat(s, diffIdx, loc));
+    const skills = (raid.RaidSkill?.[diffIdx] ?? []).map((s: RaidSkill) =>
+      BaService.transformRaidSkillStat({ ...s }, diffIdx, loc),
+    );
 
     const fields: APIEmbedField[] = [
       {
@@ -451,7 +477,7 @@ export class BaEmbeds {
     ];
 
     if ((raid.BossList?.length ?? 0) > 0) {
-      (raid.BossList![diffIdx] ?? []).forEach((boss: IEnemy) => {
+      (raid.BossList![diffIdx] ?? []).forEach((boss: Enemy) => {
         const pickedStats = {
           MaxHP100: boss.MaxHP100,
           AttackPower100: boss.AttackPower100,
@@ -465,9 +491,9 @@ export class BaEmbeds {
           GroggyGauge: boss.GroggyGauge,
           GroggyTime: boss.GroggyTime,
         };
-        const stats = Object.entries(pickedStats).map(
-          ([k, v]) => `${loc?.Stat[k.replace(/[0-9]/g, '')] ?? k}: ${v}`,
-        );
+        const stats = Object.entries(pickedStats)
+          .filter(([, v]) => v !== undefined)
+          .map(([k, v]) => `${loc?.Stat[k.replace(/[0-9]/g, '')] ?? k}: ${v}`);
         fields.push({
           name: `[Stats] Lv.${C.RAID_LEVEL[diffIdx]} ${boss.Name}`,
           value: `\`\`\`${stats.join('\n')}\`\`\``,
@@ -489,13 +515,12 @@ export class BaEmbeds {
     }
 
     skills.forEach((s: RaidSkill) =>
-      fields.push({ name: s.Name!, value: `\`\`\`${s.Desc!}\`\`\`` }),
+      fields.push({ name: s.Name, value: `\`\`\`${s.Desc}\`\`\`` }),
     );
-    fields.push({ name: 'Profile', value: `\`\`\`${raid.Profile}\`\`\`` });
 
     return new EmbedBuilder()
       .setColor(C.ARMOR_COLOR[raid.ArmorType])
-      .setTitle(`[${raid.Faction}] ${raid.Name} - \`${difficulty}\``)
+      .setTitle(`${raid.Name} - \`${difficulty}\``)
       .setURL(C.SCHALE_RAID_URL + raid.PathName)
       .setAuthor({ name: author.username, iconURL: author.displayAvatarURL() })
       .setDescription(

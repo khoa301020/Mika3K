@@ -1,5 +1,3 @@
-import type { SkillType } from './types/student';
-
 export const SCHALE_BASE = 'https://schaledb.com';
 /** Append a student's PathName. */
 export const SCHALE_STUDENT_URL = SCHALE_BASE + '/student/';
@@ -14,7 +12,6 @@ export const REGIONS: Record<string, number> = {
 
 // Regex
 export const REGEX_HTML_TAG = /(<([^>]+)>)/gi;
-export const REGEX_NUMERIC_PARAMETER = /^\d+(\.\d+)?%?$/g;
 export const REGEX_BUFF_REPLACEMENT = /<b:([^>]*)>/g;
 export const REGEX_DEBUFF_REPLACEMENT = /<d:([^>]*)>/g;
 export const REGEX_CC_REPLACEMENT = /<c:([^>]*)>/g;
@@ -69,14 +66,6 @@ export const STUDENTS_DATA_URL =
 export const SUMMONS_DATA_URL = 'https://schaledb.com/data/en/summons.min.json';
 export const CONFIG_DATA_URL = 'https://schaledb.com/data/config.min.json';
 
-// Icons
-export const COMMON_ROLE_ICON: Record<string, string> = {
-  DamageDealer: `${SCHALE_BASE}/images/ui/Role_DamageDealer.png`,
-  Tanker: `${SCHALE_BASE}/images/ui/Role_Tanker.png`,
-  Supporter: `${SCHALE_BASE}/images/ui/Role_Supporter.png`,
-  Healer: `${SCHALE_BASE}/images/ui/Role_Healer.png`,
-  Vehicle: `${SCHALE_BASE}/images/ui/Role_Vehicle.png`,
-};
 /** Schools in the data that have no icon on schaledb.com. */
 const SCHOOLS_WITHOUT_ICON = new Set(['Sakugawa']);
 export const STUDENT_SCHOOL_LOGO_URL = (school: string) =>
@@ -110,6 +99,8 @@ export const STUDENT_TYPE: Record<number, string> = {
   0: 'Permanent',
   1: 'Limited',
   2: 'Event',
+  3: 'Fest',
+  4: 'Archived',
 };
 export const STUDENT_MAX_LEVEL = 90;
 export const WEAPON_MAX_LEVEL = 50;
@@ -118,6 +109,7 @@ export const ARMOR_TYPES = [
   'HeavyArmor',
   'Unarmed',
   'ElasticArmor',
+  'CompositeArmor',
 ];
 export const BULLET_TYPES = ['Explosion', 'Mystic', 'Pierce', 'Sonic'];
 export const BULLET_COLOR: Record<string, number> = {
@@ -131,6 +123,7 @@ export const ARMOR_COLOR: Record<string, number> = {
   Unarmed: 0x216f9c,
   HeavyArmor: 0xb26d1f,
   ElasticArmor: 0x9431a5,
+  CompositeArmor: 0x558b2f,
   Normal: 0x0099ff,
 };
 export const EQUIPMENT_TYPES: Record<string, string> = {
@@ -156,11 +149,13 @@ export const SCHOOL = [
   'Valkyrie',
   'SRT',
   'Arius',
+  'Highlander',
+  'WildHunt',
+  'Odyssey',
   'Tokiwadai',
   'Sakugawa',
   'ETC',
 ];
-export const SCHOOL_YEAR = ['1st Year', '2nd Year', '3rd Year', 'Suspended'];
 export const SQUAD_TYPES = ['Main', 'Support'];
 export const TACTIC_ROLE = [
   'DamageDealer',
@@ -168,19 +163,6 @@ export const TACTIC_ROLE = [
   'Supporter',
   'Healer',
   'Vehicle',
-];
-export const WEAPON_TYPE = [
-  'SR',
-  'SG',
-  'AR',
-  'MG',
-  'SMG',
-  'HG',
-  'GL',
-  'MT',
-  'RG',
-  'RL',
-  'FT',
 ];
 export const ADAPTATION_ICON: Record<number, string> = {
   0: '😣',
@@ -190,17 +172,10 @@ export const ADAPTATION_ICON: Record<number, string> = {
   4: '😆',
   5: '😎',
 };
-export const ADAPTATION_RANK: Record<number, string> = {
-  0: 'D',
-  1: 'C',
-  2: 'B',
-  3: 'A',
-  4: 'S',
-  5: 'SS',
-};
 export const CC_POWER = 100;
 export const CC_RESISTANCE = 100;
-export const SKILL_MAP: Record<SkillType, string> = {
+/** Keyed by a student skill's key in `Skills` or a summon skill's `Type`. */
+export const SKILL_MAP: Record<string, string> = {
   Ex: 'EX',
   Normal: 'Auto Attack',
   GearPublic: 'Gear',
@@ -211,7 +186,7 @@ export const SKILL_MAP: Record<SkillType, string> = {
 };
 
 // Raid
-export const RAID_LEVEL = [17, 25, 35, 50, 70, 80, 90];
+export const RAID_LEVEL = [17, 25, 35, 50, 70, 80, 90, 90];
 export const RAIDS: Record<string, number> = {
   BINAH: 1,
   CHESED: 2,
@@ -224,6 +199,10 @@ export const RAIDS: Record<string, number> = {
   Gregorius: 9,
   Hovercraft: 10,
   Kurokage: 11,
+  Geburah: 12,
+  Yesod: 13,
+  Drumbarka: 14,
+  'Nightmare Train': 15,
 };
 export const RAID_DIFFICULTIES: Record<string, number> = {
   Normal: 0,
@@ -233,6 +212,7 @@ export const RAID_DIFFICULTIES: Record<string, number> = {
   Extreme: 4,
   Insane: 5,
   Torment: 6,
+  Lunatic: 7,
 };
 
 // Common

@@ -211,21 +211,48 @@ Done: `tsc --noEmit` and ESLint are clean. **The manual checklist below has not 
   - [ ] `/api/health` still reports ready; Render deploy log shows the expected Node version.
 - **Rollback**: Render rollback. The previous build re-registers the old command definitions on boot.
 
-### Phase 2: Components v2 adoption (no dependency changes, opt-in)
+### Phase 2: Components v2 adoption (no dependency changes, opt-in). ✅ Implemented (commit after `5c90b61`)
 
-- **Scope**: add a v2 rendering path in `PaginationService` (Container + Text Display + Media Gallery/Thumbnail + an action row inside the container), with stateless custom IDs. Migrate one feature at a time: `sns-embed`/`pixiv` media first (Media Gallery), then `mal`, `blue-archive`, `nhentai`. Keep the embed path for anything that needs `content`, because v2 messages can't carry `content`/`embeds` and the flag is permanent per message ✅.
-- **Breaking changes**: visual only. Old messages keep their embed form. Constraint: the 40-component cap ✅ and the 4000-char text budget ✅ per message.
-- **Files**: `src/shared/pagination/pagination.service.ts`, `src/features/sns-embed/**`, `src/features/pixiv/**`, each feature's `*.embeds.ts`.
-- **Effort**: 1–2 days, spread across PRs.
-- **Memory/CPU**: neutral to slightly positive. Stateless page buttons drop the per-message collector; building a component tree costs about the same as building embeds. ⚠️ unmeasured.
-- **Manual checklist** (per migrated feature):
-  - [ ] Renders on desktop **and** mobile clients (v2 layouts differ by client).
-  - [ ] Paging works, and still works **after a bot restart** (stateless IDs).
-  - [ ] Clicking another user's pagination is rejected.
-  - [ ] Ephemeral variant works.
-  - [ ] Pixiv/X link with several images → one gallery; NSFW handling unchanged.
-  - [ ] RSS on Render after an hour of use stays within ±5 % of baseline (~315 MB).
-- **Rollback**: Render rollback, or flip the per-feature option back to the embed path.
+Done: `tsc`, ESLint and `nest build` are clean. An offline check built worst-case cards (4096-char description, 25 fields, 35 photos + 2 videos, two action rows) and validated them with the builders' `toJSON()`: at most **4000** text characters and **19/40** components. **The manual checklist below has not been run yet.**
+
+- **Scope** (as implemented):
+  - `src/shared/components-v2/`: `embedToContainer()` turns an existing embed into a Container, so the feature embed builders are reused. It maps accent colour, author line, linked title, description (thumbnail as Section accessory), fields (consecutive one-line inline fields share a line), image plus extra images as Media Galleries (≤ 10 items each), footer and timestamp, and action rows. A shared `TextBudget` enforces the 4000-char limit per message and never cuts the footer. Also `v2PlainText()` to read the text back out of a v2 message.
+  - `PaginationService`:
+    - New `layout: 'v2'` option (default stays `'embed'`).
+    - With v2, a page's own rows (detail buttons) show **on every page** next to the navigation. Before, multi-page results lost them.
+    - The collector now only handles `pg_*` IDs, so it no longer double-acknowledges detail buttons.
+    - On timeout or exit the page is kept and only the navigation is removed, now via `interaction.editReply`, which also works for ephemeral replies.
+  - `sns-embed` (X/TikTok): one v2 card with all photos and uploaded videos (`attachment://…`) in galleries, up to 40 media. TikTok slideshows are now **one** message instead of several. The video size warning becomes a Text Display.
+  - `pixiv`: one card with up to 10 pages (was 4), plus "+N more".
+  - `mal` (anime, manga, character, people, genres and the detail-button lists) and `buruaka student`:
+    - Paginate with `layout: 'v2'`.
+    - Detail buttons carry the entity ID (`animeCharacters/<mal_id>`, `studentProfile/<Id>`…). Routes use `name{/:id}`, so **old embed messages** with bare IDs still work through the old embed-parsing fallback.
+  - `nhentai`: single-gallery replies and paginated search are v2 cards. Replies with several galleries (text-command search, several codes) stay embeds, because ten v2 cards would exceed the 40-component and 4000-char limits.
+  - "Quote this message" and "Search NHentai" read the Text Display text of v2 messages; the modal prefill is capped at 4000 chars.
+  - **Dropped from the draft:** "stateless pagination that survives restarts". Pages are built from API results held in memory, so surviving a restart would require re-fetching per feature. The in-memory collector stays.
+  - Unchanged (embed layout): `quote`, `delivery`, `novel` search, `saucenao`, statistics/themes/profile detail replies.
+- **Breaking changes**: visual only. v2 messages can't be edited back to embeds; old messages keep working.
+- **Memory/CPU**: negligible. Same data, a few more builder objects per message; no new caches. Compare `/api/health` RSS after deploy.
+- **Manual checklist** (run once after deploy):
+  - [ ] **X/Twitter**: text-only tweet → one card (author, title, text, footer), original link embed suppressed.
+  - [ ] **X/Twitter**: 1-photo and 4-photo tweets → photos in the card's gallery.
+  - [ ] **X/Twitter**: tweet with a small video → video plays in the gallery; an oversized video → warning line.
+  - [ ] **TikTok**: video; photo slideshow (ideally > 10 photos) → one message, several galleries.
+  - [ ] **Pixiv**: single image; multi-page (> 10 → 10 shown plus "+N more"); NSFW illust in a non-NSFW channel is still blocked.
+  - [ ] `/mal anime search` with several results → navigation **and** detail buttons on every page; page content changes.
+  - [ ] On page 2–3, each detail button (Characters, Episodes, Themes, Statistics, Staff) opens the right anime.
+  - [ ] Same for `/mal manga search` (Characters, Statistics), `/mal character`, `/mal people`, `/mal anime genres`.
+  - [ ] `/buruaka student` plus its 5 buttons (Profile, Stats, Skills, Weapon, Gear).
+  - [ ] Both `display` = false (ephemeral) and public.
+  - [ ] Another user clicking the navigation gets "This is not your interaction".
+  - [ ] After 120 s, or ❌, navigation disappears and the page stays (ephemeral too).
+  - [ ] An **old** pre-deploy `mal`/`student` embed message: detail buttons still work.
+  - [ ] **nhentai**: a code in an NSFW channel → v2 card; `/nhentai` search with several pages; text search with several results → embeds as before.
+  - [ ] **Regression**: `quote list`, `delivery` list, `novel` search and `saucenao` still look and page as before.
+  - [ ] "Quote this message" on one of the bot's v2 cards → text is captured.
+  - [ ] Look at one card of each kind on **desktop and mobile**.
+  - [ ] `/api/health` RSS before and after deploy.
+- **Rollback**: Render rollback, or `git revert` the Phase 2 commit. Per feature, drop `layout: 'v2'` (pagination) or use `PixivIllustListEmbeds` / `NHentaiEmbed` again (still exported). The old multi-embed X/TikTok builder was replaced, so reverting the commit is the way back for `sns-embed`.
 
 ### Phase 3: NestJS 11 → 12 + Necord 6.14 → 7.1, keeping CommonJS (dependency upgrade)
 

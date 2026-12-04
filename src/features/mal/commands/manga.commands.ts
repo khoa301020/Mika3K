@@ -19,16 +19,19 @@ import { MalEmbeds } from '../mal.embeds';
 import { MalService } from '../mal.service';
 import type { IGenre, IManga } from '../mal.types';
 
-function mangaRow() {
+// The entity ID travels in the customId (`name/<id>`) so the buttons
+// also work on components-v2 messages, which have no embed to parse.
+// Messages sent before this change use the bare name: fall back to the embed.
+function mangaRow(malId: number) {
   return new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
     new ButtonBuilder()
       .setLabel('👤 Characters')
       .setStyle(ButtonStyle.Primary)
-      .setCustomId('mangaCharacters'),
+      .setCustomId(`mangaCharacters/${malId}`),
     new ButtonBuilder()
       .setLabel('📊 Statistics')
       .setStyle(ButtonStyle.Primary)
-      .setCustomId('mangaStatistics'),
+      .setCustomId(`mangaStatistics/${malId}`),
   );
 }
 
@@ -49,9 +52,9 @@ export class MangaCommands {
     await interaction.deferReply({
       flags: isEphemeral ? [MessageFlags.Ephemeral] : [],
     });
-    const malId = interaction.message.embeds[0]?.data?.title?.match(
-      C.REGEX_GET_ID,
-    )?.[1];
+    const malId =
+      interaction.customId.split('/')[1] ??
+      interaction.message.embeds[0]?.data?.title?.match(C.REGEX_GET_ID)?.[1];
     if (!malId) {
       await interaction.editReply({ content: '❌ Could not extract ID.' });
     }
@@ -83,9 +86,10 @@ export class MangaCommands {
         embeds: [
           this.malEmbeds.manga(manga, interaction.user, i + 1, res.data.length),
         ],
-        components: [mangaRow()],
+        components: [mangaRow(manga.mal_id)],
       }));
       return this.paginationService.paginate(interaction, pages, {
+        layout: 'v2',
         ephemeral: !dto.display,
       });
     } catch (err: any) {
@@ -115,6 +119,7 @@ export class MangaCommands {
         ],
       }));
       return this.paginationService.paginate(interaction, pages, {
+        layout: 'v2',
         ephemeral: !dto.display,
       });
     } catch (err: any) {
@@ -124,7 +129,7 @@ export class MangaCommands {
 
   // --- Manga Button Handlers ---
 
-  @Button('mangaCharacters')
+  @Button('mangaCharacters{/:id}')
   async mangaCharactersBtn(@Context() [interaction]: [ButtonInteraction]) {
     const { malId, isEphemeral } =
       await this.extractEntityIdFromEmbed(interaction);
@@ -144,6 +149,7 @@ export class MangaCommands {
         ],
       }));
       return this.paginationService.paginate(interaction, pages, {
+        layout: 'v2',
         ephemeral: isEphemeral,
       });
     } catch (err: any) {
@@ -151,7 +157,7 @@ export class MangaCommands {
     }
   }
 
-  @Button('mangaStatistics')
+  @Button('mangaStatistics{/:id}')
   async mangaStatisticsBtn(@Context() [interaction]: [ButtonInteraction]) {
     const { malId } = await this.extractEntityIdFromEmbed(interaction);
     if (!malId) return;

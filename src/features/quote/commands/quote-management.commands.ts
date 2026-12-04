@@ -26,6 +26,7 @@ import { AppCacheService } from '../../../shared/cache';
 import { CreateQuoteDto, EditQuoteDto, QuoteIdDto } from '../dto';
 import { QuoteService } from '../quote.service';
 import { GUILD_ONLY } from '../../../shared/utils';
+import { v2PlainText } from '../../../shared/components-v2';
 
 @Injectable()
 export class QuoteManagementCommands {
@@ -297,6 +298,9 @@ export class QuoteManagementCommands {
     // lives in its message snapshot.
     const target = interaction.targetMessage;
     const message = target.messageSnapshots.first() ?? target;
+    // Components-v2 messages (e.g. the bot's own cards) have no content:
+    // quote the text of their Text Displays instead.
+    const text = message.content || v2PlainText(message.components ?? []);
     const embeds: APIEmbed[] = message.embeds.map((embed) => embed.toJSON());
 
     const modal = new ModalBuilder()
@@ -316,7 +320,9 @@ export class QuoteManagementCommands {
       .setRequired(embeds.length === 0)
       .setStyle(TextInputStyle.Paragraph)
       .setValue(
-        `${message.content} ${message.attachments.map((a) => a.url).join(', ')}`.trim(),
+        `${text} ${message.attachments.map((a) => a.url).join(', ')}`
+          .trim()
+          .slice(0, 4000),
       );
 
     await this.cacheService.set(

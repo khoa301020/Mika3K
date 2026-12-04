@@ -5,10 +5,11 @@ import {
   AttachmentBuilder,
   ChannelType,
   Client,
+  MessageFlags,
   MessageReplyOptions,
 } from 'discord.js';
 import { SnsEmbedConstants } from './sns-embed.constants';
-import { FxSnsEmbed } from './sns-embed.embeds';
+import { FxSnsMessage } from './sns-embed.embeds';
 import { SnsEmbedService } from './sns-embed.service';
 
 @Injectable()
@@ -54,10 +55,13 @@ export class SnsEmbedEvents {
           ];
 
         const videoChecks = await Promise.all(
-          convertedData.videos.map(async (video) => {
+          convertedData.videos.map(async (video, index) => {
             const videoSize = await this.snsService.checkVideoSize(video);
             if (videoSize > videoSizeLimit) return null;
-            return new AttachmentBuilder(video);
+            // Explicit names: v2 galleries reference files as attachment://name
+            return new AttachmentBuilder(video).setName(
+              `twitter-${tweetid ?? user}-${index + 1}.mp4`,
+            );
           }),
         );
 
@@ -66,11 +70,14 @@ export class SnsEmbedEvents {
       }
 
       const msg: MessageReplyOptions = {
-        content:
-          videoSizeLimitFlag > 0
-            ? `⚠️ ${videoSizeLimitFlag} video(s) were not included due to size limits.`
-            : '',
-        embeds: FxSnsEmbed(convertedData, this.client).flat(),
+        components: FxSnsMessage(convertedData, this.client, {
+          attachmentNames: videos.map((v) => v.name ?? ''),
+          warning:
+            videoSizeLimitFlag > 0
+              ? `⚠️ ${videoSizeLimitFlag} video(s) were not included due to size limits.`
+              : undefined,
+        }),
+        flags: MessageFlags.IsComponentsV2,
         allowedMentions: { repliedUser: false },
         files: videos,
       };
@@ -117,7 +124,7 @@ export class SnsEmbedEvents {
 
       await message.suppressEmbeds(true).catch(() => {});
 
-      let videos: AttachmentBuilder[] = [];
+      const videos: AttachmentBuilder[] = [];
       let videoSizeLimitFlag = 0;
 
       if (convertedData.videos?.length) {
@@ -137,20 +144,20 @@ export class SnsEmbedEvents {
         }
       }
 
-      const embedGroups = FxSnsEmbed(convertedData, this.client);
-      for (const embeds of embedGroups) {
-        const msg: MessageReplyOptions = {
-          content:
+      // One message: all slideshow photos go into media galleries.
+      const msg: MessageReplyOptions = {
+        components: FxSnsMessage(convertedData, this.client, {
+          attachmentNames: videos.map((v) => v.name ?? ''),
+          warning:
             videoSizeLimitFlag > 0
               ? '⚠️ Video size exceeds Discord limit, not included.'
-              : '',
-          embeds,
-          allowedMentions: { repliedUser: false },
-          files: videos,
-        };
-        await message.reply(msg);
-        videos = []; // Only attach videos on first reply
-      }
+              : undefined,
+        }),
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { repliedUser: false },
+        files: videos,
+      };
+      await message.reply(msg);
     } catch (err) {
       this.logger.error('TikTok embed error', err);
     }

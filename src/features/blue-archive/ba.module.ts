@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
+import { NotifyChannelModule } from '../../shared/notify-channel';
 import { BaCronService } from './ba.cron';
 import { BaEmbeds } from './ba.embeds';
-import { NotifyChannel, NotifyChannelSchema } from './ba.schemas';
 import { BaService } from './ba.service';
 import { BaCommandProviders } from './commands';
 
@@ -18,10 +18,7 @@ import { BaCommandProviders } from './commands';
       }),
       inject: [ConfigService],
     }),
-    // NotifyChannel on the default connection
-    MongooseModule.forFeature([
-      { name: NotifyChannel.name, schema: NotifyChannelSchema },
-    ]),
+    NotifyChannelModule,
   ],
   providers: [BaService, BaEmbeds, BaCronService, ...BaCommandProviders],
   exports: [BaService],

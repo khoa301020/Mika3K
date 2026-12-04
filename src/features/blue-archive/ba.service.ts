@@ -1,12 +1,13 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection } from '@nestjs/mongoose';
-import { Schema, type Connection, type Model } from 'mongoose';
+import type { Connection, Model } from 'mongoose';
 import { decode } from 'html-entities';
 import { Client, Events } from 'discord.js';
 import { AppHttpService } from '../../shared/http';
 import { AppCacheService } from '../../shared/cache';
 import * as C from './ba.constants';
+import { SCHALE_COLLECTIONS, createSchaleSchema } from './ba.schemas';
 import type { IStudent, Skill as StudentSkill } from './types/student';
 import type { ISummon, Skill as SummonSkill } from './types/summon';
 import type { IRaid, RaidSkill } from './types/raid';
@@ -17,9 +18,7 @@ import type { ILocalization } from './types/localization';
 import type { IFurniture } from './types/furniture';
 import { datetimeConverter } from '../../shared/utils';
 
-// Helper to create a passthrough schema (strict: false accepts any data)
 const BULK_CHUNK_SIZE = 500;
-const anySchema = () => new Schema({}, { strict: false });
 
 @Injectable()
 export class BaService implements OnModuleInit {
@@ -36,23 +35,13 @@ export class BaService implements OnModuleInit {
 
   onModuleInit(): void {
     // Register all SchaleDB models on the BA connection
-    const collections = [
-      'Students',
-      'Currencies',
-      'Enemies',
-      'Equipments',
-      'Furnitures',
-      'Items',
-      'Raids',
-      'RaidSeasons',
-      'TimeAttacks',
-      'WorldRaids',
-      'MultiFloorRaids',
-      'Summons',
-    ];
-    for (const col of collections) {
+    for (const col of SCHALE_COLLECTIONS) {
       const singular = col.replace(/s$/, '').replace(/ie$/, 'y');
-      this.models[col] = this.baConnection.model(singular, anySchema(), col);
+      this.models[col] = this.baConnection.model(
+        singular,
+        createSchaleSchema(col),
+        col,
+      );
     }
 
     // Sync only after the Discord gateway is ready: the sync parses and writes

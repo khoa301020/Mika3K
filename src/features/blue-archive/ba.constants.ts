@@ -242,9 +242,6 @@ export const RAID_DIFFICULTIES: Record<string, number> = {
   Torment: 6,
 };
 
-// Notify
-export const BA_SCHALEDB_UPDATE = 'BA_SCHALEDB_UPDATE';
-
 // Common
 export const DEFAULT_EMBED_COLOR = 0x0099ff;
 export const BOOLEAN_MAP: Record<string, string> = { true: '✅', false: '❌' };

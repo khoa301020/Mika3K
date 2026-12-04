@@ -1,16 +1,16 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Client, EmbedBuilder, TextChannel } from 'discord.js';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
 import { AppHttpService } from '../../shared/http';
 import { AppCacheService } from '../../shared/cache';
+import { NotifyChannelService, NotifyType } from '../../shared/notify-channel';
 import { BaService } from './ba.service';
-import { NotifyChannel, type NotifyChannelDocument } from './ba.schemas';
-import * as C from './ba.constants';
+
+/** notifyType the v2 BA commands stored before they moved to NotifyType. */
+const OBSOLETE_BA_NOTIFY_TYPE = 'BA_SCHALEDB_UPDATE';
 
 @Injectable()
-export class BaCronService {
+export class BaCronService implements OnModuleInit {
   private readonly logger = new Logger(BaCronService.name);
 
   constructor(
@@ -18,11 +18,25 @@ export class BaCronService {
     private readonly cacheService: AppCacheService,
     private readonly baService: BaService,
     private readonly client: Client,
-    @InjectModel(NotifyChannel.name)
-    private readonly notifyModel: Model<NotifyChannelDocument>,
+    private readonly notifyChannelService: NotifyChannelService,
   ) {
     // Mark as init so first sync doesn't trigger notifications
     void this.cacheService.set('BA_init', true);
+  }
+
+  async onModuleInit(): Promise<void> {
+    try {
+      const moved = await this.notifyChannelService.renameType(
+        OBSOLETE_BA_NOTIFY_TYPE,
+        NotifyType.BA_SCHALEDB_UPDATE,
+      );
+      if (moved) {
+        this.logger.log(`Migrated ${moved} SchaleDB notify subscription(s)`);
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`SchaleDB notify migration failed: ${message}`);
+    }
   }
 
   private isRunning = false;
@@ -74,9 +88,9 @@ export class BaCronService {
           iconURL: this.client.user?.avatarURL() ?? undefined,
         });
 
-      const channels = await this.notifyModel
-        .find({ notifyType: C.BA_SCHALEDB_UPDATE })
-        .lean();
+      const channels = await this.notifyChannelService.findByType(
+        NotifyType.BA_SCHALEDB_UPDATE,
+      );
       for (const ch of channels) {
         try {
           const channel = this.client.channels.cache.get(ch.channelId) as

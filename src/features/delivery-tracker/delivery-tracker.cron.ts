@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { SchedulerRegistry } from '@nestjs/schedule';
+import { Cron, SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
 import { AttachmentBuilder, Client } from 'discord.js';
 import { AppHttpService } from '../../shared/http';
@@ -125,9 +125,6 @@ export class DeliveryTrackerCron {
         await this.pollSingleCode(code, provider);
         await new Promise((r) => setTimeout(r, provider.pollingDelayMs));
       }
-
-      // Check stale trackers after polling
-      await this.checkStaleTrackers();
 
       this.logger.log(`${provider.providerName} polling complete.`);
     } catch (error) {
@@ -367,7 +364,21 @@ export class DeliveryTrackerCron {
 
   // ─── Stale Tracker Checks ────────────────────────────────────
 
-  private async checkStaleTrackers(): Promise<void> {
+  /**
+   * Once a day, independent of provider polling: the warning fires when
+   * daysSinceUpdate is a multiple of STALE_WARNING_DAYS, which holds for a
+   * whole day, so running it per poll would DM the owner on every poll.
+   */
+  @Cron('0 0 9 * * *', { timeZone: DeliveryTrackerConstants.TIMEZONE })
+  async checkStaleTrackers(): Promise<void> {
+    try {
+      await this.runStaleTrackerCheck();
+    } catch (error) {
+      this.logger.error('Error during stale tracker check:', error);
+    }
+  }
+
+  private async runStaleTrackerCheck(): Promise<void> {
     const staleTrackers = await this.trackerService.getStaleTrackers(
       DeliveryTrackerConstants.STALE_WARNING_DAYS,
     );

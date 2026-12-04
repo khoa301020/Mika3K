@@ -1,5 +1,14 @@
 {
   "compilerOptions": {
+    // TypeScript 6 turns "strict" on by default; keep the previous
+    // per-flag settings below instead of the full strict family.
+    "strict": false,
+    // Necord 7 (ESM) resolves discord.js to typings/index.d.mts while this
+    // CommonJS app resolves typings/index.d.ts; the two copies of every
+    // class are not assignable to each other. Pin one declaration file.
+    "paths": {
+      "discord.js": ["./node_modules/discord.js/typings/index.d.ts"]
+    },
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "resolvePackageJsonExports": true,
@@ -13,7 +22,6 @@
     "target": "ES2023",
     "sourceMap": true,
     "outDir": "./dist",
-    "baseUrl": "./",
     "incremental": true,
     "skipLibCheck": true,
     "strictNullChecks": true,

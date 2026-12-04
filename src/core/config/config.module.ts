@@ -8,8 +8,10 @@ import { envValidationSchema } from './env.schema';
       isGlobal: true,
       envFilePath: '.env',
       validationSchema: envValidationSchema,
+      // @nestjs/config 12 validates through Standard Schema; Joi options go
+      // in libraryOptions (allowUnknown stays true by default).
       validationOptions: {
-        abortEarly: true,
+        libraryOptions: { abortEarly: true },
       },
     }),
   ],

@@ -254,28 +254,39 @@ Done: `tsc`, ESLint and `nest build` are clean. An offline check built worst-cas
   - [ ] `/api/health` RSS before and after deploy.
 - **Rollback**: Render rollback, or `git revert` the Phase 2 commit. Per feature, drop `layout: 'v2'` (pagination) or use `PixivIllustListEmbeds` / `NHentaiEmbed` again (still exported). The old multi-embed X/TikTok builder was replaced, so reverting the commit is the way back for `sns-embed`.
 
-### Phase 3: NestJS 11 → 12 + Necord 6.14 → 7.1, keeping CommonJS (dependency upgrade)
+### Phase 3: NestJS 11 → 12 + Necord 6.14 → 7.1, keeping CommonJS (dependency upgrade). ✅ Implemented (commit after `72632a9`)
 
-- **Why now (or why not)**: gains are small: Necord 7.1 only adds primary-guild events and an update-event fix ✅. The value is staying on maintained majors, since NestJS 11 is now the `legacy` tag 🔎. Risk is medium/high because of ESM interop. **Recommend doing it only after Phases 0–2, and only after a timed spike.**
-- **Spike first (≤ ½ day)**: the runtime half already passed (§8: Nest 12 + Necord 7 load via `require()` and bootstrap). Remaining: on a branch, bump **all** `@nestjs/*` to 12 and `necord` to 7.1.1, **keep `"type": "commonjs"`**, then `npm run build && node dist/main` on Node 24 with a **dev bot token** (never the prod token: two sessions on one token would both answer every command). Pass criteria: `tsc` compiles (add the `paths` pin for `discord.js` typings if needed), the app boots, logs in and registers commands. Fall back to the full ESM conversion in HANDOFF §4.4 only if `tsc` can't be satisfied.
-- **Breaking changes** ✅ [Nest migration guide](https://docs.nestjs.com/migration-guide):
-  - All `@nestjs/*` packages must move together: core, common, platform-express, config, mongoose, swagger, schedule, axios, cache-manager, jwt, passport, event-emitter, websockets, platform-socket.io. ⚠️ v12-compatible versions of each satellite package not checked individually.
-  - `@nestjs/cli`/`schematics` 12 need **TypeScript 6** and Node ≥ 22.22.3 / 24.15 for the CLI.
-  - Jest only loads ESM v12 packages on Node ≥ 24.9; we have no specs (`--passWithNoTests`), but the pre-push hook runs `npm test`. Either keep Jest on Node 24 or swap to Vitest.
-  - `@Optional()` inheritance change; lifecycle hook ordering change. Audit `onModuleInit`/`onApplicationBootstrap` users such as `src/features/blue-archive/ba.service.ts` (startup sync on `clientReady`).
-  - Necord 7: ESM distribution only ✅. No decorator renames are listed ✅, but 7.1.1's changelog is empty ⚠️.
-- **Files**: `package.json`, `package-lock.json`, `tsconfig*.json`, `nest-cli.json`, `eslint.config.mjs`, `Dockerfile` (Node 24), possibly every `import` if the ESM fallback is needed (~224 `.ts` files).
-- **Effort**: CJS path 0.5–1 day; ESM fallback 2–3 days.
-- **Memory/CPU** (measured, §8): Nest 12 + Necord 7 vs Nest 11 + Necord 6, both on discord.js 14.28.1: **+1.2 MB RSS** (127.7 vs 126.5 MB median), heap used −0.2 MB. Negligible against ~200 MB headroom. Still re-check idle RSS and boot-to-ready time on Render after deploy (0.1 CPU makes boot time the more likely regression ⚠️ not measured); abort if idle RSS rises by more than ~30 MB.
-- **Manual checklist**:
-  - [ ] Cold boot on Render reaches `clientReady` and `/api/health` returns ready; record boot time and idle RSS.
-  - [ ] Full Phase 1 command smoke test (all groups, context menus, text commands with aliases).
-  - [ ] Buttons (`studentProfile`, `animeCharacters`, `track_accept/:code/:ownerId`, `jkp_*`), select (`hoyoSelectAccount`), modal (`saveQuoteForm`), autocomplete (`currency-exchange`).
-  - [ ] Event listeners: `messageCreate` features (nhentai codes, pixiv, sns-embed).
-  - [ ] Cron jobs fire (`@nestjs/schedule`: delivery tracker, syosetu, hoyolab redeem, BA notify).
-  - [ ] REST API: auth (JWT), guilds endpoint, swagger page, socket.io gateway.
-  - [ ] MongoDB connections (main + BA) are up.
-- **Rollback**: Render rollback (the previous image has its own `node_modules`). Keep the Phase 3 PR isolated, with no feature changes in it.
+The app stays **CommonJS**; no ESM conversion was needed. **Not yet verified against a live gateway and MongoDB**: see the checklist.
+
+- **Dependencies** (`package.json` and lockfile):
+  - All `@nestjs/*` packages moved to 12: common/core/platform-express/platform-socket.io/websockets/testing 12.6.3, config 12.1.1, swagger 12.1.3, mongoose 12.0.2, schedule 12.0.4, axios 12.0.2, cache-manager 12.0.5, jwt 12.0.5, passport 12.0.2, event-emitter 12.0.3, cli 12.0.15, schematics 12.0.17.
+  - `necord` 7.1.1; `typescript` ~6.0.3. typescript-eslint 8 supports TS < 6.1; TS 7 stays deferred.
+  - discord.js stays 14.28.1.
+- **Code and config changes the upgrade required**:
+  - `tsconfig.json`: `"strict": false`. TS 6 turns `strict` on by default, which produced 170 `TS2564` errors; the previous per-flag settings are kept.
+  - `tsconfig.json`: `paths` pins `discord.js` to `typings/index.d.ts`. Necord 7 (ESM) sees `index.d.mts`, our CJS code sees `index.d.ts`, and the two `CacheFactory` types clashed in `bot.module.ts` (the HANDOFF §4.4 typing split).
+  - `tsconfig.json`: dropped `baseUrl` (deprecated in TS 6; no import used it).
+  - `tsconfig.build.json`: explicit `rootDir: ./src` (TS 6 no longer infers it; keeps `dist/main.js`), and `tsBuildInfoFile` moved into `dist/`.
+  - `src/core/config/config.module.ts`: `@nestjs/config` 12 validates through Standard Schema. Joi options now go in `validationOptions.libraryOptions`. The package still defaults `allowUnknown: true` for Joi, so the rest of `process.env` is not rejected.
+- **Checked, no change needed**:
+  - No `@Optional()` in `src/`.
+  - Lifecycle ordering is safe: Necord logs in in `onApplicationBootstrap`, after `BaService.onModuleInit` has registered its `clientReady` listener.
+- **Verified locally** (Node 24.14.1):
+  - `tsc`, `nest build`, `npm run lint` and `npm test` all pass.
+  - `node dist/main.js` with a fake env (fake token, MongoDB pointed at a closed port) initialises 40 modules, Necord's command, component, modal and text-command modules included, with no DI or `ERR_REQUIRE_*` errors. It stops only on the unreachable MongoDB, as Nest 11 does in the same setup (39 modules; the extra one is `@nestjs/config` 12's `ConfigLoadedModule`). Modules that need a live DB connection or gateway were **not** exercised.
+- **Local Node note**: `@nestjs/cli` 12's `@angular-devkit/core` wants Node ≥ 24.15 (local is 24.14.1). npm only warns and the build works. Update local Node to 24.15+ to silence it. Docker `node:24-alpine` is 24.23.
+- **Memory/CPU** (measured, §8): load-time RSS **+17 MB** (heap +3 MB), peak boot RSS **+20 MB** (190 → 209 MB). Most of it is the ESM loader that `require(esm)` initialises for the first ESM package (`@nestjs/common` +13 MB), plus Necord +6 MB and Swagger +4 MB. Expected idle on Render: ~315 → **~335 MB** of 512 MB. This is below the +30 MB abort threshold; confirm on Render.
+- **Manual checklist** (after deploy):
+  - [ ] Render deploy log: `npm ci` and `nest build` succeed; the app reaches `clientReady` ("Bot logged in as …"); `/api/health` returns ready. Note boot time.
+  - [ ] `/api/health` `memory.rss` after ~10 min idle: compare with ~315 MB; abort/rollback if above ~345 MB.
+  - [ ] Both MongoDB connections up (main and BA) in `/api/health`.
+  - [ ] One slash command per group, one context menu, one text command with an alias (e.g. `$nh`, `$info`), one modal (Quote this message), autocomplete (`/currency-exchange`).
+  - [ ] Buttons with params (`track_accept/:code/:ownerId`, `animeCharacters/<id>`), select (`hoyoSelectAccount`).
+  - [ ] `messageCreate` listeners: an nhentai code, a Pixiv link, an X link.
+  - [ ] Cron jobs keep firing (check logs for delivery tracker / syosetu / hoyolab / BA notify on their next schedule).
+  - [ ] REST/API: login (JWT), `GET` guilds, Swagger UI page, socket.io gateway connects.
+  - [ ] A missing or invalid required env var still fails fast at boot with a readable message (config validation).
+- **Rollback**: Render rollback to the previous deploy, or `git revert` this commit (dependency and config changes only).
 
 ### Phase 4: discord.js 14 → 15 (blocked)
 
@@ -300,8 +311,8 @@ Done: `tsc`, ESLint and `nest build` are clean. An offline check built worst-cas
 
 ## 6. Top risks
 
-1. **ESM interop in Phase 3 (reduced).** Runtime `require()` of Nest 12 / Necord 7 from CJS now works (§8). What's left is TypeScript type resolution and the `@nestjs/*` satellite packages; worst case is still a 2–3 day ESM conversion. Mitigation: time-boxed spike with a dev token, isolated PR.
-2. **Memory headroom on Render free.** ~315 MB idle of 512 MB. The framework/library upgrades themselves cost little at load time (+1.2 MB and +2.1 MB, §8). The real risks are untested live-gateway behaviour in discord.js 15 and media-heavy v2 features (20 MiB uploads buffered in memory). Mitigation: compare `/api/health` RSS before and after every phase; abort threshold ~+30 MB.
+1. **ESM interop in Phase 3 (done, needs live confirmation).** Nest 12 + Necord 7 build and boot from CommonJS (§5 Phase 3). Risk left: behaviour that only shows with a live gateway and DB (cron, Mongoose 12 adapter, socket.io). Mitigation: Phase 3 checklist, Render rollback.
+2. **Memory headroom on Render free.** ~315 MB idle of 512 MB. Phase 3 costs about **+17–20 MB RSS**, mostly the ESM loader (§8), which brings the expected idle to ~335 MB. discord.js 15 measured +2 MB at load; its live-gateway cost is unknown. Media-heavy v2 features (20 MiB uploads buffered in memory) remain a spike risk. Mitigation: compare `/api/health` RSS before and after every phase; abort threshold ~+30 MB.
 3. **Necord lags discord.js v15.** No Necord release supports v15 yet; forcing it would break peer deps and decorators. Mitigation: Phase 4 stays blocked; Phases 0–2 already deliver the new Discord features on v14.
 4. **Command registration churn (Phase 1/2).** Changing `contexts` re-registers global commands; a mistake hides commands from users, and propagation may lag. Mitigation: test on a dev bot or with `guilds:` scoping first.
 5. **Components v2 is one-way per message** and drops `content`/`embeds`; per-client rendering differs. Mitigation: per-feature opt-in, test on mobile and desktop, keep the embed path.
@@ -332,6 +343,17 @@ A CommonJS script loaded each stack with `require()`, built a `Client` with the 
 Baseline (empty Node process): ~47.2 MB RSS. All four stacks loaded with plain `require()`; no `ERR_REQUIRE_ESM` / `ERR_REQUIRE_ASYNC_MODULE`.
 
 **Limits.** This measures load and bootstrap cost, not steady state: no live gateway session, no guild/member/message caches, and none of our other modules (Mongoose, Swagger, socket.io, feature services). Those parts are the same across the compared stacks, except that discord.js 15's gateway and REST internals differ at runtime, which this cannot show. Phase 0 changes no dependencies, so it was not benchmarked. A full-app measurement needs a dev bot token and a dev MongoDB; with the prod token, the bot would answer twice.
+
+### 8.1 Full-dependency follow-up (Phase 3, 2026-12-04)
+
+The minimal benchmark above loaded only `@nestjs/core`, Necord and discord.js and **understated** the Nest 12 cost. Two broader measurements, Node 24.14.1, medians:
+
+| Measurement | Nest 11 + Necord 6.14 (main) | Nest 12 + Necord 7.1.1 (Phase 3) | Δ |
+|---|---|---|---|
+| `require` of all 14 `@nestjs/*` packages + Necord + discord.js, after GC: RSS / heapUsed | 144.3 / 47.6 MB | 161.0 / 50.5 MB | **+16.7 / +2.9 MB** |
+| Peak RSS / heapUsed while booting the full app (`node dist/main.js`, fake env, until MongoDB fails), 3 runs | 189.6 / 92.1 MB | 209.2 / 109.7 MB | **+19.6 / +17.6 MB** |
+
+Per package (load RSS, Nest 11 → 12): `@nestjs/common` 13 → 26 MB (the first ESM module loaded pays for the ESM loader), Necord 34 → 39 MB, Swagger 3 → 7 MB; the others are within ±2 MB. The boot run's heap difference is larger than the load-only one; part of it may be Nest 12 runtime structures ⚠️ not broken down further.
 
 ## 9. Sources
 

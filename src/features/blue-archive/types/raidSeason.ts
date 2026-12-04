@@ -1,18 +1,25 @@
 export interface IRaidSeason {
   Seasons: Season[];
   EliminateSeasons: Season[];
-  RewardSets: { [key: string]: Array<Array<Array<number[]> | number>> };
+  RewardSets: {
+    [key: string]: Array<
+      Array<Array<Array<EliminateRewardSetEnum | number>> | number>
+    >;
+  };
   EliminateRewardSets: {
-    [key: string]: Array<Array<Array<number[]> | number>>;
+    [key: string]: Array<
+      Array<Array<Array<EliminateRewardSetEnum | number>> | number>
+    >;
   };
 }
+
+export type EliminateRewardSetEnum = 'Equipment' | 'Item' | 'Currency';
 
 export interface Season {
   RegionId?: number; // custom property
   SeasonId: number;
   SeasonDisplay: number | string;
-  ArmorTypes?: ArmorType[];
-  TormentArmorType?: ArmorType;
+  OpenDifficulty?: OpenDifficulty;
   RaidId: number;
   Terrain: Terrain;
   Start: number;
@@ -21,6 +28,11 @@ export interface Season {
   RewardSetMax: number;
 }
 
-export type ArmorType = 'LightArmor' | 'HeavyArmor' | 'Unarmed';
+export interface OpenDifficulty {
+  LightArmor?: number;
+  HeavyArmor?: number;
+  Unarmed?: number;
+  ElasticArmor?: number;
+}
 
 export type Terrain = 'Street' | 'Outdoor' | 'Indoor';

@@ -10,6 +10,8 @@ export interface ISummon {
   OutdoorBattleAdaptation?: number;
   IndoorBattleAdaptation?: number;
   WeaponType: null | string;
+  Size?: Size | null;
+  BodyRadius?: number;
   StabilityPoint: number;
   StabilityRate?: number;
   AttackPower1: number;
@@ -27,15 +29,21 @@ export interface ISummon {
   AmmoCount: number;
   AmmoCost: number;
   Range: number;
+  SightPoint?: number;
   MoveSpeed: number;
   RegenCost: number;
+  TSAId?: number;
+  IgnoreDelayCount?: number;
   TacticRole?: null;
   StarBonus?: boolean;
 }
 
+export type Size = 'Large' | 'Medium';
+
 export interface Skill {
-  SkillType: SkillType;
+  Type: SkillType;
   Effects: Effect[];
+  Frames?: Frames;
   Radius?: Radius[];
   Name?: string;
   Desc?: string;
@@ -50,12 +58,15 @@ export interface Effect {
   Type: EffectType;
   Hits?: number[];
   Scale: number[];
-  Frames?: Frames;
-  HitsParameter?: number;
+  Block?: number;
+  DescParamId?: number;
+  Target?: string;
   IgnoreDef?: number[];
   Chance?: number;
   Icon?: string;
 }
+
+export type EffectType = 'Damage' | 'Heal' | 'CrowdControl';
 
 export interface Frames {
   AttackEnterDuration: number;
@@ -66,8 +77,6 @@ export interface Frames {
   AttackReloadDuration: number;
 }
 
-export type EffectType = 'DMGSingle' | 'Heal' | 'DMGMulti' | 'CrowdControl';
-
 export interface Radius {
   Type: RadiusType;
   Radius: number;
@@ -76,6 +85,6 @@ export interface Radius {
 
 export type RadiusType = 'Circle' | 'Fan' | 'Bounce';
 
-export type SkillType = 'autoattack' | 'normal' | 'passive';
+export type SkillType = 'Normal' | 'Public' | 'Passive' | 'ExtraPassive';
 
 export type ISummonType = 'Vehicle' | 'Summoned' | 'Obstacle';

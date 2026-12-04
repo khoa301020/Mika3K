@@ -3,6 +3,7 @@ export interface ILocalization {
   BulletType: { [key: string]: string };
   ArmorType: { [key: string]: string };
   ArmorTypeLong: { [key: string]: string };
+  DamageAttribute: { [key: string]: string };
   TacticRole: { [key: string]: string };
   School: { [key: string]: string };
   AdaptationType: { [key: string]: string };
@@ -10,7 +11,12 @@ export interface ILocalization {
   Club: { [key: string]: string };
   BossFaction: { [key: string]: string };
   Stat: { [key: string]: string };
+  StatTooltip: { [key: string]: string };
+  SkillType: { [key: string]: string };
+  SkillTypeShort: { [key: string]: string };
+  IsLimitedFilter: { [key: string]: string };
   IsLimited: { [key: string]: string };
+  IsLimitedTooltip: { [key: string]: string };
   FurnitureTemplate: { [key: string]: string };
   FurnitureSet: { [key: string]: string };
   ItemCategory: { [key: string]: string };
@@ -36,4 +42,9 @@ export interface ILocalization {
   RaidChangePhase: { [key: string]: string };
   VoiceClipGroup: { [key: string]: string };
   VoiceClip: { [key: string]: string };
+  Shortcut: { [key: string]: string };
+  InteractionType: { [key: string]: string };
+  InteractionTypeDescription: { [key: string]: string };
+  UI: { [key: string]: string };
+  BGM: { [key: string]: string };
 }

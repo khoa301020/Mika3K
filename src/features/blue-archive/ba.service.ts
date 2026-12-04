@@ -8,12 +8,13 @@ import { AppHttpService } from '../../shared/http';
 import { AppCacheService } from '../../shared/cache';
 import * as C from './ba.constants';
 import { SCHALE_COLLECTIONS, createSchaleSchema } from './ba.schemas';
-import type { IStudent, Skill as StudentSkill } from './types/student';
-import type { ISummon, Skill as SummonSkill } from './types/summon';
+import type { IStudent, SkillInfo } from './types/student';
+import type { ISummon } from './types/summon';
 import type { IRaid, RaidSkill } from './types/raid';
 import type { IRaidSeason, Season } from './types/raidSeason';
 import type { ITimeAttack, ITimeAttackRule } from './types/timeAttack';
-import type { IConfig } from './types/config';
+import type { IMultiFloorRaid } from './types/multiFloorRaid';
+import type { CurrentRaid, IConfig } from './types/config';
 import type { ILocalization } from './types/localization';
 import type { IFurniture } from './types/furniture';
 import { datetimeConverter } from '../../shared/utils';
@@ -135,7 +136,7 @@ export class BaService implements OnModuleInit {
     const tasks: Array<() => Promise<void>> = [
       () => this.fetchAndImport(C.STUDENTS_DATA_URL, 'Students'),
       () => this.fetchAndImport(C.CURRENCY_DATA_URL, 'Currencies'),
-      () => this.fetchAndImport(C.ENEMIES_DATA_URL, 'Enemies'),
+      () => this.fetchAndImport(C.ENEMIES_DATA_URL, 'Enemies', 'Enemies'),
       () => this.fetchAndImport(C.EQUIPMENT_DATA_URL, 'Equipments'),
       () => this.fetchAndImport(C.FURNITURE_DATA_URL, 'Furnitures'),
       () => this.fetchAndImport(C.ITEMS_DATA_URL, 'Items'),
@@ -150,11 +151,24 @@ export class BaService implements OnModuleInit {
   /** The raids payload is large: fetch it once and release it when done. */
   private async syncRaidsData() {
     const { data } = await this.httpService.get(C.RAIDS_DATA_URL);
+    this.resolveRaidSkills(data);
     await this.importItems(data, 'Raids', 'Raid');
     await this.syncRaidSeasons(data);
     await this.syncTimeAttacks(data);
     await this.importItems(data, 'WorldRaids', 'WorldRaid');
     await this.importItems(data, 'MultiFloorRaids', 'MultiFloorRaid');
+  }
+
+  /** Raids list their skills by name per difficulty; embed the skills themselves. */
+  private resolveRaidSkills(data: any) {
+    const skills: Record<string, Omit<RaidSkill, 'Id'>> = data.RaidSkills ?? {};
+    (data.Raid as IRaid[]).forEach((raid) => {
+      raid.RaidSkill = raid.RaidSkillList.map((names) =>
+        names
+          .filter((name) => skills[name])
+          .map((name) => ({ Id: name, ...skills[name] })),
+      );
+    });
   }
 
   private async syncRaidSeasons(data: any) {
@@ -184,8 +198,11 @@ export class BaService implements OnModuleInit {
     const timeAttackRules: ITimeAttackRule[] = raids.TimeAttackRules;
 
     timeAttacks.forEach((ta: ITimeAttack) => {
-      ta.Rules = ta.Rules.map((rule: any) =>
-        rule.map((r: any) => timeAttackRules.find((tar) => tar.Id === r.Id)!),
+      ta.Rules = ta.Rules.map((rules) =>
+        rules.map((r) => ({
+          ...timeAttackRules.find((tar) => tar.Id === r.Id),
+          ...r,
+        })),
       );
     });
 
@@ -215,20 +232,15 @@ export class BaService implements OnModuleInit {
       .lean();
     const localization =
       await this.cacheService.get<ILocalization>('BA_Localization');
+    if (!localization) return students;
     students.forEach((doc: any) => {
-      doc.SchoolLong = localization
-        ? localization.SchoolLong[doc.School]
-        : doc.School;
-      doc.Club = localization ? localization.Club[doc.Club] : doc.Club;
-      doc.SquadType = localization
-        ? localization.SquadType[doc.SquadType]
-        : doc.SquadType;
-      doc.TacticRoleLong = localization
-        ? localization.TacticRole[doc.TacticRole]
-        : doc.TacticRole;
-      doc.ArmorType = localization
-        ? localization.ArmorTypeLong[doc.ArmorType]
-        : doc.ArmorType;
+      doc.SchoolLong = localization.SchoolLong[doc.School] ?? doc.School;
+      doc.Club = localization.Club[doc.Club] ?? doc.Club;
+      doc.SquadType = localization.SquadType[doc.SquadType] ?? doc.SquadType;
+      doc.TacticRoleLong =
+        localization.TacticRole[doc.TacticRole] ?? doc.TacticRole;
+      doc.ArmorType =
+        localization.ArmorTypeLong[doc.ArmorType] ?? doc.ArmorType;
     });
     return students;
   }
@@ -286,6 +298,34 @@ export class BaService implements OnModuleInit {
 
   async getTimeAttackById(id: number): Promise<ITimeAttack | null> {
     return this.models['TimeAttacks'].findOne({ Id: id }).lean();
+  }
+
+  /** Name (and terrain, when it has a single one) of a `config.Regions[].CurrentRaid` entry. */
+  async getCurrentRaidInfo(
+    raid: CurrentRaid,
+  ): Promise<{ Name?: string; Terrain?: unknown } | null> {
+    switch (raid.type) {
+      case 'TimeAttack': {
+        const ta = await this.getTimeAttackById(raid.raid);
+        if (!ta) return null;
+        const loc =
+          await this.cacheService.get<ILocalization>('BA_Localization');
+        return {
+          Name: loc?.TimeAttackStage[ta.DungeonType] ?? ta.DungeonType,
+          Terrain: ta.Terrain,
+        };
+      }
+      case 'MultiFloorRaid':
+        return this.getMultiFloorRaidById(raid.raid);
+      case 'WorldRaid':
+        return this.models['WorldRaids'].findOne({ Id: raid.raid }).lean();
+      default:
+        return this.models['Raids'].findOne({ Id: raid.raid }).lean();
+    }
+  }
+
+  async getMultiFloorRaidById(id: number): Promise<IMultiFloorRaid | null> {
+    return this.models['MultiFloorRaids'].findOne({ Id: id }).lean();
   }
 
   async getFurnitures(ids: number[]): Promise<IFurniture[]> {
@@ -412,37 +452,27 @@ export class BaService implements OnModuleInit {
     localization?: ILocalization,
   ) {
     if (!desc) return '';
+    // `<b:Key>` -> BuffName['Buff_Key']; `<b:Key='Label'>` -> Label
+    const buffName = (prefix: string) => (match: string, key: string) => {
+      const [, label] = key.split('=');
+      if (label !== undefined) return label.replace(/['"]/g, '');
+      return localization?.BuffName[prefix + key] ?? match;
+    };
     return decode(
       desc
-        .replace(C.REGEX_BUFF_REPLACEMENT, (_m: string, k: string) => {
-          const p = k.split('=');
-          if (p.length > 1) return p[1].replace(/['"]/g, '');
-          return localization?.BuffName['Buff_' + k] ?? _m;
-        })
-        .replace(C.REGEX_DEBUFF_REPLACEMENT, (_m: string, k: string) => {
-          const p = k.split('=');
-          if (p.length > 1) return p[1].replace(/['"]/g, '');
-          return localization?.BuffName['Debuff_' + k] ?? _m;
-        })
-        .replace(C.REGEX_SPECIAL_REPLACEMENT, (_m: string, k: string) => {
-          const p = k.split('=');
-          if (p.length > 1) return p[1].replace(/['"]/g, '');
-          return localization?.BuffName['Special_' + k] ?? _m;
-        })
-        .replace(C.REGEX_CC_REPLACEMENT, (_m: string, k: string) => {
-          const p = k.split('=');
-          if (p.length > 1) return p[1].replace(/['"]/g, '');
-          return localization?.BuffName['CC_' + k] ?? _m;
-        })
+        .replace(C.REGEX_BUFF_REPLACEMENT, buffName('Buff_'))
+        .replace(C.REGEX_DEBUFF_REPLACEMENT, buffName('Debuff_'))
+        .replace(C.REGEX_SPECIAL_REPLACEMENT, buffName('Special_'))
+        .replace(C.REGEX_CC_REPLACEMENT, buffName('CC_'))
         .replace(C.REGEX_HTML_TAG, ''),
     );
   }
 
-  static transformStudentSkillStat(
-    skill: StudentSkill | SummonSkill,
+  static transformStudentSkillStat<T extends Omit<SkillInfo, 'SkillType'>>(
+    skill: T & { SkillType?: string },
     localization?: ILocalization,
   ) {
-    skill.Name = decode(skill.Name).replace(C.REGEX_HTML_TAG, '');
+    skill.Name = decode(skill.Name ?? '').replace(C.REGEX_HTML_TAG, '');
     const preProcessed = skill.Desc?.replace(
       C.REGEX_PARAMETERS_REPLACEMENT,
       (_match: string, key: string) => {
@@ -482,7 +512,8 @@ export class BaService implements OnModuleInit {
     skill.Name = `[${skill.SkillType}] ${decode(skill.Name).replace(C.REGEX_HTML_TAG, '')}${skill.ATGCost > 0 ? ` \`ATG: ${skill.ATGCost}\`` : ''}`;
     const preProcessed = skill.Desc?.replace(
       C.REGEX_PARAMETERS_REPLACEMENT,
-      (_m: string, k: string) => skill.Parameters![parseInt(k) - 1][difficulty],
+      (m: string, k: string) =>
+        skill.Parameters?.[parseInt(k) - 1]?.[difficulty] ?? m,
     );
     skill.Desc = this.applyBuffLocalization(preProcessed, localization);
     return skill;

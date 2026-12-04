@@ -40,28 +40,14 @@ export class ServerStatusCommands {
     region.incomingBirthdayStudents =
       await this.baService.getStudentHasBirthdayNextWeek(dto.regionId);
 
-    const raids: Array<CurrentRaid & { info?: any }> = (
-      region.CurrentRaid ?? []
-    ).filter((r: any) => r.raid.toString().length < 4);
-    const timeAttacks: Array<CurrentRaid & { info?: any }> = (
-      region.CurrentRaid ?? []
-    ).filter((r: any) => r.raid.toString().length >= 4);
-    const raidPromises: Promise<any>[] = [];
-    raids.forEach((r, i, arr) =>
-      raidPromises.push(
-        this.baService.getRaidById(r.raid).then((info) => {
-          if (info) arr[i].info = info;
-        }),
+    // Attach each current raid's data so the embed can show its name.
+    await Promise.all(
+      (region.CurrentRaid ?? []).map(
+        async (r: CurrentRaid & { info?: any }) => {
+          r.info = await this.baService.getCurrentRaidInfo(r);
+        },
       ),
     );
-    timeAttacks.forEach((ta, i, arr) =>
-      raidPromises.push(
-        this.baService.getTimeAttackById(ta.raid).then((info) => {
-          if (info) arr[i].info = info;
-        }),
-      ),
-    );
-    await Promise.all(raidPromises);
 
     const gachaPromises: Promise<any>[] = [];
     (region.CurrentGacha ?? []).forEach(

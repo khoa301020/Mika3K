@@ -8,14 +8,14 @@ export interface IMultiFloorRaid {
   BulletType: BulletType[];
   ArmorType: string;
   EnemyList: Array<number[]>;
-  RaidSkill: RaidSkill[];
-  HasNormalAttack: any[];
+  RaidSkillList: Array<string[]>;
   Name: string;
   BattleDuration: number;
   RaidFloors: RaidFloor[];
+  DevName: string;
 }
 
-export type BulletType = 'Normal' | 'Explosion';
+export type BulletType = 'Normal' | 'Explosion' | 'Mystic' | 'Pierce';
 
 export interface RaidFloor {
   Level: number;
@@ -27,18 +27,6 @@ export interface StatChange {
   MaxHP_Coefficient?: number;
   AttackPower_Base?: number;
   MaxHP_Base?: number;
+  HealPower_Coefficient?: number;
+  HealPower_Base?: number;
 }
-
-export interface RaidSkill {
-  Id: string;
-  SkillType: SkillType;
-  ATGCost: number;
-  Icon: string;
-  Name: string;
-  Desc: string;
-  Parameters?: Array<string[]>;
-  MinDifficulty?: number;
-  MaxDifficulty?: number;
-}
-
-export type SkillType = 'EX' | 'Public' | 'Passive';

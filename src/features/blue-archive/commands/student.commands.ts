@@ -16,7 +16,7 @@ import * as C from '../ba.constants';
 import { BaEmbeds } from '../ba.embeds';
 import { BaService } from '../ba.service';
 import { StudentSearchDto } from '../dto';
-import type { IStudent } from '../types/student';
+import type { IStudent, SkillInfo } from '../types/student';
 
 // The entity ID travels in the customId (`name/<id>`) so the buttons
 // also work on components-v2 messages, which have no embed to parse.
@@ -190,37 +190,14 @@ export class StudentCommands {
         );
         student.Summons.forEach((s, i) => (s.Info = summons[i]));
       }
-      if (student.TSAId) {
-        const tsaStudent = await this.baService.getStudentById(student.TSAId);
-        const tsaSkills = Object.entries(tsaStudent?.Skills || {})
-          .map(([key, s]) => ({ ...s, SkillType: key }))
-          .filter((s) => s.ExtraSkills?.find((es) => es.TSAId === student.Id));
-        if (tsaSkills?.length) {
-          Object.entries(student.Skills || {}).forEach(([key, skill]) => {
-            const extra = tsaSkills
-              .find(
-                (ts) =>
-                  ts.SkillType === key ||
-                  ts.SkillType?.toLowerCase() === key.toLowerCase(),
-              )
-              ?.ExtraSkills?.find((es) => es.TSAId === student.Id);
-            if (extra) {
-              extra.TSAId = tsaStudent?.Id;
-              extra.TSAName = tsaStudent?.Name;
-              if (!skill.ExtraSkills) skill.ExtraSkills = [];
-              skill.ExtraSkills.push(extra);
-            }
-          });
-        }
-      }
-      const allTsaIds = Object.values(student.Skills || {}).reduce((acc, s) => {
-        const extras = s.ExtraSkills?.filter((es) => es.TSAId);
-        if (extras) acc.push(...extras.map((es) => es.TSAId!));
-        return acc;
-      }, [] as number[]);
+      // Team-up (TSA) skills name their partner student by Id.
+      const skills = Object.values(student.Skills || {}) as SkillInfo[];
+      const allTsaIds = skills.flatMap((s) =>
+        (s.ExtraSkills ?? []).flatMap((es) => (es.TSAId ? [es.TSAId] : [])),
+      );
       if (allTsaIds.length > 0) {
         const partners = await this.baService.getStudentByIds(allTsaIds);
-        Object.values(student.Skills || {}).forEach((s) => {
+        skills.forEach((s) => {
           s.ExtraSkills?.forEach((es) => {
             const p = partners.find((p2) => p2.Id === es.TSAId);
             if (p) es.TSAName = p.Name;

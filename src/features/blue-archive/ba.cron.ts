@@ -5,6 +5,7 @@ import { Client, EmbedBuilder, Events, TextChannel } from 'discord.js';
 import { NotifyChannelService, NotifyType } from '../../shared/notify-channel';
 import { BaService } from './ba.service';
 import * as C from './ba.constants';
+import { toV2 } from '../../shared/components-v2';
 
 /** notifyType the v2 BA commands stored before they moved to NotifyType. */
 const OBSOLETE_BA_NOTIFY_TYPE = 'BA_SCHALEDB_UPDATE';
@@ -106,7 +107,7 @@ export class BaCronService implements OnModuleInit {
         try {
           const channel = this.client.channels.cache.get(ch.channelId) as
             TextChannel | undefined;
-          if (channel) await channel.send({ embeds: [embed] });
+          if (channel) await channel.send(toV2({ embeds: [embed] }));
         } catch {
           /* skip unreachable channels */
         }

@@ -22,6 +22,7 @@ import { GetQuoteDto, ListQuotesDto } from '../dto';
 import { QuoteEmbeds } from '../quote.embeds';
 import type { QuoteSort } from '../quote.service';
 import { QuoteService } from '../quote.service';
+import { toV2 } from '../../../shared/components-v2';
 
 const QUOTES_PER_PAGE = 10;
 
@@ -192,7 +193,7 @@ export class QuoteRetrievalCommands {
       ),
     );
 
-    return message.reply({ embeds: [embeds[0]] });
+    return message.reply(toV2({ embeds: [embeds[0]] }));
   }
 
   // --- My Quotes ---
@@ -255,7 +256,7 @@ export class QuoteRetrievalCommands {
       ),
     );
 
-    return message.reply({ embeds: [embeds[0]] });
+    return message.reply(toV2({ embeds: [embeds[0]] }));
   }
 
   // --- Refresh Button ---

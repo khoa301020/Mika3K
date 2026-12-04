@@ -11,33 +11,27 @@ import {
   MessageFlags,
   InteractionReplyOptions,
   InteractionEditReplyOptions,
-  TextDisplayBuilder,
 } from 'discord.js';
 import type {
   ButtonInteraction,
   MessageComponentInteraction,
 } from 'discord.js';
-import {
-  embedToContainer,
-  MessageRow,
-  TextBudget,
-  V2TopLevelComponent,
-} from '../components-v2';
+import { MessageRow, toV2 } from '../components-v2';
 
 export interface PaginationPage {
   embeds: EmbedBuilder[];
   content?: string;
   /**
-   * Extra action rows for this page (e.g. detail buttons). With the embed
-   * layout they only show on single-page results; with the v2 layout they
-   * show on every page, next to the navigation row.
+   * Extra action rows for this page (e.g. detail buttons). With the v2
+   * layout they show on every page, next to the navigation row; with the
+   * embed layout only on single-page results.
    */
   components?: MessageRow[];
 }
 
 export type PaginationType = 'button' | 'menu';
 
-/** 'embed' = classic embeds; 'v2' = components v2 containers. */
+/** 'v2' (default) = components v2 containers; 'embed' = classic embeds. */
 export type PaginationLayout = 'embed' | 'v2';
 
 const MAX_MENU_OPTIONS = 25;
@@ -62,7 +56,7 @@ export class PaginationService {
   ): Promise<void> {
     const {
       type: requestedType = 'button',
-      layout = 'embed',
+      layout = 'v2',
       ephemeral = true,
       showStartEnd = true,
       enableExit = !ephemeral,
@@ -185,22 +179,13 @@ export class PaginationService {
     });
   }
 
-  /**
-   * One page as v2 components: optional content line, one container per
-   * embed; page rows and the navigation row go in the last container.
-   */
+  /** One page as v2 components; page rows and navigation at the bottom. */
   private renderV2(page: PaginationPage, nav?: MessageRow) {
-    const budget = new TextBudget();
-    const out: V2TopLevelComponent[] = [];
-    const rows = [...(page.components ?? []), ...(nav ? [nav] : [])];
-    if (page.content) {
-      out.push(new TextDisplayBuilder().setContent(budget.take(page.content)));
-    }
-    page.embeds.forEach((embed, index) => {
-      const isLast = index === page.embeds.length - 1;
-      out.push(embedToContainer(embed, { budget, rows: isLast ? rows : [] }));
-    });
-    return out;
+    return toV2({
+      content: page.content,
+      embeds: page.embeds,
+      components: [...(page.components ?? []), ...(nav ? [nav] : [])],
+    }).components;
   }
 
   private buildButtonRow(

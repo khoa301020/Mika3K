@@ -5,6 +5,7 @@ import { Context, Options, Subcommand, StringOption } from 'necord';
 import { PaginationService } from '../../../shared/pagination';
 import { SyosetuEmbeds } from '../syosetu.embeds';
 import { SyosetuService } from '../syosetu.service';
+import { toV2 } from '../../../shared/components-v2';
 
 class SyosetuSearchDto {
   @StringOption({
@@ -60,9 +61,11 @@ export class SyosetuSearchCommands {
 
       const novels = data.slice(1);
       if (novels.length === 1) {
-        return interaction.editReply({
-          embeds: [this.syosetuEmbeds.novel(novels[0], interaction.user)],
-        });
+        return interaction.editReply(
+          toV2({
+            embeds: [this.syosetuEmbeds.novel(novels[0], interaction.user)],
+          }),
+        );
       }
 
       const pages = novels.map((n: any, idx: number) => ({

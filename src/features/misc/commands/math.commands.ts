@@ -6,6 +6,7 @@ import { MathDto } from '../dto';
 import { MiscEmbeds } from '../misc.embeds';
 import { MiscService } from '../misc.service';
 import { GUILD_AND_DM } from '../../../shared/utils';
+import { toV2 } from '../../../shared/components-v2';
 
 @Injectable()
 export class MathCommands {
@@ -30,10 +31,12 @@ export class MathCommands {
         flags: [MessageFlags.Ephemeral],
       });
     }
-    return interaction.reply({
-      embeds: [this.miscEmbeds.math(dto.expression, result.toString())],
-      flags: [MessageFlags.Ephemeral],
-    });
+    return interaction.reply(
+      toV2({
+        embeds: [this.miscEmbeds.math(dto.expression, result.toString())],
+        flags: [MessageFlags.Ephemeral],
+      }),
+    );
   }
 
   @TextCommand({
@@ -52,9 +55,11 @@ export class MathCommands {
       const result = await this.miscService.calculateMath(expression);
       if (result === null) return message.reply('❌ Invalid expression');
 
-      return message.reply({
-        embeds: [this.miscEmbeds.math(expression, result.toString())],
-      });
+      return message.reply(
+        toV2({
+          embeds: [this.miscEmbeds.math(expression, result.toString())],
+        }),
+      );
     } catch {
       return message.reply('❌ Invalid expression');
     }

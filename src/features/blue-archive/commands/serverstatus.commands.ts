@@ -7,6 +7,7 @@ import { BaEmbeds } from '../ba.embeds';
 import { BaService } from '../ba.service';
 import { ServerStatusDto } from '../dto';
 import type { CurrentGacha, CurrentRaid, IConfig } from '../types/config';
+import { toV2 } from '../../../shared/components-v2';
 
 @Injectable()
 @BuruakaCommandDecorator()
@@ -63,8 +64,10 @@ export class ServerStatusCommands {
     );
     await Promise.all(gachaPromises);
 
-    return interaction.editReply({
-      embeds: [await this.baEmbeds.server(region, interaction.user)],
-    });
+    return interaction.editReply(
+      toV2({
+        embeds: [await this.baEmbeds.server(region, interaction.user)],
+      }),
+    );
   }
 }

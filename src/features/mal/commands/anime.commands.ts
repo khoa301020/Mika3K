@@ -24,6 +24,7 @@ import type {
   IAnimeStaff,
   IGenre,
 } from '../mal.types';
+import { toV2 } from '../../../shared/components-v2';
 
 // The entity ID travels in the customId (`name/<id>`) so the buttons
 // also work on components-v2 messages, which have no embed to parse.
@@ -229,9 +230,11 @@ export class AnimeCommands {
       if (themes.openings.length === 0 && themes.endings.length === 0)
         return interaction.editReply({ content: '❌ No themes.' });
       themes.anime_mal_id = parseInt(malId);
-      return interaction.editReply({
-        embeds: [this.malEmbeds.animeTheme(themes, interaction.user)],
-      });
+      return interaction.editReply(
+        toV2({
+          embeds: [this.malEmbeds.animeTheme(themes, interaction.user)],
+        }),
+      );
     } catch (err: any) {
       return interaction.editReply({ content: `❌ ${err.message}` });
     }
@@ -291,14 +294,16 @@ export class AnimeCommands {
         800,
         400,
       );
-      return interaction.editReply({
-        embeds: [
-          this.malEmbeds.animeStatistics(
-            { overAllStat, chart, mal_id: malId },
-            interaction.user,
-          ),
-        ],
-      });
+      return interaction.editReply(
+        toV2({
+          embeds: [
+            this.malEmbeds.animeStatistics(
+              { overAllStat, chart, mal_id: malId },
+              interaction.user,
+            ),
+          ],
+        }),
+      );
     } catch (err: any) {
       return interaction.editReply({ content: `❌ ${err.message}` });
     }

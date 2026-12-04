@@ -7,6 +7,7 @@ import { DeliveryTrackerHelper } from '../delivery-tracker.helper';
 import { DeliveryTrackerService } from '../delivery-tracker.service';
 import { TrackEditAction, TrackEditDto } from '../dto';
 import { DeliveryCommandDecorator } from './decorators';
+import { toV2 } from '../../../shared/components-v2';
 
 @Injectable()
 @DeliveryCommandDecorator()
@@ -82,13 +83,15 @@ export class TrackEditCommands {
             interaction.guildId || '',
           );
 
-          await interaction.editReply({
-            embeds: [
-              this.trackerEmbeds.trackEditEmbed(
-                `📩 Sent watchalong invite to **${userTag}** for \`${code}\`.`,
-              ),
-            ],
-          });
+          await interaction.editReply(
+            toV2({
+              embeds: [
+                this.trackerEmbeds.trackEditEmbed(
+                  `📩 Sent watchalong invite to **${userTag}** for \`${code}\`.`,
+                ),
+              ],
+            }),
+          );
           break;
         }
 
@@ -124,13 +127,15 @@ export class TrackEditCommands {
 
           const userTag = dto.user?.username || `<@${targetUserId}>`;
 
-          await interaction.editReply({
-            embeds: [
-              this.trackerEmbeds.trackEditEmbed(
-                `🗑️ Removed **${userTag}** from broadcast list for \`${code}\`.`,
-              ),
-            ],
-          });
+          await interaction.editReply(
+            toV2({
+              embeds: [
+                this.trackerEmbeds.trackEditEmbed(
+                  `🗑️ Removed **${userTag}** from broadcast list for \`${code}\`.`,
+                ),
+              ],
+            }),
+          );
           break;
         }
 
@@ -152,13 +157,15 @@ export class TrackEditCommands {
             return;
           }
 
-          await interaction.editReply({
-            embeds: [
-              this.trackerEmbeds.trackEditEmbed(
-                `📢 Added <#${interaction.channelId}> as a broadcast channel for \`${code}\`.`,
-              ),
-            ],
-          });
+          await interaction.editReply(
+            toV2({
+              embeds: [
+                this.trackerEmbeds.trackEditEmbed(
+                  `📢 Added <#${interaction.channelId}> as a broadcast channel for \`${code}\`.`,
+                ),
+              ],
+            }),
+          );
           break;
         }
 
@@ -173,13 +180,15 @@ export class TrackEditCommands {
 
           await this.trackerService.updateRemark(code, ownerId, newRemark);
 
-          await interaction.editReply({
-            embeds: [
-              this.trackerEmbeds.trackEditEmbed(
-                `📝 Updated remark for \`${code}\` to: **${newRemark}**`,
-              ),
-            ],
-          });
+          await interaction.editReply(
+            toV2({
+              embeds: [
+                this.trackerEmbeds.trackEditEmbed(
+                  `📝 Updated remark for \`${code}\` to: **${newRemark}**`,
+                ),
+              ],
+            }),
+          );
           break;
         }
 
@@ -195,13 +204,15 @@ export class TrackEditCommands {
           const newMeta = { ...(tracker.providerMeta || {}), phone };
           await this.trackerService.updateDisplaySwap(code, ownerId, newMeta);
 
-          await interaction.editReply({
-            embeds: [
-              this.trackerEmbeds.trackEditEmbed(
-                `📞 Successfully linked phone number \`${phone}\` to \`${code}\`. You will now receive delivery proof photos.`,
-              ),
-            ],
-          });
+          await interaction.editReply(
+            toV2({
+              embeds: [
+                this.trackerEmbeds.trackEditEmbed(
+                  `📞 Successfully linked phone number \`${phone}\` to \`${code}\`. You will now receive delivery proof photos.`,
+                ),
+              ],
+            }),
+          );
           break;
         }
 
@@ -210,7 +221,7 @@ export class TrackEditCommands {
       }
     } catch (error) {
       this.logger.error('Error in /track-edit command:', error);
-      await interaction.editReply('❌ An error occurred.');
+      await interaction.editReply(toV2({ content: '❌ An error occurred.' }));
     }
   }
 
@@ -290,13 +301,15 @@ export class TrackEditCommands {
             );
           }
 
-          return message.reply({
-            embeds: [
-              this.trackerEmbeds.trackEditEmbed(
-                `📩 Sent watchalong invites for \`${code}\` to ${parsed.userIds.length} user(s).`,
-              ),
-            ],
-          });
+          return message.reply(
+            toV2({
+              embeds: [
+                this.trackerEmbeds.trackEditEmbed(
+                  `📩 Sent watchalong invites for \`${code}\` to ${parsed.userIds.length} user(s).`,
+                ),
+              ],
+            }),
+          );
         }
 
         case TrackEditAction.ADD_CHANNEL: {
@@ -316,13 +329,15 @@ export class TrackEditCommands {
             return message.reply(`⚠️ ${error}`);
           }
 
-          return message.reply({
-            embeds: [
-              this.trackerEmbeds.trackEditEmbed(
-                `📢 Added <#${message.channelId}> as a broadcast channel for \`${code}\`.`,
-              ),
-            ],
-          });
+          return message.reply(
+            toV2({
+              embeds: [
+                this.trackerEmbeds.trackEditEmbed(
+                  `📢 Added <#${message.channelId}> as a broadcast channel for \`${code}\`.`,
+                ),
+              ],
+            }),
+          );
         }
 
         case TrackEditAction.REMOVE: {
@@ -352,13 +367,15 @@ export class TrackEditCommands {
             );
           }
 
-          return message.reply({
-            embeds: [
-              this.trackerEmbeds.trackEditEmbed(
-                `🗑️ Removed ${parsed.userIds.length} user(s) from broadcast list for \`${code}\`.`,
-              ),
-            ],
-          });
+          return message.reply(
+            toV2({
+              embeds: [
+                this.trackerEmbeds.trackEditEmbed(
+                  `🗑️ Removed ${parsed.userIds.length} user(s) from broadcast list for \`${code}\`.`,
+                ),
+              ],
+            }),
+          );
         }
 
         case TrackEditAction.REMARK: {
@@ -369,13 +386,15 @@ export class TrackEditCommands {
 
           await this.trackerService.updateRemark(code, ownerId, newRemark);
 
-          return message.reply({
-            embeds: [
-              this.trackerEmbeds.trackEditEmbed(
-                `📝 Updated remark for \`${code}\` to: **${newRemark}**`,
-              ),
-            ],
-          });
+          return message.reply(
+            toV2({
+              embeds: [
+                this.trackerEmbeds.trackEditEmbed(
+                  `📝 Updated remark for \`${code}\` to: **${newRemark}**`,
+                ),
+              ],
+            }),
+          );
         }
 
         case TrackEditAction.ADD_PHONE: {
@@ -389,13 +408,15 @@ export class TrackEditCommands {
           const newMeta = { ...(tracker.providerMeta || {}), phone };
           await this.trackerService.updateDisplaySwap(code, ownerId, newMeta);
 
-          return message.reply({
-            embeds: [
-              this.trackerEmbeds.trackEditEmbed(
-                `📞 Successfully linked phone number \`${phone}\` to \`${code}\`. You will now receive delivery proof photos.`,
-              ),
-            ],
-          });
+          return message.reply(
+            toV2({
+              embeds: [
+                this.trackerEmbeds.trackEditEmbed(
+                  `📞 Successfully linked phone number \`${phone}\` to \`${code}\`. You will now receive delivery proof photos.`,
+                ),
+              ],
+            }),
+          );
         }
 
         default:

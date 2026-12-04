@@ -18,6 +18,7 @@ import { HoYoLABConstants } from '../hoyolab.constants';
 import { HoyolabEmbeds } from '../hoyolab.embeds';
 import { HoyolabService } from '../hoyolab.service';
 import { IHoYoLABGameAccount, THoyoGame } from '../types/hoyolab';
+import { toV2 } from '../../../shared/components-v2';
 
 const parseCookies = (cookieString: string) => {
   return cookieString
@@ -178,7 +179,7 @@ export class HoyolabAccountCommands {
       });
 
     const embed = this.hoyolabEmbeds.info(user as any);
-    return interaction.editReply({ embeds: [embed] });
+    return interaction.editReply(toV2({ embeds: [embed] }));
   }
 
   @Subcommand({ name: 'note', description: 'Get HoYoLAB game note' })
@@ -233,7 +234,7 @@ export class HoyolabAccountCommands {
     const embeds = notes.map((note) =>
       this.hoyolabEmbeds.note(note, dto.target),
     );
-    return interaction.editReply({ embeds });
+    return interaction.editReply(toV2({ embeds }));
   }
 
   @Subcommand({

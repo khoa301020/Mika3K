@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Context, On } from 'necord';
 import type { ContextOf } from 'necord';
-import { ChannelType, EmbedBuilder, MessageFlags, User } from 'discord.js';
-import { embedToContainer, TextBudget } from '../../shared/components-v2';
+import { ChannelType, EmbedBuilder, User } from 'discord.js';
 import { NHentaiService, INHentai } from './nhentai.service';
 import { NotifyChannelService, NotifyType } from '../../shared/notify-channel';
+import { toV2 } from '../../shared/components-v2';
 
 const tagNames = (data: INHentai, type: string): string =>
   data.tags
@@ -65,17 +65,9 @@ export const NHentaiEmbed = (
   return embed;
 };
 
-/**
- * Single-gallery message body as a components-v2 card. Multi-gallery replies
- * stay as embeds: ten v2 cards would exceed the 40-component and 4000-char
- * per-message limits.
- */
-export const NHentaiCard = (data: INHentai, author: User) => ({
-  components: [
-    embedToContainer(NHentaiEmbed(data, author), { budget: new TextBudget() }),
-  ],
-  flags: MessageFlags.IsComponentsV2 as const,
-});
+/** Message body for one gallery, as a components-v2 card. */
+export const NHentaiMessage = (data: INHentai, author: User) =>
+  toV2({ embeds: [NHentaiEmbed(data, author)] });
 
 @Injectable()
 export class NHentaiEvents {
@@ -136,16 +128,13 @@ export class NHentaiEvents {
       return;
     }
 
-    const body =
-      results.length === 1
-        ? NHentaiCard(results[0], message.author)
-        : { embeds: results.map((r) => NHentaiEmbed(r, message.author)) };
-
     await message
-      .reply({
-        ...body,
-        allowedMentions: { repliedUser: false },
-      })
+      .reply(
+        toV2({
+          embeds: results.map((r) => NHentaiEmbed(r, message.author)),
+          allowedMentions: { repliedUser: false },
+        }),
+      )
       .catch((err) => this.logger.error('Could not send nHentai embeds', err));
   }
 }

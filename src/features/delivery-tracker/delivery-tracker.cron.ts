@@ -10,6 +10,7 @@ import { DeliveryTrackerService } from './delivery-tracker.service';
 import { DeliveryStatus, ITrackingRecord } from './delivery-tracker.types';
 import { ITrackerProvider } from './providers/tracker-provider.interface';
 import { DeliveryTrackerDocument } from './schemas/delivery-tracker.schema';
+import { toV2 } from '../../shared/components-v2';
 
 @Injectable()
 export class DeliveryTrackerCron {
@@ -341,16 +342,18 @@ export class DeliveryTrackerCron {
           if (target.type === 'channel' && target.channelId) {
             const channel = await this.client.channels.fetch(target.channelId);
             if (channel && 'send' in channel) {
-              await (channel as any).send({
-                embeds: [embed],
-                files: attachments,
-              });
+              await (channel as any).send(
+                toV2({
+                  embeds: [embed],
+                  files: attachments,
+                }),
+              );
               // 500ms delay to respect Discord 50 req/sec rate limit & ensure order
               await new Promise((r) => setTimeout(r, 500));
             }
           } else if (target.type === 'dm') {
             const user = await this.client.users.fetch(target.userId);
-            await user.send({ embeds: [embed], files: attachments });
+            await user.send(toV2({ embeds: [embed], files: attachments }));
             await new Promise((r) => setTimeout(r, 500));
           }
         } catch (err) {
@@ -412,9 +415,11 @@ export class DeliveryTrackerCron {
       if (daysSinceUpdate % DeliveryTrackerConstants.STALE_WARNING_DAYS === 0) {
         try {
           const owner = await this.client.users.fetch(tracker.ownerId);
-          await owner.send({
-            embeds: [this.trackerEmbeds.staleWarningEmbed(tracker)],
-          });
+          await owner.send(
+            toV2({
+              embeds: [this.trackerEmbeds.staleWarningEmbed(tracker)],
+            }),
+          );
         } catch {
           // Owner DMs closed
         }

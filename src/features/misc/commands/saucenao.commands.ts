@@ -18,6 +18,7 @@ import { SaucenaoDto } from '../dto';
 import { MiscEmbeds } from '../misc.embeds';
 import { MiscService } from '../misc.service';
 import { GUILD_AND_DM } from '../../../shared/utils';
+import { toV2 } from '../../../shared/components-v2';
 
 @Injectable()
 export class SaucenaoCommands {
@@ -48,9 +49,13 @@ export class SaucenaoCommands {
     }
 
     if (results.length === 1) {
-      return interaction.editReply({
-        embeds: [this.miscEmbeds.saucenaoResult(interaction.user, results[0])],
-      });
+      return interaction.editReply(
+        toV2({
+          embeds: [
+            this.miscEmbeds.saucenaoResult(interaction.user, results[0]),
+          ],
+        }),
+      );
     }
 
     const pages = results.map((result: any, i: number) => ({
@@ -154,9 +159,13 @@ export class SaucenaoCommands {
       }
 
       if (results.length === 1) {
-        return message.reply({
-          embeds: [this.miscEmbeds.saucenaoResult(message.author, results[0])],
-        });
+        return message.reply(
+          toV2({
+            embeds: [
+              this.miscEmbeds.saucenaoResult(message.author, results[0]),
+            ],
+          }),
+        );
       }
 
       // For text commands, reply with all result embeds (max 10 per message)
@@ -171,7 +180,7 @@ export class SaucenaoCommands {
           ),
         );
 
-      return message.reply({ embeds });
+      return message.reply(toV2({ embeds }));
     } catch {
       return message.reply('❌ Search failed.');
     }

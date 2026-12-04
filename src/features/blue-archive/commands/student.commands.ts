@@ -17,6 +17,7 @@ import { BaEmbeds } from '../ba.embeds';
 import { BaService } from '../ba.service';
 import { StudentSearchDto } from '../dto';
 import type { IStudent, SkillInfo } from '../types/student';
+import { toV2 } from '../../../shared/components-v2';
 
 // The entity ID travels in the customId (`name/<id>`) so the buttons
 // also work on components-v2 messages, which have no embed to parse.
@@ -123,15 +124,17 @@ export class StudentCommands {
       const furnitures = await this.baService.getFurnitures(
         student.FurnitureInteraction[0].map((s: any) => s[0]),
       );
-      return interaction.editReply({
-        embeds: [
-          await this.baEmbeds.studentProfile(
-            student,
-            interaction.user,
-            furnitures,
-          ),
-        ],
-      });
+      return interaction.editReply(
+        toV2({
+          embeds: [
+            await this.baEmbeds.studentProfile(
+              student,
+              interaction.user,
+              furnitures,
+            ),
+          ],
+        }),
+      );
     } catch (err: any) {
       return interaction.editReply({ content: `❌ ${err.message}` });
     }
@@ -154,9 +157,11 @@ export class StudentCommands {
       const student = await this.baService.getStudentById(parseInt(id));
       if (!student)
         return interaction.editReply({ content: '❌ No student found.' });
-      return interaction.editReply({
-        embeds: [this.baEmbeds.studentStats(student, interaction.user)],
-      });
+      return interaction.editReply(
+        toV2({
+          embeds: [this.baEmbeds.studentStats(student, interaction.user)],
+        }),
+      );
     } catch (err: any) {
       return interaction.editReply({ content: `❌ ${err.message}` });
     }
@@ -204,9 +209,13 @@ export class StudentCommands {
           });
         });
       }
-      return interaction.editReply({
-        embeds: [await this.baEmbeds.studentSkills(student, interaction.user)],
-      });
+      return interaction.editReply(
+        toV2({
+          embeds: [
+            await this.baEmbeds.studentSkills(student, interaction.user),
+          ],
+        }),
+      );
     } catch (err: any) {
       return interaction.editReply({ content: `❌ ${err.message}` });
     }
@@ -229,9 +238,13 @@ export class StudentCommands {
       const student = await this.baService.getStudentById(parseInt(id));
       if (!student)
         return interaction.editReply({ content: '❌ No student found.' });
-      return interaction.editReply({
-        embeds: [await this.baEmbeds.studentWeapon(student, interaction.user)],
-      });
+      return interaction.editReply(
+        toV2({
+          embeds: [
+            await this.baEmbeds.studentWeapon(student, interaction.user),
+          ],
+        }),
+      );
     } catch (err: any) {
       return interaction.editReply({ content: `❌ ${err.message}` });
     }
@@ -254,9 +267,11 @@ export class StudentCommands {
       const student = await this.baService.getStudentById(parseInt(id));
       if (!student)
         return interaction.editReply({ content: '❌ No student found.' });
-      return interaction.editReply({
-        embeds: [await this.baEmbeds.studentGear(student, interaction.user)],
-      });
+      return interaction.editReply(
+        toV2({
+          embeds: [await this.baEmbeds.studentGear(student, interaction.user)],
+        }),
+      );
     } catch (err: any) {
       return interaction.editReply({ content: `❌ ${err.message}` });
     }

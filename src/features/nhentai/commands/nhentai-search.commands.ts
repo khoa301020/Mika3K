@@ -1,15 +1,19 @@
 import { NHentaiCommandDecorator } from './decorators';
 import { Injectable, Logger } from '@nestjs/common';
 import { MessageFlags, TextChannel } from 'discord.js';
-import type { MessageCommandContext, SlashCommandContext, TextCommandContext } from 'necord';
+import type {
+  MessageCommandContext,
+  SlashCommandContext,
+  TextCommandContext,
+} from 'necord';
 import {
-    Arguments,
-    Context,
-    MessageCommand,
-    Options,
-    Subcommand,
-    StringOption,
-    TextCommand,
+  Arguments,
+  Context,
+  MessageCommand,
+  Options,
+  Subcommand,
+  StringOption,
+  TextCommand,
 } from 'necord';
 import { PaginationService } from '../../../shared/pagination';
 import { NHentaiEmbed } from '../nhentai.events';
@@ -17,12 +21,20 @@ import type { INHentai } from '../nhentai.service';
 import { NHentaiService } from '../nhentai.service';
 
 class NHentaiSearchDto {
-  @StringOption({ name: 'query', description: 'Search query or 6-digit code', required: true })
+  @StringOption({
+    name: 'query',
+    description: 'Search query or 6-digit code',
+    required: true,
+  })
   query: string;
 }
 
 class NHentaiCheckDto {
-  @StringOption({ name: 'code', description: 'nHentai code to check', required: true })
+  @StringOption({
+    name: 'code',
+    description: 'nHentai code to check',
+    required: true,
+  })
   code: string;
 }
 
@@ -60,7 +72,10 @@ export class NHentaiSearchCommands {
 
   // --- Slash: Check ---
 
-  @Subcommand({ name: 'nh-check', description: 'Check if an nHentai code is valid' })
+  @Subcommand({
+    name: 'nh-check',
+    description: 'Check if an nHentai code is valid',
+  })
   public async checkNHentaiSlash(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: NHentaiCheckDto,
@@ -79,16 +94,24 @@ export class NHentaiSearchCommands {
     await interaction.deferReply();
     try {
       const data = await this.nhentaiService.getGallery(dto.code);
-      if (!data) return interaction.editReply({ content: '❌ Nuked or not found.' });
-      return interaction.editReply({ embeds: [NHentaiEmbed(data, interaction.user)] });
+      if (!data)
+        return interaction.editReply({ content: '❌ Nuked or not found.' });
+      return interaction.editReply({
+        embeds: [NHentaiEmbed(data, interaction.user)],
+      });
     } catch {
-      return interaction.editReply({ content: '❌ Error occurred while checking.' });
+      return interaction.editReply({
+        content: '❌ Error occurred while checking.',
+      });
     }
   }
 
   // --- Slash: Random ---
 
-  @Subcommand({ name: 'nh-random', description: 'Get a random nHentai gallery' })
+  @Subcommand({
+    name: 'nh-random',
+    description: 'Get a random nHentai gallery',
+  })
   public async randomNHentaiSlash(
     @Context() [interaction]: SlashCommandContext,
   ) {
@@ -110,13 +133,17 @@ export class NHentaiSearchCommands {
       try {
         const data = await this.nhentaiService.getGallery(randomId);
         if (data) {
-          return interaction.editReply({ embeds: [NHentaiEmbed(data, interaction.user)] });
+          return interaction.editReply({
+            embeds: [NHentaiEmbed(data, interaction.user)],
+          });
         }
       } catch {
         // Ignore and retry
       }
     }
-    return interaction.editReply({ content: '❌ Could not find a random gallery after several attempts.' });
+    return interaction.editReply({
+      content: '❌ Could not find a random gallery after several attempts.',
+    });
   }
 
   // --- Context Menu: Search NHentai ---
@@ -199,9 +226,11 @@ export class NHentaiSearchCommands {
         });
       }
 
-      const embeds = results.slice(0, 10).map((book, index) =>
-        NHentaiEmbed(book, message.author, index + 1, results.length),
-      );
+      const embeds = results
+        .slice(0, 10)
+        .map((book, index) =>
+          NHentaiEmbed(book, message.author, index + 1, results.length),
+        );
       return message.reply({ embeds });
     } catch (err: any) {
       return message.reply(`❌ ${err.message || 'Error occurred'}`);
@@ -224,11 +253,11 @@ export class NHentaiSearchCommands {
     }
 
     const rawInput = args.join(' ');
-    let [query, sort, page] = rawInput
+    const [rawQuery, sort, page] = rawInput
       ? rawInput.split('|').map((e) => e.trim())
       : ['+', 'popular', '1'];
 
-    query = (query || '+')
+    const query = (rawQuery || '+')
       .replace(/<a?:.+?:\d+>/g, '')
       .replace(/<@!?\d+>/g, '')
       .replace(/https?:\/\/\S+/g, '');
@@ -251,9 +280,11 @@ export class NHentaiSearchCommands {
         return message.reply('❌ No result found');
       }
 
-      const embeds = data.result.slice(0, 10).map((book, index) =>
-        NHentaiEmbed(book, message.author, index + 1, data.result.length),
-      );
+      const embeds = data.result
+        .slice(0, 10)
+        .map((book, index) =>
+          NHentaiEmbed(book, message.author, index + 1, data.result.length),
+        );
       return message.reply({ embeds });
     } catch (err: any) {
       return message.reply(`❌ ${err.message || 'Error occurred'}`);
@@ -290,7 +321,11 @@ export class NHentaiSearchCommands {
 
   // --- Shared Search Processor (for slash/context) ---
 
-  private async processNHentaiSearch(interaction: any, query: string, isEphemeral: boolean) {
+  private async processNHentaiSearch(
+    interaction: any,
+    query: string,
+    isEphemeral: boolean,
+  ) {
     try {
       const codes: Array<string> | null = query.match(/(?<!\d)\d{6}(?!\d)/g);
 

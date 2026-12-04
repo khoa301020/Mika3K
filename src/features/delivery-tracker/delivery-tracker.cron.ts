@@ -28,7 +28,9 @@ export class DeliveryTrackerCron {
   onModuleInit() {
     for (const provider of this.trackerHelper.getAllProviders()) {
       if (!provider.pollingCron) {
-        this.logger.log(`Skipping polling cron for ${provider.providerName} (pollingCron is null)`);
+        this.logger.log(
+          `Skipping polling cron for ${provider.providerName} (pollingCron is null)`,
+        );
         continue;
       }
 
@@ -61,9 +63,7 @@ export class DeliveryTrackerCron {
       );
 
       if (!codes.length) {
-        this.logger.debug(
-          `No active ${provider.providerName} codes to poll.`,
-        );
+        this.logger.debug(`No active ${provider.providerName} codes to poll.`);
         return;
       }
 
@@ -76,26 +76,35 @@ export class DeliveryTrackerCron {
         const statusMap = new Map<string, string>();
         for (const doc of activeTrackers) {
           if (doc.records.length) {
-            statusMap.set(doc.trackingCode, doc.records[0].code || doc.records[0].status);
+            statusMap.set(
+              doc.trackingCode,
+              doc.records[0].code || doc.records[0].status,
+            );
           }
         }
 
         try {
-          const result = await provider.filterActiveCodes(codes, (c) => statusMap.get(c));
-          
+          const result = await provider.filterActiveCodes(codes, (c) =>
+            statusMap.get(c),
+          );
+
           // Phase 1: Process detected swaps (displayCode swaps only!)
           if (result.swaps && Object.keys(result.swaps).length > 0) {
             for (const [oldCode, newCode] of Object.entries(result.swaps)) {
-              const docsToSwap = await this.trackerService.getActiveTrackersByCode(oldCode);
+              const docsToSwap =
+                await this.trackerService.getActiveTrackersByCode(oldCode);
               for (const doc of docsToSwap) {
-                  await this.handleDisplaySwap(doc, newCode);
+                await this.handleDisplaySwap(doc, newCode);
               }
             }
           }
-          
+
           codesToPoll = result.codesToPoll;
         } catch (error) {
-          this.logger.error(`Error in filterActiveCodes for ${provider.providerName}:`, error);
+          this.logger.error(
+            `Error in filterActiveCodes for ${provider.providerName}:`,
+            error,
+          );
         }
       }
 
@@ -129,7 +138,7 @@ export class DeliveryTrackerCron {
       // 2. Get all active tracker docs for this code first to access providerMeta
       const docs = await this.trackerService.getActiveTrackersByCode(code);
       if (!docs.length) return;
-      
+
       const providerMeta = docs[0].providerMeta;
 
       // 3. Fetch from provider API once
@@ -155,11 +164,11 @@ export class DeliveryTrackerCron {
 
       // 4. Terminal fan-out — mark ALL docs ended
       if (DeliveryTrackerConstants.TERMINAL_STATUSES.includes(newStatus)) {
-        const isFailed = newStatus === DeliveryStatus.FAILED || newStatus === DeliveryStatus.CANCELLED;
+        const isFailed =
+          newStatus === DeliveryStatus.FAILED ||
+          newStatus === DeliveryStatus.CANCELLED;
         await this.trackerService.markAllEndedByCode(code, isFailed);
-        this.logger.log(
-          `All trackers for ${code} marked ended: ${newStatus}`,
-        );
+        this.logger.log(`All trackers for ${code} marked ended: ${newStatus}`);
       }
     } catch (error) {
       this.logger.error(`Error polling code ${code}:`, error);
@@ -172,8 +181,10 @@ export class DeliveryTrackerCron {
   ): Promise<void> {
     if (doc.providerMeta?.displayCode === newDisplayCode) return;
 
-    this.logger.log(`Soft swapping display code for ${doc.trackingCode} → ${newDisplayCode}`);
-    
+    this.logger.log(
+      `Soft swapping display code for ${doc.trackingCode} → ${newDisplayCode}`,
+    );
+
     let newUrl = doc.trackingUrl;
     const newProviderName = this.trackerHelper.detectProvider(newDisplayCode);
     if (newProviderName) {
@@ -184,11 +195,16 @@ export class DeliveryTrackerCron {
     }
 
     const providerMeta = { ...doc.providerMeta, displayCode: newDisplayCode };
-    
+
     doc.providerMeta = providerMeta;
     doc.trackingUrl = newUrl;
 
-    await this.trackerService.updateDisplaySwap(doc.trackingCode, doc.ownerId, providerMeta, newUrl);
+    await this.trackerService.updateDisplaySwap(
+      doc.trackingCode,
+      doc.ownerId,
+      providerMeta,
+      newUrl,
+    );
 
     for (const target of doc.broadcastTargets) {
       if (target.status !== 'approved') continue;
@@ -196,13 +212,16 @@ export class DeliveryTrackerCron {
         const msg = `🔄 **Notice:** Tracking code \`${doc.trackingCode}\` (${doc.remark}) is now tracked as \`${newDisplayCode}\`!`;
         if (target.type === 'channel' && target.channelId) {
           const channel = await this.client.channels.fetch(target.channelId);
-          if (channel && 'send' in channel) await (channel as any).send({ content: msg });
+          if (channel && 'send' in channel)
+            await (channel as any).send({ content: msg });
         } else if (target.type === 'dm') {
           const user = await this.client.users.fetch(target.userId);
           await user.send(msg);
         }
       } catch (e) {
-        this.logger.debug(`Could not broadcast code swap to ${target.userId}`);
+        this.logger.debug(
+          `Could not broadcast code swap to ${target.userId}: ${e instanceof Error ? e.message : String(e)}`,
+        );
       }
     }
   }
@@ -238,7 +257,9 @@ export class DeliveryTrackerCron {
 
     // Terminal fan-out — mark ALL docs ended
     if (DeliveryTrackerConstants.TERMINAL_STATUSES.includes(newStatus)) {
-      const isFailed = newStatus === DeliveryStatus.FAILED || newStatus === DeliveryStatus.CANCELLED;
+      const isFailed =
+        newStatus === DeliveryStatus.FAILED ||
+        newStatus === DeliveryStatus.CANCELLED;
       await this.trackerService.markAllEndedByCode(code, isFailed);
       this.logger.log(`All trackers for ${code} marked ended: ${newStatus}`);
     }
@@ -256,10 +277,7 @@ export class DeliveryTrackerCron {
     );
 
     if (!newRecords.length) {
-      await this.trackerService.touchPolled(
-        doc.trackingCode,
-        doc.ownerId,
-      );
+      await this.trackerService.touchPolled(doc.trackingCode, doc.ownerId);
       return;
     }
 
@@ -273,25 +291,37 @@ export class DeliveryTrackerCron {
     // Broadcast each new record to approved targets (oldest first for chronological order)
     const chronologicalRecords = [...newRecords].reverse();
     for (const record of chronologicalRecords) {
-      const recordStatus = this.trackerHelper.resolveStatus(doc.provider, [record]);
-      const embed = this.trackerEmbeds.trackingUpdateEmbed(doc, record, recordStatus);
-      
-      let attachments: AttachmentBuilder[] = [];
+      const recordStatus = this.trackerHelper.resolveStatus(doc.provider, [
+        record,
+      ]);
+      const embed = this.trackerEmbeds.trackingUpdateEmbed(
+        doc,
+        record,
+        recordStatus,
+      );
+
+      const attachments: AttachmentBuilder[] = [];
       if (record.photoUrls?.length) {
         for (let i = 0; i < record.photoUrls.length; i++) {
           const url = record.photoUrls[i];
           if (!url?.startsWith('http')) continue;
           try {
-            const res = await this.httpService.get(url, { responseType: 'arraybuffer' });
+            const res = await this.httpService.get(url, {
+              responseType: 'arraybuffer',
+            });
             const buffer = Buffer.from(res.data);
             let extension = url.split('.').pop()?.split('?')[0];
             if (!extension || extension.length > 5) extension = 'jpg';
             const filename = `delivered_${i + 1}.${extension}`;
-            const attachment = new AttachmentBuilder(buffer, { name: filename });
+            const attachment = new AttachmentBuilder(buffer, {
+              name: filename,
+            });
             if (i === 0) embed.setImage(`attachment://${filename}`);
             attachments.push(attachment);
           } catch (e) {
-            this.logger.warn(`Failed to download photo[${i}] for ${doc.trackingCode}: ${e}`);
+            this.logger.warn(
+              `Failed to download photo[${i}] for ${doc.trackingCode}: ${e}`,
+            );
           }
         }
       }
@@ -301,11 +331,12 @@ export class DeliveryTrackerCron {
 
         try {
           if (target.type === 'channel' && target.channelId) {
-            const channel = await this.client.channels.fetch(
-              target.channelId,
-            );
+            const channel = await this.client.channels.fetch(target.channelId);
             if (channel && 'send' in channel) {
-              await (channel as any).send({ embeds: [embed], files: attachments });
+              await (channel as any).send({
+                embeds: [embed],
+                files: attachments,
+              });
               // 500ms delay to respect Discord 50 req/sec rate limit & ensure order
               await new Promise((r) => setTimeout(r, 500));
             }
@@ -356,9 +387,7 @@ export class DeliveryTrackerCron {
         continue;
       }
 
-      if (
-        daysSinceUpdate % DeliveryTrackerConstants.STALE_WARNING_DAYS === 0
-      ) {
+      if (daysSinceUpdate % DeliveryTrackerConstants.STALE_WARNING_DAYS === 0) {
         try {
           const owner = await this.client.users.fetch(tracker.ownerId);
           await owner.send({

@@ -30,3 +30,23 @@ export function createSchaleSchema(collection: SchaleCollection): Schema {
   schema.index(SCHALE_KEYS[collection] ?? { Id: 1 });
   return schema;
 }
+
+/** The SchaleDB build last synced in full, kept in Mongo to survive restarts. */
+export interface SchaleSyncState {
+  _id: string;
+  build: number;
+  counts: Record<string, number>;
+  syncedAt: Date;
+}
+
+export const SYNC_STATE_ID = 'schaledb';
+
+export const schaleSyncStateSchema = new Schema<SchaleSyncState>(
+  {
+    _id: { type: String, required: true },
+    build: { type: Number, required: true },
+    counts: { type: Schema.Types.Mixed, default: {} },
+    syncedAt: { type: Date, required: true },
+  },
+  { versionKey: false },
+);

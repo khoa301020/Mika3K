@@ -1,13 +1,17 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectConnection } from '@nestjs/mongoose';
 import type { Connection, Model } from 'mongoose';
 import { decode } from 'html-entities';
-import { Client, Events } from 'discord.js';
 import { AppHttpService } from '../../shared/http';
 import { AppCacheService } from '../../shared/cache';
 import * as C from './ba.constants';
-import { SCHALE_COLLECTIONS, createSchaleSchema } from './ba.schemas';
+import {
+  SCHALE_COLLECTIONS,
+  SYNC_STATE_ID,
+  createSchaleSchema,
+  schaleSyncStateSchema,
+} from './ba.schemas';
+import type { SchaleSyncState } from './ba.schemas';
 import type { IStudent, SkillInfo } from './types/student';
 import type { ISummon } from './types/summon';
 import type { IRaid, RaidSkill } from './types/raid';
@@ -21,17 +25,25 @@ import { datetimeConverter } from '../../shared/utils';
 
 const BULK_CHUNK_SIZE = 500;
 
+export interface SyncResult {
+  build: number;
+  counts: Record<string, number>;
+  /** Undefined on the first sync into an empty database. */
+  previousBuild?: number;
+  previousCounts?: Record<string, number>;
+}
+
 @Injectable()
 export class BaService implements OnModuleInit {
   private readonly logger = new Logger(BaService.name);
   private models: Record<string, Model<any>> = {};
+  private syncState!: Model<SchaleSyncState>;
+  private isSyncing = false;
 
   constructor(
     private readonly httpService: AppHttpService,
     private readonly cacheService: AppCacheService,
-    private readonly configService: ConfigService,
     @InjectConnection('ba') private readonly baConnection: Connection,
-    private readonly discordClient: Client,
   ) {}
 
   onModuleInit(): void {
@@ -44,62 +56,82 @@ export class BaService implements OnModuleInit {
         col,
       );
     }
-
-    // Sync only after the Discord gateway is ready: the sync parses and writes
-    // large payloads, and running it during login starves the event loop so
-    // the handshake (and app.listen) never completes on small instances.
-    if (!this.configService.get<boolean>('BA_SYNC_ON_STARTUP', true)) {
-      this.logger.log(
-        'SchaleDB startup sync skipped (BA_SYNC_ON_STARTUP=false)',
-      );
-      return;
-    }
-    this.discordClient.once(Events.ClientReady, () => void this.initialSync());
-  }
-
-  private async initialSync(): Promise<void> {
-    try {
-      await this.cacheCommonData();
-      await this.syncAll();
-      this.logger.log('SchaleDB data synced on startup');
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.logger.error(`SchaleDB startup sync failed: ${message}`);
-    }
+    this.syncState = this.baConnection.model<SchaleSyncState>(
+      'SchaleSyncState',
+      schaleSyncStateSchema,
+      'SchaleSyncState',
+    );
   }
 
   // --- Cache ---
 
-  async cacheCommonData() {
+  /** Fetch config + localization (small) into the cache; returns the config. */
+  async cacheCommonData(): Promise<IConfig> {
     const [localization, config] = await Promise.all([
-      this.httpService.get(C.LOCALIZATION_DATA_URL).then((r: any) => r.data),
-      this.httpService.get(C.CONFIG_DATA_URL).then((r: any) => r.data),
+      this.httpService
+        .get<ILocalization>(C.LOCALIZATION_DATA_URL)
+        .then((r) => r.data),
+      this.httpService.get<IConfig>(C.CONFIG_DATA_URL).then((r) => r.data),
     ]);
     await this.cacheService.set<ILocalization>('BA_Localization', localization);
     await this.cacheService.set<IConfig>('BA_Common', config);
+    return config;
   }
 
-  // --- Fetch + Import ---
+  // --- Sync ---
+
+  /**
+   * Full sync when `config.build` is not the build last synced (stored in
+   * Mongo, so it survives restarts). Returns null when already up to date or
+   * when another sync is running.
+   */
+  async syncIfOutdated(config: IConfig): Promise<SyncResult | null> {
+    if (this.isSyncing) return null;
+    this.isSyncing = true;
+    try {
+      const previous = await this.syncState
+        .findById(SYNC_STATE_ID)
+        .lean<SchaleSyncState>();
+      if (previous?.build === config.build) return null;
+
+      const counts = await this.syncAll();
+      // Written last: a sync cut short (OOM, restart) is retried next time.
+      await this.syncState.updateOne(
+        { _id: SYNC_STATE_ID },
+        { $set: { build: config.build, counts, syncedAt: new Date() } },
+        { upsert: true },
+      );
+      return {
+        build: config.build,
+        counts,
+        previousBuild: previous?.build,
+        previousCounts: previous?.counts,
+      };
+    } finally {
+      this.isSyncing = false;
+    }
+  }
 
   private async fetchAndImport(
     url: string,
     modelName: string,
     dataPath?: string,
-  ) {
+  ): Promise<number> {
     const response = await this.httpService.get(url);
-    await this.importItems(response.data, modelName, dataPath);
+    return this.importItems(response.data, modelName, dataPath);
   }
 
-  private async importItems(data: any, modelName: string, dataPath?: string) {
+  private importItems(
+    data: any,
+    modelName: string,
+    dataPath?: string,
+  ): Promise<number> {
     let items = data;
     if (dataPath) items = items[dataPath];
     if (!Array.isArray(items)) items = Object.values(items);
-    const count = await this.upsertMany(
-      this.models[modelName],
-      items,
-      (item: any) => ({ Id: item.Id }),
-    );
-    await this.cacheService.set(`BA_${modelName}Count`, count);
+    return this.upsertMany(this.models[modelName], items, (item: any) => ({
+      Id: item.Id,
+    }));
   }
 
   /**
@@ -130,33 +162,42 @@ export class BaService implements OnModuleInit {
     return docs.length;
   }
 
-  async syncAll() {
+  /** Fetch and upsert every SchaleDB file; returns the doc count per collection. */
+  private async syncAll(): Promise<Record<string, number>> {
     // Sequential on purpose: one large payload in memory at a time keeps
     // peak RAM and event-loop blocking low on 512 MB instances.
-    const tasks: Array<() => Promise<void>> = [
-      () => this.fetchAndImport(C.STUDENTS_DATA_URL, 'Students'),
-      () => this.fetchAndImport(C.CURRENCY_DATA_URL, 'Currencies'),
-      () => this.fetchAndImport(C.ENEMIES_DATA_URL, 'Enemies', 'Enemies'),
-      () => this.fetchAndImport(C.EQUIPMENT_DATA_URL, 'Equipments'),
-      () => this.fetchAndImport(C.FURNITURE_DATA_URL, 'Furnitures'),
-      () => this.fetchAndImport(C.ITEMS_DATA_URL, 'Items'),
-      () => this.fetchAndImport(C.SUMMONS_DATA_URL, 'Summons'),
-      () => this.syncRaidsData(),
+    const counts: Record<string, number> = {};
+    const files: Array<[string, string, string?]> = [
+      ['Students', C.STUDENTS_DATA_URL],
+      ['Currencies', C.CURRENCY_DATA_URL],
+      ['Enemies', C.ENEMIES_DATA_URL, 'Enemies'],
+      ['Equipments', C.EQUIPMENT_DATA_URL],
+      ['Furnitures', C.FURNITURE_DATA_URL],
+      ['Items', C.ITEMS_DATA_URL],
+      ['Summons', C.SUMMONS_DATA_URL],
     ];
-    for (const task of tasks) {
-      await task();
+    for (const [model, url, dataPath] of files) {
+      counts[model] = await this.fetchAndImport(url, model, dataPath);
     }
+    Object.assign(counts, await this.syncRaidsData());
+    return counts;
   }
 
   /** The raids payload is large: fetch it once and release it when done. */
-  private async syncRaidsData() {
+  private async syncRaidsData(): Promise<Record<string, number>> {
     const { data } = await this.httpService.get(C.RAIDS_DATA_URL);
     this.resolveRaidSkills(data);
-    await this.importItems(data, 'Raids', 'Raid');
-    await this.syncRaidSeasons(data);
-    await this.syncTimeAttacks(data);
-    await this.importItems(data, 'WorldRaids', 'WorldRaid');
-    await this.importItems(data, 'MultiFloorRaids', 'MultiFloorRaid');
+    return {
+      Raids: await this.importItems(data, 'Raids', 'Raid'),
+      RaidSeasons: await this.syncRaidSeasons(data),
+      TimeAttacks: await this.syncTimeAttacks(data),
+      WorldRaids: await this.importItems(data, 'WorldRaids', 'WorldRaid'),
+      MultiFloorRaids: await this.importItems(
+        data,
+        'MultiFloorRaids',
+        'MultiFloorRaid',
+      ),
+    };
   }
 
   /** Raids list their skills by name per difficulty; embed the skills themselves. */
@@ -171,7 +212,7 @@ export class BaService implements OnModuleInit {
     });
   }
 
-  private async syncRaidSeasons(data: any) {
+  private syncRaidSeasons(data: any): Promise<number> {
     const raidSeasons: IRaidSeason[] = data.RaidSeasons;
     const seasons: Season[] = raidSeasons
       .map((rs: IRaidSeason, index: number) =>
@@ -181,7 +222,7 @@ export class BaService implements OnModuleInit {
         }),
       )
       .flat();
-    const count = await this.upsertMany(
+    return this.upsertMany(
       this.models['RaidSeasons'],
       seasons,
       (s: Season) => ({
@@ -190,10 +231,9 @@ export class BaService implements OnModuleInit {
         RaidId: s.RaidId,
       }),
     );
-    await this.cacheService.set('BA_RaidSeasonsCount', count);
   }
 
-  private async syncTimeAttacks(raids: any) {
+  private syncTimeAttacks(raids: any): Promise<number> {
     const timeAttacks: ITimeAttack[] = raids.TimeAttack;
     const timeAttackRules: ITimeAttackRule[] = raids.TimeAttackRules;
 
@@ -206,12 +246,11 @@ export class BaService implements OnModuleInit {
       );
     });
 
-    const count = await this.upsertMany(
+    return this.upsertMany(
       this.models['TimeAttacks'],
       timeAttacks,
       (ta: ITimeAttack) => ({ Id: ta.Id }),
     );
-    await this.cacheService.set('BA_TimeAttacksCount', count);
   }
 
   // --- Data Queries ---

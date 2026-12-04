@@ -28,7 +28,7 @@ Dashboard: https://dashboard.render.com/web/srv-dc945n59el5s73aiqea0
    - The branch is 9 commits ahead of `origin/main` (see §5). `origin/main` already contains a merged Fly.io PR that added `fly.toml`; it was left untouched.
 2. **Point the Render service at `main`** after merging (Dashboard → Settings → Branch). `render.yaml` already says `branch: main`.
 3. **Keep-alive starts only after merge.** `.github/workflows/render-keepalive.yml` pings `/api/health/live` every 10 min, but GitHub runs scheduled workflows only from the default branch. Until merged, the free instance spins down after 15 min idle and the bot goes offline.
-4. **`FLARESOLVERR_ENDPOINT`** in env group `Mika3K` still points at a Railway URL (`flaresolverr-server-production.up.railway.app`), which died with the Railway workspace. Host FlareSolverr elsewhere and update the value. Features using it (nhentai fetching) fail until then.
+4. **nhentai:** fixed on branch `fix/nhentai-api-v2` (move to API v2, no FlareSolverr needed). After it ships, delete `FLARESOLVERR_ENDPOINT`, `NHENTAI_COOKIE`, `NHENTAI_USER_AGENT`, `NHENTAI_ORIGIN_API`, `NHENTAI_USE_ORIGIN` and `NHENTAI_MAX_ID` from env group `Mika3K`; optionally add `NHENTAI_API_KEY` for higher rate limits.
 5. **`DISCORD_CALLBACK_URL`** still points at the old Railway domain. Set it to `https://mika3k-bot.onrender.com/api/auth/discord/callback` in env group `Mika3K` **and** add it to OAuth2 redirects in the Discord Developer Portal.
 6. **Optional**: delete `render-prod.env` from the old machine's scratchpad (`/tmp/claude-1000/s/994712640789/scratchpad/render-prod.env`). It holds production secrets in plain text. Not relevant to a new machine.
 7. **Untracked file** `legacy/package-lock.json` appeared after `package-lock.json` was un-ignored. It was deliberately not committed; decide whether to commit or ignore it.
@@ -128,8 +128,8 @@ Use `-o json --confirm` (or `-o text`) for non-interactive use.
 - Make `BA_SYNC_ON_STARTUP=false` the code default; investigate why the full sync is so slow.
 - `render.yaml` and `fly.toml` both exist. Pick one platform's config to keep once the migration is settled.
 - Replace `console.error` in the process handlers with the Nest `AppLoggerService`.
-- **nhentai without FlareSolverr:** try nhentai's API v2 first and keep FlareSolverr only as a fallback (being investigated).
-- **Host Byparr/FlareSolverr off Render** (backlog): FlareSolverr runs a Chromium browser, which doesn't fit Render free (512 MB, 0.1 CPU, already ~315 MB RSS). Options: Byparr (same API, drop-in) on an Oracle Cloud free ARM VM, or a home machine behind Cloudflare Tunnel; then point `FLARESOLVERR_ENDPOINT` at it.
+- **nhentai API v2** (branch `fix/nhentai-api-v2`): v1 (`/api/gallery`, `/api/galleries/search`) is retired and answers 403 "Use new API". v2 (`/api/v2/galleries/{id}`, `/api/v2/search`, `/api/v2/galleries/random`, `/api/v2/tags/ids`, `/api/v2/cdn`) works from datacenter IPs with no Cloudflare challenge. Anonymous rate limits per IP: gallery 20/min, search 10/min, tags 15/min; an API key (`Authorization: Key <key>`) raises them.
+- **Host Byparr/FlareSolverr off Render** (backlog, no longer needed for nhentai): FlareSolverr runs a Chromium browser, which doesn't fit Render free (512 MB, 0.1 CPU, already ~315 MB RSS). Options: Byparr (same API, drop-in) on an Oracle Cloud free ARM VM, or a home machine behind Cloudflare Tunnel; then point `FLARESOLVERR_ENDPOINT` at it.
 - **Remove the `cf_clearance`/`user_agent` cache mechanism** (decided, scheduled for removal): the cookie is tied to the IP that solved the challenge, so values harvested elsewhere don't work on Render. Remove the cache reads in `nhentai.service.ts` and, if nothing else uses it, `POST /api/system/webhook/cache`.
 
 ---

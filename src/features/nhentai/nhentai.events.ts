@@ -5,13 +5,20 @@ import { ChannelType, EmbedBuilder, User } from 'discord.js';
 import { NHentaiService, INHentai } from './nhentai.service';
 import { NotifyChannelService, NotifyType } from '../../shared/notify-channel';
 
+const tagNames = (data: INHentai, type: string): string =>
+  data.tags
+    ?.filter((tag) => tag.type === type)
+    .map((tag) => tag.name)
+    .join(', ')
+    .slice(0, 1024) || 'none';
+
 export const NHentaiEmbed = (
   data: INHentai,
   author: User,
   page?: number,
   totalPages?: number,
 ): EmbedBuilder => {
-  return new EmbedBuilder()
+  const embed = new EmbedBuilder()
     .setColor(0xed2553)
     .setAuthor({
       name: 'nHentai',
@@ -19,83 +26,42 @@ export const NHentaiEmbed = (
         'https://cdn.discordapp.com/app-icons/1182582420366835773/0c8de65e94b2aee08e3328ce78cfba15.png?size=256',
     })
     .setTitle(
-      data.title.pretty
-        ? data.title.pretty
-        : data.title.english
-          ? data.title.english
-          : data.title.japanese,
+      (
+        data.title.pretty ||
+        data.title.english ||
+        data.title.japanese ||
+        `#${data.id}`
+      ).slice(0, 256),
     )
     .setURL(`https://nhentai.net/g/${data.id}`)
-    .setThumbnail(
-      `https://t.nhentai.net/galleries/${data.media_id}/cover.${
-        data.images.cover.t === 'p'
-          ? 'png'
-          : data.images.cover.t === 'j'
-            ? 'jpg'
-            : 'gif'
-      }`,
-    )
-    .addFields(
-      {
-        name: 'Tags',
-        value:
-          data.tags
-            .filter((tag) => tag.type === 'tag')
-            .map((tag) => tag.name)
-            .join(', ') || 'none',
-      },
-      {
-        name: 'Parodies',
-        value:
-          data.tags
-            .filter((tag) => tag.type === 'parody')
-            .map((tag) => tag.name)
-            .join(', ') || 'none',
-        inline: true,
-      },
-      {
-        name: 'Characters',
-        value:
-          data.tags
-            .filter((tag) => tag.type === 'character')
-            .map((tag) => tag.name)
-            .join(', ') || 'none',
-        inline: true,
-      },
-      {
-        name: 'Artists',
-        value:
-          data.tags
-            .filter((tag) => tag.type === 'artist')
-            .map((tag) => tag.name)
-            .join(', ') || 'none',
-        inline: true,
-      },
-      {
-        name: 'Pages',
-        value: data.num_pages.toString(),
-        inline: true,
-      },
-      {
-        name: 'Favorites',
-        value: data.num_favorites.toString(),
-        inline: true,
-      },
-      {
-        name: 'Languages',
-        value:
-          data.tags
-            .filter((tag) => tag.type === 'language')
-            .map((tag) => tag.name)
-            .join(', ') || 'none',
-        inline: true,
-      },
-    )
+    .setThumbnail(data.coverUrl)
     .setFooter({
       text: `${author.username}#${author.discriminator}${page && totalPages ? ` | Page ${page}/${totalPages}` : ''}`,
       iconURL: author.displayAvatarURL(),
-    })
-    .setTimestamp(data.upload_date * 1000);
+    });
+
+  if (data.tags) {
+    embed.addFields(
+      { name: 'Tags', value: tagNames(data, 'tag') },
+      { name: 'Parodies', value: tagNames(data, 'parody'), inline: true },
+      { name: 'Characters', value: tagNames(data, 'character'), inline: true },
+      { name: 'Artists', value: tagNames(data, 'artist'), inline: true },
+    );
+  }
+  embed.addFields(
+    { name: 'Code', value: data.id.toString(), inline: true },
+    { name: 'Pages', value: data.num_pages.toString(), inline: true },
+    { name: 'Favorites', value: data.num_favorites.toString(), inline: true },
+  );
+  if (data.tags) {
+    embed.addFields({
+      name: 'Languages',
+      value: tagNames(data, 'language'),
+      inline: true,
+    });
+  }
+  if (data.upload_date) embed.setTimestamp(data.upload_date * 1000);
+  return embed;
 };
 
 @Injectable()

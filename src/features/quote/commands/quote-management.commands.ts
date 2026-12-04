@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { ModalSubmitInteraction } from 'discord.js';
 import {
-  ActionRowBuilder,
   APIEmbed,
+  LabelBuilder,
   MessageFlags,
   ModalBuilder,
   TextInputBuilder,
@@ -286,16 +286,12 @@ export class QuoteManagementCommands {
 
     const remarkInput = new TextInputBuilder()
       .setCustomId('remarkField')
-      .setLabel('Remark (no space and special characters)')
       .setRequired(true)
       .setStyle(TextInputStyle.Short)
       .setPlaceholder('Enter quote remark');
 
     const contentInput = new TextInputBuilder()
       .setCustomId('contentField')
-      .setLabel(
-        `Content${embeds.length > 0 ? ' (optional because embeds exist)' : ''}`,
-      )
       .setRequired(embeds.length === 0)
       .setStyle(TextInputStyle.Paragraph)
       .setValue(
@@ -308,9 +304,20 @@ export class QuoteManagementCommands {
       10 * 60,
     );
 
-    modal.addComponents(
-      new ActionRowBuilder<TextInputBuilder>().addComponents(remarkInput),
-      new ActionRowBuilder<TextInputBuilder>().addComponents(contentInput),
+    // Label-wrapped inputs: Discord deprecated ActionRow + TextInput in modals.
+    const contentLabel = new LabelBuilder()
+      .setLabel('Content')
+      .setTextInputComponent(contentInput);
+    if (embeds.length > 0) {
+      contentLabel.setDescription('Optional because embeds exist');
+    }
+
+    modal.addLabelComponents(
+      new LabelBuilder()
+        .setLabel('Remark')
+        .setDescription('No spaces or special characters')
+        .setTextInputComponent(remarkInput),
+      contentLabel,
     );
 
     await interaction.showModal(modal);

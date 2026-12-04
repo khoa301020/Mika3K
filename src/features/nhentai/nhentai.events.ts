@@ -36,7 +36,7 @@ export const NHentaiEmbed = (
     .setURL(`https://nhentai.net/g/${data.id}`)
     .setThumbnail(data.coverUrl)
     .setFooter({
-      text: `${author.username}#${author.discriminator}${page && totalPages ? ` | Page ${page}/${totalPages}` : ''}`,
+      text: `${author.username}${page && totalPages ? ` | Page ${page}/${totalPages}` : ''}`,
       iconURL: author.displayAvatarURL(),
     });
 

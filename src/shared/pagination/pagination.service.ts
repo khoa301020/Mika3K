@@ -21,6 +21,8 @@ export interface PaginationPage {
 
 export type PaginationType = 'button' | 'menu';
 
+const MAX_MENU_OPTIONS = 25;
+
 export interface PaginationOptions {
   type?: PaginationType;
   ephemeral?: boolean;
@@ -38,7 +40,7 @@ export class PaginationService {
     options: PaginationOptions = {},
   ): Promise<void> {
     const {
-      type = 'button',
+      type: requestedType = 'button',
       ephemeral = true,
       showStartEnd = true,
       enableExit = !ephemeral,
@@ -47,6 +49,12 @@ export class PaginationService {
     } = options;
 
     if (pages.length === 0) return;
+
+    // A select menu holds at most 25 options; fall back to buttons beyond that.
+    const type: PaginationType =
+      requestedType === 'menu' && pages.length > MAX_MENU_OPTIONS
+        ? 'button'
+        : requestedType;
 
     if (pages.length === 1) {
       if (interaction.replied || interaction.deferred) {
@@ -80,9 +88,14 @@ export class PaginationService {
         ...pages[currentPage],
         components: [getComponents()],
         flags: ephemeral ? [MessageFlags.Ephemeral] : undefined,
-        fetchReply: true,
       };
-      message = (await interaction.reply(options)) as unknown as Message;
+      const response = await interaction.reply({
+        ...options,
+        withResponse: true,
+      });
+      const replyMessage = response.resource?.message;
+      if (!replyMessage) return;
+      message = replyMessage;
     }
 
     if (!(message instanceof Message)) return;

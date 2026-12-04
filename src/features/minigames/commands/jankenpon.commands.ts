@@ -62,7 +62,6 @@ export class JankenponCommands {
     await interaction.reply({
       content: 'Rock, Scissor, Paper!',
       components: [playRow],
-      fetchReply: true,
     });
 
     setTimeout(() => {

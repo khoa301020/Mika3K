@@ -328,7 +328,7 @@ export class DeliveryTrackerHelper {
           .catch(() => null);
         if (!member) {
           this.logger.warn(
-            `User ${targetUser.tag} not in guild ${guildId}, skipping watchalong`,
+            `User ${targetUser.username} not in guild ${guildId}, skipping watchalong`,
           );
           return;
         }
@@ -351,7 +351,7 @@ export class DeliveryTrackerHelper {
       if (error) {
         try {
           await inviter.send(
-            `⚠️ ${error} (code: \`${tracker.trackingCode}\`, user: ${targetUser.tag})`,
+            `⚠️ ${error} (code: \`${tracker.trackingCode}\`, user: ${targetUser.username})`,
           );
         } catch {
           // Inviter DMs closed
@@ -367,7 +367,7 @@ export class DeliveryTrackerHelper {
       try {
         const sentMsg = await targetUser.send({
           embeds: [
-            this.trackerEmbeds.watchalongInviteEmbed(tracker, inviter.tag),
+            this.trackerEmbeds.watchalongInviteEmbed(tracker, inviter.username),
           ],
           components: [row],
         });
@@ -381,7 +381,7 @@ export class DeliveryTrackerHelper {
           sentMsg.channelId,
         );
       } catch {
-        this.logger.warn(`Could not DM ${targetUser.tag} — DMs closed`);
+        this.logger.warn(`Could not DM ${targetUser.username} — DMs closed`);
         // Remove the pending target since we can't reach them
         await this.trackerService.removeBroadcastTarget(
           tracker.trackingCode,
@@ -390,7 +390,7 @@ export class DeliveryTrackerHelper {
         );
         try {
           await inviter.send(
-            `⚠️ Could not send watchalong invite to **${targetUser.tag}** for \`${tracker.trackingCode}\` — their DMs are closed.`,
+            `⚠️ Could not send watchalong invite to **${targetUser.username}** for \`${tracker.trackingCode}\` — their DMs are closed.`,
           );
         } catch {
           // Inviter DMs also closed

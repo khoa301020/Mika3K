@@ -1,5 +1,7 @@
 ## build runner
-FROM node:lts-alpine AS build-runner
+# Pinned to the Node 24 LTS line: `lts` now floats to Node 26 (LTS since
+# Oct 2026); discord.js v15 later needs >= 24.17.
+FROM node:24-alpine AS build-runner
 
 WORKDIR /tmp/app
 
@@ -12,7 +14,7 @@ COPY nest-cli.json tsconfig.build.json tsconfig.json ./
 RUN npm run build
 
 ## production runner
-FROM node:lts-alpine AS prod-runner
+FROM node:24-alpine AS prod-runner
 
 ENV NODE_ENV=production
 WORKDIR /app

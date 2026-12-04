@@ -33,7 +33,7 @@ export class HealthService {
       discord: {
         status: this.client.isReady() ? 'ready' : 'not ready',
         latency: `${this.client.ws.ping}ms`,
-        user: this.client.user?.tag,
+        user: this.client.user?.username,
       },
     };
   }

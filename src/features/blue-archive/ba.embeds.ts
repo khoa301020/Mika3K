@@ -22,8 +22,8 @@ import {
 
 function schaleFooter(page?: number, total?: number) {
   return {
-    text: `SCHALE.gg${page != null && total != null ? ` (${page}/${total})` : ''}`,
-    iconURL: C.SCHALE_GG_LOGO,
+    text: `SchaleDB${page != null && total != null ? ` (${page}/${total})` : ''}`,
+    iconURL: C.SCHALE_LOGO,
   };
 }
 
@@ -137,10 +137,10 @@ export class BaEmbeds {
       .setColor(C.DEFAULT_EMBED_COLOR)
       .setTitle(`${region.Name.toUpperCase()} server's status`)
       .setAuthor({ name: author.username, iconURL: author.displayAvatarURL() })
-      .setThumbnail(C.SCHALE_GG_ARONA)
+      .setThumbnail(C.SCHALE_ARONA)
       .addFields(fields)
       .setTimestamp()
-      .setFooter({ text: 'SCHALE.gg', iconURL: C.SCHALE_GG_LOGO });
+      .setFooter({ text: 'SchaleDB', iconURL: C.SCHALE_LOGO });
   }
 
   student(
@@ -157,7 +157,7 @@ export class BaEmbeds {
       .setDescription(
         `[${student.Id}] ${student.FamilyName} ${student.PersonalName}`,
       )
-      .setThumbnail(C.STUDENT_SCHOOL_LOGO[student.School])
+      .setThumbnail(C.STUDENT_SCHOOL_LOGO_URL(student.School))
       .addFields(
         {
           name: 'Release',
@@ -246,7 +246,7 @@ export class BaEmbeds {
       )
       .setImage(C.SCHALE_STUDENT_LOBBY_URL(student.Id))
       .setTimestamp()
-      .setFooter({ text: 'SCHALE.gg', iconURL: C.SCHALE_GG_LOGO });
+      .setFooter({ text: 'SchaleDB', iconURL: C.SCHALE_LOGO });
   }
 
   studentStats(student: IStudent, author: User): EmbedBuilder {
@@ -271,7 +271,7 @@ export class BaEmbeds {
         },
       )
       .setTimestamp()
-      .setFooter({ text: 'SCHALE.gg', iconURL: C.SCHALE_GG_LOGO });
+      .setFooter({ text: 'SchaleDB', iconURL: C.SCHALE_LOGO });
   }
 
   async studentSkills(student: IStudent, author: User): Promise<EmbedBuilder> {
@@ -337,7 +337,7 @@ export class BaEmbeds {
       .setThumbnail(C.SCHALE_STUDENT_ICON_URL(student.Id))
       .addFields(fields)
       .setTimestamp()
-      .setFooter({ text: 'SCHALE.gg', iconURL: C.SCHALE_GG_LOGO });
+      .setFooter({ text: 'SchaleDB', iconURL: C.SCHALE_LOGO });
   }
 
   async studentWeapon(student: IStudent, author: User): Promise<EmbedBuilder> {
@@ -372,7 +372,7 @@ export class BaEmbeds {
       )
       .setImage(C.SCHALE_STUDENT_WEAPON_URL(student.WeaponImg))
       .setTimestamp()
-      .setFooter({ text: 'SCHALE.gg', iconURL: C.SCHALE_GG_LOGO });
+      .setFooter({ text: 'SchaleDB', iconURL: C.SCHALE_LOGO });
   }
 
   async studentGear(student: IStudent, author: User): Promise<EmbedBuilder> {
@@ -414,7 +414,7 @@ export class BaEmbeds {
       )
       .setImage(C.SCHALE_STUDENT_GEAR_URL(student.Id))
       .setTimestamp()
-      .setFooter({ text: 'SCHALE.gg', iconURL: C.SCHALE_GG_LOGO });
+      .setFooter({ text: 'SchaleDB', iconURL: C.SCHALE_LOGO });
   }
 
   async raid(
@@ -496,15 +496,15 @@ export class BaEmbeds {
     return new EmbedBuilder()
       .setColor(C.ARMOR_COLOR[raid.ArmorType])
       .setTitle(`[${raid.Faction}] ${raid.Name} - \`${difficulty}\``)
-      .setURL(C.SCHALE_RAID_URL + raid.Id)
+      .setURL(C.SCHALE_RAID_URL + raid.PathName)
       .setAuthor({ name: author.username, iconURL: author.displayAvatarURL() })
       .setDescription(
         `${C.BOOLEAN_MAP[(raid.MaxDifficulty[0] >= diffIdx).toString()]} JP ー ${C.BOOLEAN_MAP[(raid.MaxDifficulty[1] >= diffIdx && raid.IsReleased[1]).toString()]} GLOBAL ー ${C.BOOLEAN_MAP[(raid.MaxDifficulty[2] >= diffIdx && raid.IsReleased[2]).toString()]} CN`,
       )
-      .setThumbnail(C.SCHALE_RAID_ICON_URL(raid.PathName, diffIdx >= 5))
+      .setThumbnail(C.SCHALE_RAID_ICON_URL(raid.DevName))
       .addFields(fields)
-      .setImage(C.SCHALE_RAID_PORTRAIT_URL(raid.PathName, diffIdx >= 5))
+      .setImage(C.SCHALE_RAID_PORTRAIT_URL(raid.DevName, diffIdx >= 5))
       .setTimestamp()
-      .setFooter({ text: 'SCHALE.gg', iconURL: C.SCHALE_GG_LOGO });
+      .setFooter({ text: 'SchaleDB', iconURL: C.SCHALE_LOGO });
   }
 }

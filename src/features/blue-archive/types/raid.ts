@@ -5,6 +5,7 @@ export interface IRaid {
   IsReleased: boolean[];
   MaxDifficulty: number[];
   PathName: string;
+  DevName: string;
   GroupName: string;
   Faction: string;
   Terrain: Terrain[];

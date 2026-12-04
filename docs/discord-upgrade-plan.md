@@ -1,0 +1,284 @@
+# Discord stack upgrade plan (Discord API · discord.js · Necord · NestJS)
+
+Research date: **2026-12-04**. Scope: research and planning only. No application code or dependencies were changed.
+
+Legend: ✅ verified from a primary source (linked) · 🔎 verified locally against installed packages (`node_modules`, `npm view`) · ⚠️ **unverified** (could not confirm from a primary source in this pass).
+
+---
+
+## 0. Where we are today
+
+| Item | Declared | Actually installed (lockfile) | Latest |
+|---|---|---|---|
+| discord.js | `^14.25.1` | **14.28.1** 🔎 (`package-lock.json:5977`) | 14.28.1 stable (2026-11-03); v15 only on `dev` tag (`15.0.0-dev.*`) 🔎 [npm](https://www.npmjs.com/package/discord.js?activeTab=versions) |
+| @discordjs/builders | (transitive) | 1.15.0 🔎 | 1.15.0; 2.0.0 is dev-only 🔎 |
+| necord | `^6.14.0` | 6.14.0 🔎 | **7.1.1** (2026-10-28) 🔎 [npm](https://www.npmjs.com/package/necord?activeTab=versions) |
+| @nestjs/core | `^11.0.1` | 11.x | **12.6.x** (`latest`); 11 is now the `legacy` tag 🔎 |
+| discord-api-types | — | **two copies**: 0.37.120 at top level (Necord peer `^0.37.99`) and 0.38.62 nested under discord.js 🔎 | 0.38.62 |
+| Node (Docker) | `node:lts-alpine` (floating) — `Dockerfile:2`, `Dockerfile:15` | whatever `lts` points at on build day ⚠️ (Node 24 or 26 by Dec 2026; not checked) | — |
+| Discord API | discord.js 14 uses API **v10** | — | v10 is current; no v11 announced ✅ [reference](https://docs.discord.com/developers/reference) |
+
+`npm view` results used above (run 2026-12-04): `discord.js` dist-tags `latest: 14.28.1`, `dev: 15.0.0-dev.1796299384…`; `necord@7.1.1` has `"type": "module"`, engines `node ^20.19.0 || >=22.13.0`, peer `discord.js ^14.0.1`, peer `@nestjs/core ^10.2.0 || ^11.0.0 || ^12.0.0`; `@nestjs/core@12.6.3` has `"type": "module"`, engines `node >= 20`; `discord.js@dev` engines `node >=24.17.0`.
+
+Key takeaway: we are already on the newest stable discord.js. Everything new in Discord (components v2, modal labels and file upload, contexts, polls, snapshots…) is **usable today without any dependency bump**. Only the framework moves (NestJS 12 / Necord 7) and discord.js v15 need upgrades.
+
+---
+
+## 1. Research findings
+
+### 1.1 Discord API (v10)
+
+Sources: [change log](https://docs.discord.com/developers/change-log) ✅, [API reference / versioning](https://docs.discord.com/developers/reference) ✅, [components reference](https://docs.discord.com/developers/components/reference) ✅. Entries before ~June 2026 come from a summarised read of the changelog page, not a verbatim read, so they are marked ✅ only where the components reference or the local typings confirm them.
+
+- **Versioning**: v10 and v9 are "Available"; v8/v7/v6 deprecated; v5–v3 discontinued. No v11 is mentioned. ✅ [reference](https://docs.discord.com/developers/reference)
+- **Components v2** (`IS_COMPONENTS_V2`, flag `1 << 15`): Section (9), Text Display (10), Thumbnail (11), Media Gallery (12), File (13), Separator (14), Container (17). Once a message is sent with the flag it cannot be removed; `content` and `embeds` stop working on that message; polls and stickers are disabled; max **40 components** per message; text-display content shares a 4000-char budget. ✅ [components reference](https://docs.discord.com/developers/components/reference). discord.js 14.28 exposes `MessageFlags.IsComponentsV2` 🔎 and builders 1.15 ship `ContainerBuilder`, `SectionBuilder` etc. 🔎
+- **Modals**: Label (18) is now the recommended wrapper; **"Action Row with Text Inputs in modals are now deprecated"** ✅ [components reference](https://docs.discord.com/developers/components/reference). Also in modals: String/User/Role/Mentionable/Channel selects and Text Display (2025-09-10), File Upload (19, 2025-10-15), Radio Group (21), Checkbox Group (22), Checkbox (23) (2026-02-12). ✅ (type table verbatim; dates from summarised changelog). Builders: `LabelBuilder`, `FileUploadBuilder` in builders 1.15 🔎; checkbox/radio builders added in builders 1.14.0 ✅ [releases](https://github.com/discordjs/discord.js/releases?page=2).
+- **File types filter** for File Upload components and `ATTACHMENT` options (2026-08-05); same entry makes channel `application_id` nullable (slightly breaking). ✅ [change log](https://docs.discord.com/developers/change-log)
+- **Default upload limit 10 MiB → 20 MiB** (2026-09-03). ✅ [change log](https://docs.discord.com/developers/change-log)
+- **Slash commands**: multiline string options and fuzzy autocomplete (2026-09-11) ✅; context-menu limit raised from 5 to 15 per type (2026-03-03, summarised) ✅.
+- **Channel obfuscation** live for all bots on **2026-11-16**: channels the bot can't view are named `___hidden___` with flag `CHANNEL_OBFUSCATED (1 << 17)`, and are omitted from `GET /guilds/{id}/channels`. ✅ [change log](https://docs.discord.com/developers/change-log)
+- **Privileged intents**: review threshold is now **10,000 users** (was 100 servers), with annual re-application (2026-06-10). ✅ [change log](https://docs.discord.com/developers/change-log). We use two privileged intents: `GuildMembers` and `MessageContent` (`src/core/bot/bot.module.ts:15`, `:20`).
+- **Forwarding** a message requires content-read access; error 160014 otherwise (2026-04-14, summarised) ✅. Forwarded messages carry `message_snapshots` (`Message#messageSnapshots` in 14.28 🔎).
+- **Pins**: paginated pin endpoints; old pin endpoints deprecated (2025-06-25, summarised) ✅. `PIN_MESSAGES` split from `MANAGE_MESSAGES` (back-compat ended 2026-01-12) ✅.
+- **Role colors**: `color` deprecated in favour of `colors` (gradient roles), 2025-07-02 (summarised) ✅.
+- **Voice**: non-E2EE voice deprecated; DAVE required from 2026-03-01 (summarised) ✅. `@discordjs/voice` 0.19.1 always installs `davey` ✅ [releases](https://github.com/discordjs/discord.js/releases?page=2). We don't use voice.
+- **Guild member requests** rate-limited (2025-08-14, full rollout 2025-10-01, summarised) ✅.
+- **Get Current User Guilds** needs a `shard` param for large sharded bots (2026-09-15) ✅. We are unsharded.
+- **USER_JOIN system message** gains `actor` (2026-11-30); audio link previews (2026-11-23); component embeds for link previews (2026-10-05) ✅.
+- **Interaction contexts / user-installable apps**: `contexts` and `integrationTypes` on commands; `dmPermission` deprecated "Use contexts instead". 🔎 (discord.js 14.28 typings: `ApplicationCommand.contexts`, `integrationTypes`, `@deprecated Use ApplicationCommand.contexts`). The Discord changelog entry itself was outside the part of the page read ⚠️.
+- **Polls, entitlements/monetization, soundboard, application emojis, primary entry-point (Activity) commands, primary guild (guild tags)**: present in discord.js 14.28 typings (`Poll`, `Entitlement`, `SoundboardSound`, `ApplicationEmoji`, `PrimaryEntryPointCommandInteraction`, `User#primaryGuild`) 🔎. Their Discord changelog entries were not re-read in this pass ⚠️.
+- **Discriminators**: migrated users have `discriminator "0"` (the `#0` artefact). Still a field in discord.js typings (`User#discriminator`, `User#tag` getter) 🔎. Discord-side removal date ⚠️ not confirmed in this pass.
+
+### 1.2 discord.js
+
+- **v14 latest = 14.28.1** (2026-11-03). Since our declared 14.25.1: ✅ [releases](https://github.com/discordjs/discord.js/releases)
+  - 14.26.0: modal radio group and checkbox components.
+  - 14.26.5: spoiler attachments detected via flag.
+  - 14.27.0: voice messages, `RoleManager#fetchMemberCounts`, `voiceServerUpdate`, `GuildMember` collectibles, `ClientApplication#fetchActivityInstance`; fixes for `clientReady` naming (`ready` is deprecated).
+  - 14.28.0: invite target users and roles, `file types` for File Upload, `BaseChannel#permissions` / `appPermissions`. 14.28.1 scopes resolved permissions to the interaction.
+  - Note: `packages/discord.js/CHANGELOG.md` on `main` is stale (stops at 14.16.3). Use the GitHub Releases page.
+- **Deprecated in 14.x and still accepted** 🔎 (installed typings): `fetchReply` ("Use `withResponse` instead"), `dmPermission`, `isSelectMenu`/`SelectMenuInteraction`, the `ready` event (Necord 6.11.1 already moved to `clientReady` ✅ [necord releases](https://github.com/necordjs/necord/releases)).
+- **v15 status: pre-release.** The guide says "Version 15 is in a pre-release state" and advises testing before production. ✅ [v15 guide](https://raw.githubusercontent.com/discordjs/discord.js/main/apps/guide/content/docs/v15/index.mdx). No 15.x on npm `latest` 🔎.
+  - **Node ≥ 24.17.0** ✅ [discord.js main docs](https://discord.js.org/docs/packages/discord.js/main) 🔎 (`npm view discord.js@dev engines`).
+  - **ESM**: `package.json` on `main` has `"type": "module"`, and `exports` has no `require` condition ✅ [package.json](https://raw.githubusercontent.com/discordjs/discord.js/main/packages/discord.js/package.json). Whether it loads from CommonJS through Node's `require(esm)` is ⚠️ untested.
+  - Breaking changes from the v15 guide that matter to us ✅ [v15 guide](https://raw.githubusercontent.com/discordjs/discord.js/main/apps/guide/content/docs/v15/index.mdx):
+    - `ephemeral` reply option removed (use `flags: MessageFlags.Ephemeral`).
+    - `fetchReply` removed (use `withResponse: true` → `response.resource.message`); `InteractionResponse` class removed.
+    - `dmPermission` / `setDMPermission()` removed (use contexts).
+    - `client.on('ready')` removed; `Events.ClientReady === 'clientReady'`.
+    - `WebSocketManager#ping` replaced by `Client#ping`; `ClientOptions.shards/shardCount` → `ws.*`.
+    - `CommandInteractionOptionResolver#getFocused()` loses its parameter.
+    - `Formatters` class removed; `Emoji#url` removed; `Message#interaction` removed (use `interactionMetadata`).
+    - `SelectMenuBuilder`/`SelectMenuInteraction` removed (use `StringSelect*`); `isAnySelectMenu()` removed.
+    - `BaseClient`/`Collector` extend `AsyncEventEmitter` instead of `EventEmitter`.
+    - `RoleManager#fetch` / `ThreadChannel#fetchOwner` throw instead of returning `null`; `bulkDelete` returns only IDs; `deleteMessageDays` → `deleteMessageSeconds`.
+  - Not mentioned in the guide ⚠️: `User#tag`/`discriminator`, embed builder changes, Collection/BitField changes. Dependencies move to `@discordjs/ws 3`, `@discordjs/rest 3`, `undici ^8`, `@sapphire/snowflake 4` 🔎. Memory/CPU impact of the new WS stack ⚠️ unmeasured.
+
+### 1.3 Necord
+
+- **7.1.1 is latest** (2026-10-28). ✅ [releases](https://github.com/necordjs/necord/releases) / [CHANGELOG](https://github.com/necordjs/necord/blob/master/CHANGELOG.md)
+  - 7.0.0 (2026-09-01): the only breaking change listed is "Necord is now distributed as ESM." (build moved to ESM, vitest, oxlint).
+  - 7.1.0: user primary-guild add/remove events; fix for update events firing on unrelated changes. 7.1.1: empty changelog entry ⚠️ content unknown.
+  - 6.14.0: text-command `aliases` (we rely on this). 6.13.0: TypeScript 6. 6.12.0: scoped custom listeners. 6.11.1: `ready` → `clientReady`.
+- **No release adds components-v2 decorators, modal label decorators, polls, entitlements or contexts.** Necord passes command metadata straight through: `RootCommandMeta = { guilds?: Snowflake[] } & ChatInputApplicationCommandData` 🔎 (`necord/dist/commands/slash-commands/slash-command.discovery.d.ts:4`). So `contexts` / `integrationTypes` already work in `@SlashCommand(...)` on 6.14 🔎, and components v2 need no Necord support because they are discord.js payloads. Interactions from v2 buttons and selects still route through `@Button` / `@StringSelect`. Modal fields wrapped in a Label: whether `@Fields`/`ModalContext` read them on 6.14 is ⚠️ untested; `interaction.fields.getTextInputValue()` in discord.js 14.26+ should work.
+- **discord.js v15**: Necord 7.1.1 still declares `peer discord.js ^14.0.1` 🔎. Necord has **no v15 support yet** ⚠️ (no release or doc mentions it).
+- **Nest 12 requirement**: npm peer range says `^10 || ^11 || ^12`, but the earlier in-repo attempt (HANDOFF §4.4) found Necord 7 imports `@nestjs/common/constants` without an extension, which only resolves under Nest 12's ESM exports. Treat **Necord 7 ⇒ NestJS 12** as the working constraint (empirical, from the handoff).
+- Docs: "Node.js 18.0.0 or newer is required" ✅ [necord.org/introduction](https://necord.org/introduction), which is stale next to the `engines` field (`^20.19.0 || >=22.13.0`) 🔎. No migration page (404).
+
+### 1.4 NestJS 12 (needed for Necord 7)
+
+✅ [migration guide](https://docs.nestjs.com/migration-guide):
+- "All core Nest packages now ship as ESM." **CommonJS apps can keep working through `require(esm)`**, which is unflagged from Node 20.19 / 22.12. Moving the app itself to ESM is "entirely optional and **not** part of upgrading to v12."
+- Runtime Node: 20.19+ or 22.12+. CLI/schematics: Node 22.22.3+, 24.15+ or 26+. `@nestjs/schematics` 12 needs **TypeScript 6** as a peer.
+- **Jest can load ESM-only v12 packages only on Node ≥ 24.9** (else `ERR_REQUIRE_ASYNC_MODULE`); Vitest is suggested.
+- Other: `@Optional()` no longer inherited by redeclared constructors; lifecycle hook ordering changed; `@nestjs/config` Joi needs v18+ (we have `joi ^18.0.2` ✔); webpack deprecated for Rspack. Express 5 status ⚠️ not stated on the page.
+
+**This changes the HANDOFF §4.4 conclusion.** The earlier attempt treated "Necord 7 is ESM" as "the app must become ESM". Nest's own guide says a CJS app can consume ESM-only v12 packages via `require(esm)`. That makes a **CJS-preserving** Nest 12 + Necord 7 upgrade plausible, but it is ⚠️ **unverified for Necord 7**. It fails if any module in the graph uses top-level await (`ERR_REQUIRE_ASYNC_MODULE`), and TypeScript needs `module: nodenext` (we already have it, `tsconfig.json:3`) to type-check `import` of ESM-only packages from CJS. Phase 3 starts with a spike for this reason.
+
+---
+
+## 2. (a) New features worth using
+
+| Feature | Where it helps us | Needs upgrade? |
+|---|---|---|
+| **Components v2** (Container, Section, Text Display, Media Gallery, Thumbnail, Separator) | `src/shared/pagination/pagination.service.ts` (one message with a page body and nav buttons; button rows can sit inside the container); `sns-embed` / `pixiv` link re-embeds (Media Gallery shows up to 10 images natively instead of N embeds); `nhentai` gallery card; `mal`/`blue-archive` profile pages that currently juggle embeds and button rows | No (14.28 / builders 1.15) 🔎 |
+| **Interaction contexts** (`contexts: [InteractionContextType.Guild]`) | Commands that call `interaction.guild!` crash in DMs: `src/features/misc/commands/check-info.commands.ts:30` (slash) and `:46` (user command). Mark guild-only commands as Guild context; leave DM-safe ones (`math`, `pick`, `currency-exchange`, `help`) open. Optionally add `integrationTypes: [UserInstall]` for user-installable utilities (`math`, `pick`, `currency-exchange`, `saucenao` message command) | No: passes through Necord meta 🔎 |
+| **Modal Label + new modal inputs** | `src/features/quote/commands/quote-management.commands.ts:281-315` (save-quote modal). A Label gives the field a description. File Upload could attach an image to a quote; a checkbox could replace text flags | No (builders 1.14/1.15) |
+| **Message snapshots (forwarding)** | `Quote this message` (`quote-management.commands.ts:277`) reads `message.content`/`embeds`, which are empty on a forwarded message. Fall back to `message.messageSnapshots.first()` | No 🔎 |
+| **Fuzzy autocomplete / multiline string options** | `currency-exchange` autocomplete (`src/features/misc/commands/currency.commands.ts:18-33`) does its own `includes()` filter; the quote `content` field could become a multiline option | No (Discord-side) ⚠️ discord.js exposure of the multiline flag unverified |
+| **20 MiB upload limit** | Any feature that downloads and re-uploads media (sns-embed, pixiv): we can raise our size guard if one exists. Memory caution: a 20 MiB buffer is ~4 % of our 512 MB | No |
+| **Polls** | Optional "pick"/vote feature (`src/features/misc/commands/pick.commands.ts`) | No |
+| **Primary guild / guild tags** (`User#primaryGuild`, Necord 7.1 events) | `check-info` user card could show the guild tag | Necord 7.1 for events; field already in 14.28 🔎 |
+| **`BaseChannel#permissions` / `appPermissions`** (14.28) | Simplifies NSFW and permission checks in `nhentai` commands | No |
+
+## 3. (b) Existing features that can be improved
+
+1. **Pagination** (`src/shared/pagination/pagination.service.ts`)
+   - `:83-85` uses deprecated `fetchReply: true` with an `as unknown as Message` cast. Switch to `withResponse: true` and read `response.resource?.message`.
+   - `:198-208`: the menu mode adds one option per page; Discord caps a select at **25 options** ✅ ([components reference](https://docs.discord.com/developers/components/reference)), so >25 pages would make the API reject the message. Guard or chunk.
+   - Collector lives in process memory for 120 s per paginated message. Fine at our scale. A Components-v2 rewrite could use stateless custom IDs (`pg:<page>`) so no collector is held; small RAM win, and pages survive a Render restart/spin-down (they currently die when the free instance sleeps).
+2. **nhentai embed footer** prints `username#discriminator` → shows `name#0` for every migrated user (`src/features/nhentai/nhentai.events.ts:39`). Use `author.displayName` or `author.username`.
+3. **Quote modal** uses `ActionRow + TextInput`, which Discord marks deprecated in modals (`quote-management.commands.ts:312-313`). Move to `LabelBuilder`.
+4. **Jankenpon** `fetchReply: true` (`src/features/minigames/commands/jankenpon.commands.ts:65`) is unused (return value ignored). Just delete it.
+5. **Guild-only commands** without contexts (see table above). Today a DM invocation of `/check-info` throws on `guild!`.
+6. **Admin dashboard channel list** (`src/api/guilds/guilds.service.ts:22-33`) may now show `___hidden___` channels (obfuscation, 2026-11-16 ✅). Filter on the `CHANNEL_OBFUSCATED` flag or on `viewable`. ⚠️ Whether gateway-cached channels are obfuscated or only HTTP-listed ones are omitted is not fully clear from the changelog.
+
+## 4. (c) Deprecated / removed items vs. this repo
+
+Searched `src/` only (`legacy/` is excluded from the build in `tsconfig.json`).
+
+| Item | Status upstream | Us |
+|---|---|---|
+| `username#discriminator` display | Discriminators are `0` for migrated users | **Affects us**: `src/features/nhentai/nhentai.events.ts:39` |
+| `User#tag` | Still present in 14.28 and returns plain `username` for migrated users 🔎; v15 status ⚠️ | **Affects us (cosmetic, low)**: `src/api/health/health.service.ts:36`, `src/features/delivery-tracker/commands/track-edit.commands.ts:76`, `:125`, `track.commands.ts:670`, `:717`, `delivery-tracker.helper.ts:331`, `:354`, `:370`, `:384`, `:393`. Prefer `displayName` for user-facing text |
+| OAuth DTO `discriminator: '0'` | — | `src/api/auth/auth.service.ts:23`, `:123`. Internal shape only, not used |
+| `fetchReply` | Deprecated in 14.x 🔎, removed in v15 ✅ | **Affects us**: `src/shared/pagination/pagination.service.ts:83`, `src/features/minigames/commands/jankenpon.commands.ts:65` |
+| `ephemeral` reply option | Removed in v15 ✅ | **Not used.** Every `ephemeral:` hit in `src/` is our own `PaginationOptions.ephemeral` (`pagination.service.ts:26`, `:42`), translated to `MessageFlags.Ephemeral` at `:57` and `:82`. All `deferReply` calls already use `flags` |
+| `dmPermission` / `setDMPermission` | Deprecated → `contexts` 🔎; removed in v15 ✅ | **Not used** (no command sets it; the opportunity is to add `contexts`) |
+| `ready` event | Deprecated, removed in v15 ✅ | **Not used**: `src/core/bot/bot.gateway.ts:12` uses `@Once('clientReady')`; `src/features/blue-archive/ba.service.ts:67` uses `Events.ClientReady` |
+| `client.ws.ping` | Replaced by `Client#ping` in v15 ✅ | **Affects us (v15 only)**: `src/api/health/health.service.ts:35` |
+| `getFocused(true)` | Parameter removed in v15 ✅ | **Affects us (v15 only)**: `src/features/misc/commands/currency.commands.ts:20` |
+| Collector → `AsyncEventEmitter` | v15 ✅ | **Check in v15**: `pagination.service.ts:90-137` uses `.on('collect')` / `.on('end')`, which should still work (API-compatible ⚠️) |
+| `SelectMenuBuilder`, `SelectMenuInteraction`, `isAnySelectMenu`, `ActionRow.from`, `Formatters`, `Emoji#url`, `Message#interaction`, `fetchPremiumStickerPacks`, `deleteMessageDays`, `NewsChannel`, `avatarDecoration`, `bulkDelete` return type, shard events/options | Removed in v15 ✅ | **Not used** (grep: no hits; we use `StringSelectMenuBuilder` at `src/features/hoyolab/commands/hoyolab-account.commands.ts:91` and `pagination.service.ts:198`) |
+| ActionRow + TextInput in modals | Deprecated by Discord in favour of Label ✅ | **Affects us**: `src/features/quote/commands/quote-management.commands.ts:312-313` |
+| Old pin endpoints / role `color` | Deprecated ✅ | **Not used** (no pin or role-colour code) |
+| `GET /guilds/{id}/channels` omits hidden channels; obfuscated names | Live 2026-11-16 ✅ | **May affect** dashboard listing `src/api/guilds/guilds.service.ts:22-33` |
+| Privileged intents review rule | 10k users ✅ | **Affects us only if we grow past 10k users**: `GuildMembers` and `MessageContent` (`src/core/bot/bot.module.ts:15`, `:20`). Text commands need `MessageContent` |
+| Voice DAVE E2EE | Required 2026-03-01 ✅ | **Not used** (we request `GuildVoiceStates` at `bot.module.ts:17` but have no voice connections) |
+| Duplicate `discord-api-types` (0.37 vs 0.38) | Necord 6/7 peer `^0.37.99` | **Affects us (types)**: enums imported from `discord-api-types` at top level are older than the ones discord.js uses. Low risk today ⚠️ |
+| Floating Docker base `node:lts-alpine` | — | **Affects us**: `Dockerfile:2`, `:15`. Silent major Node bumps; pin it |
+
+## 5. (d) Phased migration plan
+
+Ordered by risk, lowest first. Each phase is a separate PR and a separate Render deploy. Rollback for every phase is the same mechanism: **Render dashboard → Deploys → "Rollback" to the previous deploy**, or `git revert` the merge commit and push to `main` (auto-deploy). Phases 0–2 don't touch the Discord command registration shape except where noted, so a rollback needs no command re-sync.
+
+### Do Phase 3 (Nest 12 + Necord 7) and Phase 4 (discord.js 15) have to land together?
+
+**No, they must not.** Necord 7.1.1 still peers `discord.js ^14` 🔎, and discord.js 15 is pre-release ✅. Phase 3 lands on discord.js 14.28. Phase 4 is **blocked** until (1) discord.js 15.0.0 is stable and (2) a Necord release declares v15 support. Phase 4 also requires Node ≥ 24.17, which Phase 2 provides.
+
+---
+
+### Phase 0: Hygiene on the current stack (no dependency changes)
+
+- **Scope**: fix the deprecated usages that exist today.
+  - `nhentai.events.ts:39`: drop `#discriminator`.
+  - `pagination.service.ts:79-86`: `fetchReply` → `withResponse`, remove the cast; guard menu mode to ≤ 25 options.
+  - `jankenpon.commands.ts:65`: remove `fetchReply`.
+  - User-facing `.tag` → `displayName` in delivery-tracker messages (optional, cosmetic).
+  - Quote modal → `LabelBuilder` (`quote-management.commands.ts:281-315`).
+- **Breaking changes**: none for users. The modal looks slightly different (label and description).
+- **Files**: 4–6 files listed above.
+- **Effort**: 1–2 h.
+- **Memory/CPU**: none.
+- **Manual Discord checklist**:
+  - [ ] `/nhentai` gallery card (and the auto-embed on a pasted code): footer shows the plain username.
+  - [ ] Paginated command in button mode (`/mal anime` search, `/buruaka student`): first/prev/next/last/exit work; ephemeral and public variants both work.
+  - [ ] Paginated command in menu mode with >1 page; and with >25 pages if any command can produce that (otherwise unit-check the guard).
+  - [ ] Pagination collector times out after 120 s and buttons are removed.
+  - [ ] `/jankenpon` plays a full round and restart.
+  - [ ] Message context menu "Quote this message" → modal opens; submit with and without embeds; quote is saved and retrievable (`$gq`, `/quote get`).
+- **Rollback**: Render rollback; no data or schema changes.
+
+### Phase 1: Command contexts and small API adoptions (no dependency changes)
+
+- **Scope**:
+  - Add `contexts` to every root command: Guild-only for `check-info`, `buruaka`, `delivery`, `quote`, `nhentai` (NSFW-channel bound), `novel` follow commands; `[Guild, BotDM]` for `help`, `math`, `pick`, `currency-exchange`, `saucenao`, `jankenpon`. Group roots are created in `src/features/*/commands/decorators.ts`.
+  - Fix `check-info` DM crash (`check-info.commands.ts:30`, `:46`) via context and a null guard.
+  - Quote of a forwarded message: read `messageSnapshots`.
+  - Dashboard: filter obfuscated channels (`guilds.service.ts:22-33`).
+  - Pin the Docker base image to a major (e.g. `node:24-alpine`) so Node doesn't change under us. ⚠️ Confirm what `lts` currently resolves to before choosing.
+- **Breaking changes**: command availability changes (commands disappear from DMs). Command definitions change, so Necord re-registers them on boot. Global command propagation can take a while ⚠️ (Discord docs not re-checked).
+- **Files**: ~6 `decorators.ts` + ~10 command files, `guilds.service.ts`, `quote-management.commands.ts`, `Dockerfile`.
+- **Effort**: 2–4 h.
+- **Memory/CPU**: none.
+- **Manual checklist**:
+  - [ ] In a guild, every slash command still appears and runs (one smoke run per group: `buruaka`, `delivery`, `hoyolab`, `mal`, `nhentai`, `novel`, plus `check-info`, `currency-exchange`, `help`, `math`, `pick`, `saucenao`, `jankenpon`).
+  - [ ] In a DM with the bot: guild-only commands are hidden; DM-allowed ones work.
+  - [ ] User context menu "Check user info" and message context menus "Search SauceNAO", "Quote this message" still work.
+  - [ ] Forward a message into a channel, then "Quote this message" on the forward → content is captured.
+  - [ ] Text commands with prefix and aliases (`$ce`, `$nh`, `$jkp`, `$info`…) still work (not affected, regression check).
+  - [ ] `/api/health` still reports ready; Render deploy log shows the expected Node version.
+- **Rollback**: Render rollback. The previous build re-registers the old command definitions on boot.
+
+### Phase 2: Components v2 adoption (no dependency changes, opt-in)
+
+- **Scope**: add a v2 rendering path in `PaginationService` (Container + Text Display + Media Gallery/Thumbnail + an action row inside the container), with stateless custom IDs. Migrate one feature at a time: `sns-embed`/`pixiv` media first (Media Gallery), then `mal`, `blue-archive`, `nhentai`. Keep the embed path for anything that needs `content`, because v2 messages can't carry `content`/`embeds` and the flag is permanent per message ✅.
+- **Breaking changes**: visual only. Old messages keep their embed form. Constraint: the 40-component cap ✅ and the 4000-char text budget ✅ per message.
+- **Files**: `src/shared/pagination/pagination.service.ts`, `src/features/sns-embed/**`, `src/features/pixiv/**`, each feature's `*.embeds.ts`.
+- **Effort**: 1–2 days, spread across PRs.
+- **Memory/CPU**: neutral to slightly positive. Stateless page buttons drop the per-message collector; building a component tree costs about the same as building embeds. ⚠️ unmeasured.
+- **Manual checklist** (per migrated feature):
+  - [ ] Renders on desktop **and** mobile clients (v2 layouts differ by client).
+  - [ ] Paging works, and still works **after a bot restart** (stateless IDs).
+  - [ ] Clicking another user's pagination is rejected.
+  - [ ] Ephemeral variant works.
+  - [ ] Pixiv/X link with several images → one gallery; NSFW handling unchanged.
+  - [ ] RSS on Render after an hour of use stays within ±5 % of baseline (~315 MB).
+- **Rollback**: Render rollback, or flip the per-feature option back to the embed path.
+
+### Phase 3: NestJS 11 → 12 + Necord 6.14 → 7.1, keeping CommonJS (dependency upgrade)
+
+- **Why now (or why not)**: gains are small: Necord 7.1 only adds primary-guild events and an update-event fix ✅. The value is staying on maintained majors, since NestJS 11 is now the `legacy` tag 🔎. Risk is medium/high because of ESM interop. **Recommend doing it only after Phases 0–2, and only after a timed spike.**
+- **Spike first (≤ ½ day)**: on a branch, bump `@nestjs/*` to 12 and `necord` to 7.1.1, **keep `"type": "commonjs"`**, run `npm run build && node dist/main` on Node 24. Pass criteria: the app boots, logs in, and registers commands. If it fails with `ERR_REQUIRE_ESM` / `ERR_REQUIRE_ASYNC_MODULE` or extensionless-import resolution errors, fall back to the full ESM conversion described in HANDOFF §4.4 (`"type": "module"`, `.js` import suffixes, Jest → Vitest, `paths` pin for `discord.js` typings), and re-estimate.
+- **Breaking changes** ✅ [Nest migration guide](https://docs.nestjs.com/migration-guide):
+  - All `@nestjs/*` packages must move together: core, common, platform-express, config, mongoose, swagger, schedule, axios, cache-manager, jwt, passport, event-emitter, websockets, platform-socket.io. ⚠️ v12-compatible versions of each satellite package not checked individually.
+  - `@nestjs/cli`/`schematics` 12 need **TypeScript 6** and Node ≥ 22.22.3 / 24.15 for the CLI.
+  - Jest only loads ESM v12 packages on Node ≥ 24.9; we have no specs (`--passWithNoTests`), but the pre-push hook runs `npm test`. Either keep Jest on Node 24 or swap to Vitest.
+  - `@Optional()` inheritance change; lifecycle hook ordering change. Audit `onModuleInit`/`onApplicationBootstrap` users such as `src/features/blue-archive/ba.service.ts` (startup sync on `clientReady`).
+  - Necord 7: ESM distribution only ✅. No decorator renames are listed ✅, but 7.1.1's changelog is empty ⚠️.
+- **Files**: `package.json`, `package-lock.json`, `tsconfig*.json`, `nest-cli.json`, `eslint.config.mjs`, `Dockerfile` (Node 24), possibly every `import` if the ESM fallback is needed (~224 `.ts` files).
+- **Effort**: CJS path 0.5–1 day; ESM fallback 2–3 days.
+- **Memory/CPU** ⚠️ unmeasured: `require(esm)` adds no runtime layer, but ESM module records can raise baseline heap a little; Nest 12's ESM build may also change startup time on 0.1 CPU. Measure idle RSS and boot-to-ready time before and after; abort if idle RSS rises by more than ~30 MB (headroom is under 200 MB).
+- **Manual checklist**:
+  - [ ] Cold boot on Render reaches `clientReady` and `/api/health` returns ready; record boot time and idle RSS.
+  - [ ] Full Phase 1 command smoke test (all groups, context menus, text commands with aliases).
+  - [ ] Buttons (`studentProfile`, `animeCharacters`, `track_accept/:code/:ownerId`, `jkp_*`), select (`hoyoSelectAccount`), modal (`saveQuoteForm`), autocomplete (`currency-exchange`).
+  - [ ] Event listeners: `messageCreate` features (nhentai codes, pixiv, sns-embed).
+  - [ ] Cron jobs fire (`@nestjs/schedule`: delivery tracker, syosetu, hoyolab redeem, BA notify).
+  - [ ] REST API: auth (JWT), guilds endpoint, swagger page, socket.io gateway.
+  - [ ] MongoDB connections (main + BA) are up.
+- **Rollback**: Render rollback (the previous image has its own `node_modules`). Keep the Phase 3 PR isolated, with no feature changes in it.
+
+### Phase 4: discord.js 14 → 15 (blocked)
+
+- **Preconditions**: discord.js 15.0.0 stable on npm `latest`; a Necord release whose peer range includes `discord.js ^15`; Node ≥ 24.17 in Docker (Phase 1 pin, bumped if needed). Phase 3 done.
+- **Scope**: bump `discord.js` (and drop the top-level `discord-api-types` duplicate if Necord's peer allows).
+  - `client.ws.ping` → `client.ping` (`health.service.ts:35`).
+  - `getFocused(true)` → `getFocused()` (`currency.commands.ts:20`).
+  - Any remaining `fetchReply` (gone after Phase 0).
+  - Verify collectors under `AsyncEventEmitter` (`pagination.service.ts:90-137`).
+  - Re-check `User#tag` usage (⚠️ v15 status unknown).
+  - Re-check `RoleManager#fetch` / thread fetches that now throw (grep: none today).
+- **Breaking changes**: see §1.2. Per the audit, the surface in this repo is small (2 hard hits plus Phase 0 leftovers), thanks to Phase 0.
+- **Files**: `package.json`, lockfile, `health.service.ts`, `currency.commands.ts`, `pagination.service.ts`, `Dockerfile`.
+- **Effort**: 2–4 h of code once unblocked, plus a soak period.
+- **Memory/CPU** ⚠️: new `@discordjs/ws` 3 / `undici` 8 stack; unmeasured. Watch idle RSS and gateway reconnect behaviour over a full Render sleep/wake cycle.
+- **Manual checklist**: the Phase 3 list, plus:
+  - [ ] Gateway reconnect after a Render spin-down and keep-alive wake.
+  - [ ] `/api/health` latency field populated.
+  - [ ] Autocomplete still filters.
+  - [ ] DMs and partial channels: delivery-tracker DM invites (`delivery-tracker.helper.ts:370-414`) send and later fetch the invite message.
+- **Rollback**: Render rollback; or pin `discord.js@14.28.x` in a revert commit. Command definitions are unchanged by this phase, so no re-registration issue.
+
+## 6. Top risks
+
+1. **ESM interop in Phase 3.** `require(esm)` of Necord 7 / Nest 12 from our CJS build is unverified; failure means a 2–3 day full ESM conversion touching ~224 files. Mitigation: time-boxed spike, isolated PR.
+2. **Memory headroom on Render free.** ~315 MB idle of 512 MB. Nest 12 ESM, discord.js 15's new WS stack and any media-heavy v2 features (20 MiB uploads) can each push RSS. Mitigation: measure idle RSS before and after every phase; abort threshold ~+30 MB.
+3. **Necord lags discord.js v15.** No Necord release supports v15 yet; forcing it would break peer deps and decorators. Mitigation: Phase 4 stays blocked; Phases 0–2 already deliver the new Discord features on v14.
+4. **Command registration churn (Phase 1/2).** Changing `contexts` re-registers global commands; a mistake hides commands from users, and propagation may lag. Mitigation: test on a dev bot or with `guilds:` scoping first.
+5. **Components v2 is one-way per message** and drops `content`/`embeds`; per-client rendering differs. Mitigation: per-feature opt-in, test on mobile and desktop, keep the embed path.
+
+Smaller: the floating `node:lts-alpine` base can jump Node majors silently; duplicate `discord-api-types` versions; privileged-intent review if the bot crosses 10k users; channel obfuscation in the dashboard.
+
+## 7. Recommended first phase
+
+**Phase 0 together with the Docker Node pin from Phase 1.** It needs no dependency changes, takes about two hours, removes every v15-removed API we use except two one-liners, and fixes a visible bug (`name#0` in nhentai footers). Then do Phase 1 (contexts, which also fixes the `/check-info` DM crash), and Phase 2 at leisure. Schedule the Phase 3 spike separately. Leave Phase 4 parked until Necord ships v15 support.
+
+## 8. Sources
+
+- Discord: [change log](https://docs.discord.com/developers/change-log) · [API reference/versioning](https://docs.discord.com/developers/reference) · [components reference](https://docs.discord.com/developers/components/reference)
+- discord.js: [GitHub releases](https://github.com/discordjs/discord.js/releases) · [releases p.2](https://github.com/discordjs/discord.js/releases?page=2) · [v15 guide (source)](https://raw.githubusercontent.com/discordjs/discord.js/main/apps/guide/content/docs/v15/index.mdx) · [main docs](https://discord.js.org/docs/packages/discord.js/main) · [package.json on main](https://raw.githubusercontent.com/discordjs/discord.js/main/packages/discord.js/package.json) · [npm versions](https://www.npmjs.com/package/discord.js?activeTab=versions)
+- Necord: [releases](https://github.com/necordjs/necord/releases) · [CHANGELOG](https://github.com/necordjs/necord/blob/master/CHANGELOG.md) · [introduction](https://necord.org/introduction) · [npm](https://www.npmjs.com/package/necord?activeTab=versions)
+- NestJS: [migration guide (v12)](https://docs.nestjs.com/migration-guide)
+- Local verification: `npm view <pkg> dist-tags|engines|peerDependencies|time` (2026-12-04); `node_modules/discord.js/typings/index.d.ts` (14.28.1); `node_modules/@discordjs/builders/dist/index.d.ts` (1.15.0); `node_modules/necord/dist/commands/slash-commands/slash-command.discovery.d.ts` (6.14.0)
+- Repo context: `HANDOFF-render-migration.md` §4.4, §6

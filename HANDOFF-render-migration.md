@@ -56,6 +56,7 @@ Dashboard: https://dashboard.render.com/web/srv-dc945n59el5s73aiqea0
 ```bash
 # install (owner ran this manually; auto mode blocks curl|sh for Claude)
 curl -fsSL https://raw.githubusercontent.com/render-oss/cli/refs/heads/main/bin/install.sh | sh
+# Windows: winget install Render.CLI (then open a new shell so PATH picks it up)
 render login                     # browser auth, run by the human
 render workspace set             # workspace "Beast666"
 render blueprints validate       # validates ./render.yaml
@@ -64,6 +65,7 @@ render deploys list srv-dc945n59el5s73aiqea0 -o json --confirm
 render logs -r srv-dc945n59el5s73aiqea0 --type app --limit 50 -o text --confirm
 ```
 Use `-o json --confirm` (or `-o text`) for non-interactive use.
+`render services update <id> --branch main` and `--health-check-path /api/health/live` change those settings without the dashboard.
 
 ---
 
@@ -126,6 +128,9 @@ Use `-o json --confirm` (or `-o text`) for non-interactive use.
 - Make `BA_SYNC_ON_STARTUP=false` the code default; investigate why the full sync is so slow.
 - `render.yaml` and `fly.toml` both exist. Pick one platform's config to keep once the migration is settled.
 - Replace `console.error` in the process handlers with the Nest `AppLoggerService`.
+- **nhentai without FlareSolverr:** try nhentai's API v2 first and keep FlareSolverr only as a fallback (being investigated).
+- **Host Byparr/FlareSolverr off Render** (backlog): FlareSolverr runs a Chromium browser, which doesn't fit Render free (512 MB, 0.1 CPU, already ~315 MB RSS). Options: Byparr (same API, drop-in) on an Oracle Cloud free ARM VM, or a home machine behind Cloudflare Tunnel; then point `FLARESOLVERR_ENDPOINT` at it.
+- **Remove the `cf_clearance`/`user_agent` cache mechanism** (decided, scheduled for removal): the cookie is tied to the IP that solved the challenge, so values harvested elsewhere don't work on Render. Remove the cache reads in `nhentai.service.ts` and, if nothing else uses it, `POST /api/system/webhook/cache`.
 
 ---
 

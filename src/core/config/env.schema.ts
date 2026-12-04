@@ -32,6 +32,10 @@ export const envValidationSchema = Joi.object({
   NHENTAI_MAX_ID: Joi.number().optional(),
   FLARESOLVERR_ENDPOINT: Joi.string().optional(),
 
+  // Blue Archive: run the full SchaleDB sync once the bot is ready
+  // (ba.cron still syncs on schedule when this is false)
+  BA_SYNC_ON_STARTUP: Joi.boolean().default(true),
+
   // System
   SYSTEM_SECRET_TOKEN: Joi.string().optional().default(''),
 

@@ -1,7 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { MessageFlags } from 'discord.js';
 import type { SlashCommandContext, TextCommandContext } from 'necord';
-import { Arguments, Context, Options, SlashCommand, StringOption, TextCommand } from 'necord';
+import {
+  Arguments,
+  Context,
+  Options,
+  SlashCommand,
+  StringOption,
+  TextCommand,
+} from 'necord';
 import { getRandomInteger, randomArray } from '../../../shared/utils';
 
 class PickDto {
@@ -53,8 +60,8 @@ export class PickCommands {
 
   @TextCommand({
     name: 'pick',
+    aliases: ['p'],
     description: 'Pick random option(s)',
-    // aliases: ['p'],
   })
   async onPickText(
     @Context() [message]: TextCommandContext,

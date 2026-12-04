@@ -1,17 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { MessageFlags } from 'discord.js';
 import type {
-    MessageCommandContext,
-    SlashCommandContext,
-    TextCommandContext,
+  MessageCommandContext,
+  SlashCommandContext,
+  TextCommandContext,
 } from 'necord';
 import {
-    Arguments,
-    Context,
-    MessageCommand,
-    Options,
-    SlashCommand,
-    TextCommand,
+  Arguments,
+  Context,
+  MessageCommand,
+  Options,
+  SlashCommand,
+  TextCommand,
 } from 'necord';
 import { PaginationService } from '../../../shared/pagination';
 import { SaucenaoDto } from '../dto';
@@ -114,8 +114,8 @@ export class SaucenaoCommands {
 
   @TextCommand({
     name: 'saucenao',
+    aliases: ['sn'],
     description: 'SauceNAO image search',
-    // aliases: ['sn'],
   })
   async onSaucenaoText(
     @Context() [message]: TextCommandContext,
@@ -140,9 +140,7 @@ export class SaucenaoCommands {
       const data = await this.miscService.searchSaucenao(imageUrl);
 
       if (data.header?.status !== 0) {
-        return message.reply(
-          `❌ ${data.header?.message ?? 'Search failed'}`,
-        );
+        return message.reply(`❌ ${data.header?.message ?? 'Search failed'}`);
       }
 
       const results = this.miscService.filterSaucenaoResults(data);
@@ -152,21 +150,21 @@ export class SaucenaoCommands {
 
       if (results.length === 1) {
         return message.reply({
-          embeds: [
-            this.miscEmbeds.saucenaoResult(message.author, results[0]),
-          ],
+          embeds: [this.miscEmbeds.saucenaoResult(message.author, results[0])],
         });
       }
 
       // For text commands, reply with all result embeds (max 10 per message)
-      const embeds = results.slice(0, 10).map((result, i) =>
-        this.miscEmbeds.saucenaoResult(
-          message.author,
-          result,
-          i + 1,
-          results.length,
-        ),
-      );
+      const embeds = results
+        .slice(0, 10)
+        .map((result, i) =>
+          this.miscEmbeds.saucenaoResult(
+            message.author,
+            result,
+            i + 1,
+            results.length,
+          ),
+        );
 
       return message.reply({ embeds });
     } catch {

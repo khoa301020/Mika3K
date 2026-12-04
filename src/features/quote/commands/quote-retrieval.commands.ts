@@ -1,20 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import type { ButtonInteraction } from 'discord.js';
 import {
-    ActionRowBuilder,
-    ButtonBuilder,
-    ButtonStyle,
-    MessageActionRowComponentBuilder,
-    MessageFlags,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  MessageActionRowComponentBuilder,
+  MessageFlags,
 } from 'discord.js';
 import type { SlashCommandContext, TextCommandContext } from 'necord';
 import {
-    Arguments,
-    Button,
-    Context,
-    Options,
-    SlashCommand,
-    TextCommand,
+  Arguments,
+  Button,
+  Context,
+  Options,
+  SlashCommand,
+  TextCommand,
 } from 'necord';
 import { PaginationService } from '../../../shared/pagination';
 import { splitToChunks } from '../../../shared/utils';
@@ -81,8 +81,8 @@ export class QuoteRetrievalCommands {
 
   @TextCommand({
     name: '$$',
+    aliases: ['getquote'],
     description: 'Get a quote',
-    // aliases: ['getquote'],
   })
   async onGetText(
     @Context() [message]: TextCommandContext,
@@ -155,8 +155,8 @@ export class QuoteRetrievalCommands {
 
   @TextCommand({
     name: 'listquotes',
+    aliases: ['lq'],
     description: 'List server quotes',
-    // aliases: ['lq'],
   })
   async onListQuotesText(
     @Context() [message]: TextCommandContext,
@@ -225,8 +225,8 @@ export class QuoteRetrievalCommands {
 
   @TextCommand({
     name: 'myquotes',
+    aliases: ['mq'],
     description: 'List your quotes',
-    // aliases: ['mq'],
   })
   async onMyQuotesText(@Context() [message]: TextCommandContext) {
     const quotes = await this.quoteService.getUserQuotes(

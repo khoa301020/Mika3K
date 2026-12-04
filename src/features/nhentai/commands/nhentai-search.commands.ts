@@ -183,8 +183,8 @@ export class NHentaiSearchCommands {
 
   @TextCommand({
     name: 'nhentai',
+    aliases: ['nh'],
     description: 'Check nHentai code(s)',
-    // aliases: ['nh'],
   })
   async onNhentaiText(
     @Context() [message]: TextCommandContext,
@@ -241,8 +241,8 @@ export class NHentaiSearchCommands {
 
   @TextCommand({
     name: 'nhsearch',
+    aliases: ['nhs'],
     description: 'Search nHentai',
-    // aliases: ['nhs'],
   })
   async onNhSearchText(
     @Context() [message]: TextCommandContext,
@@ -295,8 +295,8 @@ export class NHentaiSearchCommands {
 
   @TextCommand({
     name: 'nhrandom',
+    aliases: ['nhrd'],
     description: 'Random nHentai',
-    // aliases: ['nhrd'],
   })
   async onNhRandomText(@Context() [message]: TextCommandContext) {
     if (!(message.channel as TextChannel).nsfw) {

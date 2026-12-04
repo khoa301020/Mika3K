@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import {
-    ActionRowBuilder,
-    ButtonBuilder,
-    ButtonInteraction,
-    ButtonStyle,
-    MessageActionRowComponentBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonInteraction,
+  ButtonStyle,
+  MessageActionRowComponentBuilder,
 } from 'discord.js';
-import type { ButtonContext, SlashCommandContext, TextCommandContext } from 'necord';
+import type {
+  ButtonContext,
+  SlashCommandContext,
+  TextCommandContext,
+} from 'necord';
 import { Button, Context, SlashCommand, TextCommand } from 'necord';
 
 const truthTable = {
@@ -70,8 +74,8 @@ export class JankenponCommands {
 
   @TextCommand({
     name: 'jankenpon',
+    aliases: ['jkp'],
     description: 'Play Rock, Scissor, Paper!',
-    // aliases: ['jkp'],
   })
   async onJankenponText(@Context() [message]: TextCommandContext) {
     const reply = await message.reply({
@@ -125,9 +129,7 @@ export class JankenponCommands {
   ) {
     const user = `${interaction.user.username}`;
     const resultValue = this.randomArray(jankenponTable)[0] as
-      | 'Rock'
-      | 'Scissor'
-      | 'Paper';
+      'Rock' | 'Scissor' | 'Paper';
 
     await interaction.message
       .edit({ content: 'Rock, Scissor, Paper!', components: [] })

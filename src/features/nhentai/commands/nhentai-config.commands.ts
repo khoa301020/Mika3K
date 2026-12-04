@@ -83,8 +83,8 @@ export class NHentaiConfigCommands {
 
   @TextCommand({
     name: 'nhautoview',
+    aliases: ['nha'],
     description: 'Toggle nHentai autoview for this channel',
-    // aliases: ['nha'],
   })
   async onNhAutoviewText(
     @Context() [message]: TextCommandContext,

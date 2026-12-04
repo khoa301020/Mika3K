@@ -3,13 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { MessageFlags } from 'discord.js';
 import { Model } from 'mongoose';
 import type { SlashCommandContext, TextCommandContext } from 'necord';
-import {
-    Arguments,
-    Context,
-    Options,
-    SlashCommand,
-    TextCommand,
-} from 'necord';
+import { Arguments, Context, Options, SlashCommand, TextCommand } from 'necord';
 import * as C from '../ba.constants';
 import { NotifyChannel, type NotifyChannelDocument } from '../ba.schemas';
 import { BaNotifyDto } from '../dto';
@@ -40,11 +34,16 @@ export class NotifyCommands {
     if (dto.action === 'on') {
       await this.notifyModel.findOneAndUpdate(
         { channelId: interaction.channelId, notifyType: C.BA_SCHALEDB_UPDATE },
-        { guildId: interaction.guildId!, channelId: interaction.channelId, notifyType: C.BA_SCHALEDB_UPDATE },
+        {
+          guildId: interaction.guildId!,
+          channelId: interaction.channelId,
+          notifyType: C.BA_SCHALEDB_UPDATE,
+        },
         { upsert: true },
       );
       return interaction.editReply({
-        content: '✅ SchaleDB update notifications **enabled** for this channel.',
+        content:
+          '✅ SchaleDB update notifications **enabled** for this channel.',
       });
     } else {
       await this.notifyModel.findOneAndDelete({
@@ -52,15 +51,16 @@ export class NotifyCommands {
         notifyType: C.BA_SCHALEDB_UPDATE,
       });
       return interaction.editReply({
-        content: '✅ SchaleDB update notifications **disabled** for this channel.',
+        content:
+          '✅ SchaleDB update notifications **disabled** for this channel.',
       });
     }
   }
 
   @TextCommand({
     name: 'banotify',
+    aliases: ['bant'],
     description: 'Toggle Blue Archive update notifications for this channel',
-    // aliases: ['bant'],
   })
   async onBaNotifyText(
     @Context() [message]: TextCommandContext,

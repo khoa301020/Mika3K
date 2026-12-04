@@ -17,7 +17,7 @@ import {
   TextCommand,
 } from 'necord';
 import { PaginationService } from '../../../shared/pagination';
-import { splitToChunks } from '../../../shared/utils';
+import { splitToChunks, GUILD_ONLY } from '../../../shared/utils';
 import { GetQuoteDto, ListQuotesDto } from '../dto';
 import { QuoteEmbeds } from '../quote.embeds';
 import type { QuoteSort } from '../quote.service';
@@ -48,6 +48,7 @@ export class QuoteRetrievalCommands {
 
   @SlashCommand({
     name: 'quote-get',
+    contexts: GUILD_ONLY,
     description: 'Get a quote by keyword or ID',
   })
   async getQuote(
@@ -116,7 +117,11 @@ export class QuoteRetrievalCommands {
 
   // --- List Quotes ---
 
-  @SlashCommand({ name: 'quote-list', description: 'List server quotes' })
+  @SlashCommand({
+    name: 'quote-list',
+    description: 'List server quotes',
+    contexts: GUILD_ONLY,
+  })
   async listQuotes(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: ListQuotesDto,
@@ -192,7 +197,11 @@ export class QuoteRetrievalCommands {
 
   // --- My Quotes ---
 
-  @SlashCommand({ name: 'quote-mine', description: 'List your quotes' })
+  @SlashCommand({
+    name: 'quote-mine',
+    description: 'List your quotes',
+    contexts: GUILD_ONLY,
+  })
   async myQuotes(@Context() [interaction]: SlashCommandContext) {
     const quotes = await this.quoteService.getUserQuotes(
       interaction.user.id,

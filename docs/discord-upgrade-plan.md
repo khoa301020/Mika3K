@@ -181,14 +181,23 @@ Done: nhentai footer, `.tag` → `.username` (10 sites), pagination `withRespons
   - [ ] Message context menu "Quote this message" → modal opens; submit with and without embeds; quote is saved and retrievable (`$gq`, `/quote get`).
 - **Rollback**: Render rollback; no data or schema changes.
 
-### Phase 1: Command contexts and small API adoptions (no dependency changes)
+### Phase 1: Command contexts and small API adoptions (no dependency changes). ✅ Implemented (commit after `1610c84`)
 
-- **Scope**:
-  - Add `contexts` to every root command: Guild-only for `check-info`, `buruaka`, `delivery`, `quote`, `nhentai` (NSFW-channel bound), `novel` follow commands; `[Guild, BotDM]` for `help`, `math`, `pick`, `currency-exchange`, `saucenao`, `jankenpon`. Group roots are created in `src/features/*/commands/decorators.ts`.
-  - Fix `check-info` DM crash (`check-info.commands.ts:30`, `:46`) via context and a null guard.
-  - Quote of a forwarded message: read `messageSnapshots`.
-  - Dashboard: filter obfuscated channels (`guilds.service.ts:22-33`).
-  - Pin the Docker base image to a major (e.g. `node:24-alpine`) so Node doesn't change under us. ⚠️ Confirm what `lts` currently resolves to before choosing.
+Done: `tsc --noEmit` and ESLint are clean. **The manual checklist below has not been run yet.**
+
+- **Scope** (as implemented):
+  - Shared constants `GUILD_ONLY` / `GUILD_AND_DM` in `src/shared/utils/command-contexts.util.ts`, applied to every slash and context-menu command:
+
+    | Context | Commands | Why |
+    |---|---|---|
+    | `GUILD_ONLY` | `quote-*` (8 slash commands) and "Quote this message"; `check-info` and "Check user info"; `ba-notify`; the `nhentai` group and "Search NHentai" | need `guildId`, guild members or an NSFW guild channel |
+    | `GUILD_AND_DM` | `buruaka`, `delivery`, `hoyolab`, `mal`, `novel` groups; `help`, `math`, `pick`, `currency-exchange`, `saucenao`, "Search SauceNAO", `jankenpon` | per-user or stateless. Correction to the earlier draft: `delivery` explicitly supports DMs (`track.commands.ts:67`, `isDm`), so it stays DM-enabled |
+
+  - `check-info`: no more `guild!`. Slash and user command use `guild?.`; the user command falls back from cache to `members.fetch`; the `$checkinfo` text command (not covered by contexts) replies "only works in a server" in DMs.
+  - "Quote this message" reads `targetMessage.messageSnapshots.first()` when present, so forwarded messages keep their content, embeds and attachments.
+  - Dashboard channel list (`src/api/guilds/guilds.service.ts`) keeps only `ch.viewable` channels, which drops obfuscated `___hidden___` ones.
+  - Docker pin was already done in Phase 0.
+  - Not done (follow-up): the other text commands still use `message.guildId!` in DMs, e.g. the quote text commands (`$gq`, `$lq`…). Contexts don't apply to text commands. Also not done: `integrationTypes: [UserInstall]`, which needs the Developer Portal install settings changed first.
 - **Breaking changes**: command availability changes (commands disappear from DMs). Command definitions change, so Necord re-registers them on boot. Global command propagation can take a while ⚠️ (Discord docs not re-checked).
 - **Files**: ~6 `decorators.ts` + ~10 command files, `guilds.service.ts`, `quote-management.commands.ts`, `Dockerfile`.
 - **Effort**: 2–4 h.

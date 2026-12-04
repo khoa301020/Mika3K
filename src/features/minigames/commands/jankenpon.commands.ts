@@ -12,6 +12,7 @@ import type {
   TextCommandContext,
 } from 'necord';
 import { Button, Context, SlashCommand, TextCommand } from 'necord';
+import { GUILD_AND_DM } from '../../../shared/utils';
 
 const truthTable = {
   Rock: { Rock: '🗿', Scissor: '🎉', Paper: '🚮' },
@@ -56,6 +57,7 @@ export class JankenponCommands {
 
   @SlashCommand({
     name: 'jankenpon',
+    contexts: GUILD_AND_DM,
     description: 'Play Rock, Scissor, Paper!',
   })
   public async jankenpon(@Context() [interaction]: SlashCommandContext) {

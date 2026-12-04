@@ -19,6 +19,7 @@ import { PaginationService } from '../../../shared/pagination';
 import { NHentaiEmbed } from '../nhentai.events';
 import type { INHentai } from '../nhentai.service';
 import { NHentaiService } from '../nhentai.service';
+import { GUILD_ONLY } from '../../../shared/utils';
 
 class NHentaiSearchDto {
   @StringOption({
@@ -147,7 +148,7 @@ export class NHentaiSearchCommands {
 
   // --- Context Menu: Search NHentai ---
 
-  @MessageCommand({ name: 'Search NHentai' })
+  @MessageCommand({ name: 'Search NHentai', contexts: GUILD_ONLY })
   public async searchNHentaiContext(
     @Context() [interaction]: MessageCommandContext,
   ) {

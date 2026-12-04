@@ -2,10 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { EmbedBuilder, MessageFlags } from 'discord.js';
 import type { SlashCommandContext } from 'necord';
 import { Context, SlashCommand } from 'necord';
+import { GUILD_AND_DM } from '../../../shared/utils';
 
 @Injectable()
 export class HelpCommands {
-  @SlashCommand({ name: 'help', description: 'List all available commands' })
+  @SlashCommand({
+    name: 'help',
+    description: 'List all available commands',
+    contexts: GUILD_AND_DM,
+  })
   public async help(@Context() [interaction]: SlashCommandContext) {
     await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 

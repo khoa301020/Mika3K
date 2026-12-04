@@ -25,6 +25,7 @@ import {
 import { AppCacheService } from '../../../shared/cache';
 import { CreateQuoteDto, EditQuoteDto, QuoteIdDto } from '../dto';
 import { QuoteService } from '../quote.service';
+import { GUILD_ONLY } from '../../../shared/utils';
 
 @Injectable()
 export class QuoteManagementCommands {
@@ -35,7 +36,11 @@ export class QuoteManagementCommands {
 
   // --- Create ---
 
-  @SlashCommand({ name: 'quote-create', description: 'Create a new quote' })
+  @SlashCommand({
+    name: 'quote-create',
+    description: 'Create a new quote',
+    contexts: GUILD_ONLY,
+  })
   async createQuote(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: CreateQuoteDto,
@@ -103,7 +108,11 @@ export class QuoteManagementCommands {
 
   // --- Edit ---
 
-  @SlashCommand({ name: 'quote-edit', description: 'Edit a quote' })
+  @SlashCommand({
+    name: 'quote-edit',
+    description: 'Edit a quote',
+    contexts: GUILD_ONLY,
+  })
   async editQuote(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: EditQuoteDto,
@@ -156,7 +165,11 @@ export class QuoteManagementCommands {
 
   // --- Delete ---
 
-  @SlashCommand({ name: 'quote-delete', description: 'Delete a quote' })
+  @SlashCommand({
+    name: 'quote-delete',
+    description: 'Delete a quote',
+    contexts: GUILD_ONLY,
+  })
   async deleteQuote(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: QuoteIdDto,
@@ -194,7 +207,11 @@ export class QuoteManagementCommands {
 
   // --- Publish ---
 
-  @SlashCommand({ name: 'quote-publish', description: 'Publish your quote' })
+  @SlashCommand({
+    name: 'quote-publish',
+    description: 'Publish your quote',
+    contexts: GUILD_ONLY,
+  })
   async publishQuote(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: QuoteIdDto,
@@ -234,6 +251,7 @@ export class QuoteManagementCommands {
 
   @SlashCommand({
     name: 'quote-private',
+    contexts: GUILD_ONLY,
     description: 'Make your quote private',
   })
   async privateQuote(
@@ -273,9 +291,12 @@ export class QuoteManagementCommands {
 
   // --- Context Menu: Save Quote ---
 
-  @MessageCommand({ name: 'Quote this message' })
+  @MessageCommand({ name: 'Quote this message', contexts: GUILD_ONLY })
   async saveQuoteContextMenu(@Context() [interaction]: MessageCommandContext) {
-    const message = interaction.targetMessage;
+    // A forwarded message has empty content/embeds; the forwarded payload
+    // lives in its message snapshot.
+    const target = interaction.targetMessage;
+    const message = target.messageSnapshots.first() ?? target;
     const embeds: APIEmbed[] = message.embeds.map((embed) => embed.toJSON());
 
     const modal = new ModalBuilder()

@@ -22,7 +22,9 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
 COPY --from=build-runner /tmp/app/dist ./dist
 
-# Run as the unprivileged user shipped with the node image
+# Run as the unprivileged user shipped with the node image; it must own
+# /app because the logger writes debug.log there
+RUN chown node:node /app
 USER node
 
 # Start bot

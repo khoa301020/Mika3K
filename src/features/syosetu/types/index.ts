@@ -255,11 +255,7 @@ export type TType = 't' | 'r' | 'er' | 're' | 'ter';
 export type TBuntai = 1 | 2 | 4 | 6;
 export type TStop = 1 | 2;
 export type TLastUp =
-  | 'thisweek'
-  | 'sevenday'
-  | 'lastweek'
-  | 'thismonth'
-  | 'lastmonth';
+  'thisweek' | 'sevenday' | 'lastweek' | 'thismonth' | 'lastmonth';
 
 export interface ICommandMultiSelect {
   id: number;

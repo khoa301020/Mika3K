@@ -9,11 +9,11 @@ import { SyosetuEmbeds } from '../syosetu.embeds';
 export class SyosetuGenresCommands {
   constructor(private readonly syosetuEmbeds: SyosetuEmbeds) {}
 
-  @Subcommand({ name: 'genres',
-    description: 'View Syosetu genres',
-  })
+  @Subcommand({ name: 'genres', description: 'View Syosetu genres' })
   public async viewGenres(@Context() [interaction]: SlashCommandContext) {
     await interaction.deferReply();
-    return interaction.editReply({ embeds: [this.syosetuEmbeds.genres(interaction.user)] });
+    return interaction.editReply({
+      embeds: [this.syosetuEmbeds.genres(interaction.user)],
+    });
   }
 }

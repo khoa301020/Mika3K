@@ -59,11 +59,7 @@ export interface Enemy {
 }
 
 export type Type =
-  | 'Normal'
-  | 'LightArmor'
-  | 'Unarmed'
-  | 'HeavyArmor'
-  | 'ElasticArmor';
+  'Normal' | 'LightArmor' | 'Unarmed' | 'HeavyArmor' | 'ElasticArmor';
 
 export type BulletType = 'Normal' | 'Explosion' | 'Mystic' | 'Pierce' | 'Sonic';
 
@@ -386,11 +382,7 @@ export interface BinahExSkill01Radius {
 export type RadiusType = 'Obb' | 'Circle' | 'Bounce' | 'Fan';
 
 export type BinahExSkill01Type =
-  | 'Passive'
-  | 'Ex'
-  | 'ExtraPassive'
-  | 'Normal'
-  | 'Public';
+  'Passive' | 'Ex' | 'ExtraPassive' | 'Normal' | 'Public';
 
 export interface BinahExSkill02 {
   Type: BinahExSkill01Type;
@@ -535,8 +527,7 @@ export interface ChesedDroidDecagramARNormalSkill01Effect {
 }
 
 export type ChesedDroidDecagramARNormalSkill01Icon =
-  | 'COMMON_SKILLICON_TARGET'
-  | 'COMMON_SKILLICON_CIRCLE';
+  'COMMON_SKILLICON_TARGET' | 'COMMON_SKILLICON_CIRCLE';
 
 export interface ChesedDroidDecagramARNormalSkill01Radius {
   Type: RadiusType;

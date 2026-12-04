@@ -52,15 +52,21 @@ export const LEX_STATUS_LABELS: Record<string, string> = {
   cb_linehaul_arrival_success: 'Đã đến Việt Nam và đang làm thủ tục hải quan',
   cb_submit_to_customs: 'Đã nộp tờ khai hải quan',
   cb_customs_clearance_success: 'Hải quan đã thông quan',
-  cb_released_from_custom_broker: 'Đã được thông quan xuất khẩu và được nhập khẩu vào Việt Nam',
+  cb_released_from_custom_broker:
+    'Đã được thông quan xuất khẩu và được nhập khẩu vào Việt Nam',
   cb_handover_to_last_mile: 'Đã được bàn giao cho đơn vị vận chuyển nội địa',
   domestic_sc_sign_in_success: 'Đơn vị vận chuyển nội địa đã tiếp nhận',
-  'domestic_pickup/sign_in_success': 'Đơn vị vận chuyển nội địa đã lấy đơn và đang hướng đến kho phân loại',
-  'domestic_pickup/sign_in_failure': 'Đơn vị vận chuyển nội địa đang chờ lấy đơn',
-  domestic_ib_success_in_sort_center: 'Đã đến kho trung chuyển và đang được phân loại',
-  domestic_linehaul_packed: 'Đã được phân loại và sẽ sớm được chuyển đến kho trung chuyển',
+  'domestic_pickup/sign_in_success':
+    'Đơn vị vận chuyển nội địa đã lấy đơn và đang hướng đến kho phân loại',
+  'domestic_pickup/sign_in_failure':
+    'Đơn vị vận chuyển nội địa đang chờ lấy đơn',
+  domestic_ib_success_in_sort_center:
+    'Đã đến kho trung chuyển và đang được phân loại',
+  domestic_linehaul_packed:
+    'Đã được phân loại và sẽ sớm được chuyển đến kho trung chuyển',
   domestic_pkg_outbound_attendance: 'Đang trên đường đến kho trung chuyển',
-  domestic_ob_success_in_sort_center: 'Đang trên đường đến cơ sở giao hàng gần bạn',
+  domestic_ob_success_in_sort_center:
+    'Đang trên đường đến cơ sở giao hàng gần bạn',
   domestic_package_stationed_in: 'Đã đến cơ sở giao hàng',
   domestic_package_stationed_out: 'Đã chỉ định tài xế giao hàng',
   domestic_out_for_delivery: 'Đơn hàng sẽ được giao trong hôm nay',

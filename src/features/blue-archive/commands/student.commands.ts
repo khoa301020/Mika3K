@@ -2,11 +2,11 @@ import { BuruakaCommandDecorator } from './decorators';
 import { Injectable } from '@nestjs/common';
 import type { ButtonInteraction } from 'discord.js';
 import {
-    ActionRowBuilder,
-    ButtonBuilder,
-    ButtonStyle,
-    MessageActionRowComponentBuilder,
-    MessageFlags,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  MessageActionRowComponentBuilder,
+  MessageFlags,
 } from 'discord.js';
 import type { SlashCommandContext } from 'necord';
 import { Button, Context, Options, Subcommand } from 'necord';
@@ -53,9 +53,7 @@ export class StudentCommands {
     private readonly paginationService: PaginationService,
   ) {}
 
-  @Subcommand({ name: 'student',
-    description: 'Search Blue Archive students',
-  })
+  @Subcommand({ name: 'student', description: 'Search Blue Archive students' })
   async studentSearch(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: StudentSearchDto,
@@ -190,7 +188,11 @@ export class StudentCommands {
         if (tsaSkills?.length) {
           Object.entries(student.Skills || {}).forEach(([key, skill]) => {
             const extra = tsaSkills
-              .find((ts) => ts.SkillType === key || ts.SkillType?.toLowerCase() === key.toLowerCase())
+              .find(
+                (ts) =>
+                  ts.SkillType === key ||
+                  ts.SkillType?.toLowerCase() === key.toLowerCase(),
+              )
               ?.ExtraSkills?.find((es) => es.TSAId === student.Id);
             if (extra) {
               extra.TSAId = tsaStudent?.Id;

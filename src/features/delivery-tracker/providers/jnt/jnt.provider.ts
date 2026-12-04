@@ -71,7 +71,7 @@ export class JntProvider implements ITrackerProvider {
     }
 
     const trackingUrl = `https://jtexpress.vn/vi/tracking?type=track&billcode=${code}&cellphone=${meta.phone}`;
-    
+
     const response = await this.httpService.get(trackingUrl, {
       headers: {
         'User-Agent':
@@ -87,9 +87,22 @@ export class JntProvider implements ITrackerProvider {
 
     root('.result-vandon-item').each((_, el) => {
       const item = root(el);
-      const timeStr = item.find('ion-icon[name="time-outline"]').next('span').text().trim();
-      const dateStr = item.find('ion-icon[name="calendar-clear-outline"]').next('span').text().trim();
-      const description = item.children('div').last().text().trim().replace(/\s+/g, ' ');
+      const timeStr = item
+        .find('ion-icon[name="time-outline"]')
+        .next('span')
+        .text()
+        .trim();
+      const dateStr = item
+        .find('ion-icon[name="calendar-clear-outline"]')
+        .next('span')
+        .text()
+        .trim();
+      const description = item
+        .children('div')
+        .last()
+        .text()
+        .trim()
+        .replace(/\s+/g, ' ');
 
       if (!timeStr || !dateStr || !description) return;
 
@@ -113,8 +126,10 @@ export class JntProvider implements ITrackerProvider {
   resolveStatus(records: ITrackingRecord[]): DeliveryStatus {
     if (!records.length) return DeliveryStatus.PENDING;
     const descs = records.map((r) => r.description.toLowerCase());
-    if (descs.some((d) => d.includes('đã ký nhận'))) return DeliveryStatus.DELIVERED;
-    if (descs.some((d) => d.includes('đang giao hàng'))) return DeliveryStatus.OUT_FOR_DELIVERY;
+    if (descs.some((d) => d.includes('đã ký nhận')))
+      return DeliveryStatus.DELIVERED;
+    if (descs.some((d) => d.includes('đang giao hàng')))
+      return DeliveryStatus.OUT_FOR_DELIVERY;
     return DeliveryStatus.IN_TRANSIT;
   }
 }

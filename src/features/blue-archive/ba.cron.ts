@@ -80,8 +80,7 @@ export class BaCronService {
       for (const ch of channels) {
         try {
           const channel = this.client.channels.cache.get(ch.channelId) as
-            | TextChannel
-            | undefined;
+            TextChannel | undefined;
           if (channel) await channel.send({ embeds: [embed] });
         } catch {
           /* skip unreachable channels */

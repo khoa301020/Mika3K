@@ -1,18 +1,18 @@
 import { HoyolabCommandDecorator } from './decorators';
 import { Injectable, Logger } from '@nestjs/common';
 import {
-    ActionRowBuilder,
-    MessageFlags,
-    StringSelectMenuBuilder,
+  ActionRowBuilder,
+  MessageFlags,
+  StringSelectMenuBuilder,
 } from 'discord.js';
 import type { SlashCommandContext, StringSelectContext } from 'necord';
 import { Context, Options, Subcommand, StringSelect } from 'necord';
 import { AppCacheService } from '../../../shared/cache';
 import { AppHttpService } from '../../../shared/http';
 import {
-    HoyolabDeleteRemarkDto,
-    HoyolabNoteDto,
-    HoyolabSaveTokenDto,
+  HoyolabDeleteRemarkDto,
+  HoyolabNoteDto,
+  HoyolabSaveTokenDto,
 } from '../dto/hoyolab.dto';
 import { HoYoLABConstants } from '../hoyolab.constants';
 import { HoyolabEmbeds } from '../hoyolab.embeds';
@@ -42,9 +42,7 @@ export class HoyolabAccountCommands {
     private readonly httpService: AppHttpService,
   ) {}
 
-  @Subcommand({ name: 'save',
-    description: 'Save Mihoyo cookie token',
-  })
+  @Subcommand({ name: 'save', description: 'Save Mihoyo cookie token' })
   public async saveToken(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: HoyolabSaveTokenDto,
@@ -120,7 +118,7 @@ export class HoyolabAccountCommands {
 
       return interaction.editReply({
         content: `Select account for **${remark}** (multiple choices)`,
-        components: [rowSelectAccount as any],
+        components: [rowSelectAccount],
       });
     } catch (e) {
       this.logger.error('Error fetching Hoyolab user:', e);
@@ -238,7 +236,8 @@ export class HoyolabAccountCommands {
     return interaction.editReply({ embeds });
   }
 
-  @Subcommand({ name: 'delete_remark',
+  @Subcommand({
+    name: 'delete_remark',
     description: 'Delete HoYoLAB user remark',
   })
   public async deleteRemark(

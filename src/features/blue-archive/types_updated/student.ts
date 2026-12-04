@@ -84,11 +84,7 @@ export interface IStudent {
 }
 
 export type ArmorType =
-  | 'LightArmor'
-  | 'HeavyArmor'
-  | 'Unarmed'
-  | 'ElasticArmor'
-  | 'CompositeArmor';
+  'LightArmor' | 'HeavyArmor' | 'Unarmed' | 'ElasticArmor' | 'CompositeArmor';
 
 export type BulletType = 'Explosion' | 'Mystic' | 'Pierce' | 'Sonic';
 
@@ -116,11 +112,7 @@ export type Equipment =
   | 'Badge';
 
 export type FavorStatType =
-  | 'AttackPower'
-  | 'MaxHP'
-  | 'DefensePower'
-  | 'HealPower'
-  | 'CriticalPoint';
+  'AttackPower' | 'MaxHP' | 'DefensePower' | 'HealPower' | 'CriticalPoint';
 
 export interface Gear {
   Released?: boolean[];
@@ -152,12 +144,7 @@ export type School =
   | 'Sakugawa';
 
 export type SchoolYear =
-  | '2nd Year'
-  | '1st Year'
-  | '3rd Year'
-  | 'Suspended'
-  | 'Dropout'
-  | '';
+  '2nd Year' | '1st Year' | '3rd Year' | 'Suspended' | 'Dropout' | '';
 
 export type Size = 'Medium';
 
@@ -249,10 +236,7 @@ export interface PurpleCondition {
 export type ConditionOperand = 'Equal' | 'NotEqual' | 'Exists';
 
 export type ConditionType =
-  | 'TargetProp'
-  | 'BuffCount'
-  | 'SkillLevel'
-  | 'Special';
+  'TargetProp' | 'BuffCount' | 'SkillLevel' | 'Special';
 
 export type CriticalCheck = 'Check' | 'Never' | 'Always';
 
@@ -856,11 +840,7 @@ export interface Summon {
 }
 
 export type TacticRole =
-  | 'DamageDealer'
-  | 'Tanker'
-  | 'Supporter'
-  | 'Healer'
-  | 'Vehicle';
+  'DamageDealer' | 'Tanker' | 'Supporter' | 'Healer' | 'Vehicle';
 
 export interface Weapon {
   Name: string;
@@ -881,14 +861,4 @@ export type AdaptationType = 'Street' | 'Outdoor' | 'Indoor';
 export type StatLevelUpType = 'Standard' | 'LateBloom' | 'Premature';
 
 export type WeaponType =
-  | 'SR'
-  | 'SG'
-  | 'AR'
-  | 'MG'
-  | 'SMG'
-  | 'RG'
-  | 'HG'
-  | 'GL'
-  | 'RL'
-  | 'FT'
-  | 'MT';
+  'SR' | 'SG' | 'AR' | 'MG' | 'SMG' | 'RG' | 'HG' | 'GL' | 'RL' | 'FT' | 'MT';

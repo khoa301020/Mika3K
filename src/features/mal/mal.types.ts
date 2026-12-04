@@ -1018,39 +1018,16 @@ export interface ISimpleOption {
   query?: number;
 }
 export declare type TAnimeType =
-  | 'tv'
-  | 'movie'
-  | 'ova'
-  | 'special'
-  | 'ona'
-  | 'music';
+  'tv' | 'movie' | 'ova' | 'special' | 'ona' | 'music';
 export declare type TMangaType =
-  | 'manga'
-  | 'novel'
-  | 'doujin'
-  | 'manhwa'
-  | 'manhua'
-  | 'lightnovel'
-  | 'oneshot';
+  'manga' | 'novel' | 'doujin' | 'manhwa' | 'manhua' | 'lightnovel' | 'oneshot';
 export declare type TAnimeStatus = 'airing' | 'complete' | 'upcoming';
 export declare type TAnimeStatusUser =
-  | 'watching'
-  | 'completed'
-  | 'on_hold'
-  | 'dropped'
-  | 'plan_to_watch';
+  'watching' | 'completed' | 'on_hold' | 'dropped' | 'plan_to_watch';
 export declare type TMangaStatus =
-  | 'publishing'
-  | 'complete'
-  | 'hiatus'
-  | 'discontinued'
-  | 'upcoming';
+  'publishing' | 'complete' | 'hiatus' | 'discontinued' | 'upcoming';
 export declare type TMangaStatusUser =
-  | 'reading'
-  | 'completed'
-  | 'on_hold'
-  | 'dropped'
-  | 'plan_to_read';
+  'reading' | 'completed' | 'on_hold' | 'dropped' | 'plan_to_read';
 export declare type TAnimeRating = 'g' | 'pg' | 'pg13' | 'r' | 'r17' | 'rx';
 export declare type TAnimeOrder =
   | 'mal_id'
@@ -1083,8 +1060,4 @@ export declare type TMangaOrder =
 export declare type TCharacterOrder = 'mal_id' | 'name' | 'favorites';
 export declare type TSort = 'desc' | 'asc';
 export declare type TMethods =
-  | 'anime'
-  | 'manga'
-  | 'characters'
-  | 'random'
-  | 'top';
+  'anime' | 'manga' | 'characters' | 'random' | 'top';

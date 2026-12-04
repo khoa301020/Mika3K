@@ -87,7 +87,7 @@ export class SyosetuService {
           },
           upsert: true,
         },
-      })) as any,
+      })),
     );
   }
 

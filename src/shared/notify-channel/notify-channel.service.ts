@@ -1,10 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import {
-  NotifyChannel,
-  NotifyChannelDocument,
-} from './notify-channel.schema';
+import { NotifyChannel, NotifyChannelDocument } from './notify-channel.schema';
 import { NotifyType } from './notify-channel.enum';
 
 @Injectable()

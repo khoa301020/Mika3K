@@ -15,10 +15,7 @@ export interface ITimeAttack {
 }
 
 export type ArmorType =
-  | 'LightArmor'
-  | 'Unarmed'
-  | 'HeavyArmor'
-  | 'ElasticArmor';
+  'LightArmor' | 'Unarmed' | 'HeavyArmor' | 'ElasticArmor';
 
 export type BulletType = 'Normal';
 

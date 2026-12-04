@@ -1,22 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
-    ActionRowBuilder,
-    ButtonBuilder,
-    ButtonStyle,
-    Client,
-    MessageActionRowComponentBuilder,
-    User,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  Client,
+  MessageActionRowComponentBuilder,
+  User,
 } from 'discord.js';
 import { DeliveryTrackerConstants } from './delivery-tracker.constants';
 import { DeliveryTrackerEmbeds } from './delivery-tracker.embeds';
 import { DeliveryTrackerService } from './delivery-tracker.service';
-import {
-    DeliveryProvider,
-    DeliveryStatus,
-} from './delivery-tracker.types';
+import { DeliveryProvider, DeliveryStatus } from './delivery-tracker.types';
 import type {
-    IBroadcastTarget,
-    ITrackingRecord,
+  IBroadcastTarget,
+  ITrackingRecord,
 } from './delivery-tracker.types';
 import { GhnProvider } from './providers/ghn/ghn.provider';
 import { JntProvider } from './providers/jnt/jnt.provider';
@@ -158,12 +155,12 @@ export class DeliveryTrackerHelper {
     // Build a set of signatures to strictly filter exact duplicates.
     // Ensure no older records leak if the provider reorders or mongoose sorting failed.
     const storedSignatures = new Set(
-      stored.map((r) => `${r.timestamp}|${r.code || ''}|${r.status}`)
+      stored.map((r) => `${r.timestamp}|${r.code || ''}|${r.status}`),
     );
-    
+
     // stored is sorted newest-first; latest timestamp is stored[0]
     const latestStoredTimestamp = stored[0].timestamp;
-    
+
     return fetched.filter((r) => {
       // Allow records with the exact same timestamp if they are genuinely new action codes
       if (r.timestamp < latestStoredTimestamp) return false;
@@ -196,7 +193,9 @@ export class DeliveryTrackerHelper {
       providerMeta = parsed.meta;
     }
 
-    const trackingUrl = providerImpl ? providerImpl.getTrackingUrl(cleanCode, providerMeta) : '';
+    const trackingUrl = providerImpl
+      ? providerImpl.getTrackingUrl(cleanCode, providerMeta)
+      : '';
 
     const tracker = await this.trackerService.createTracker(
       cleanCode,
@@ -208,7 +207,11 @@ export class DeliveryTrackerHelper {
       providerMeta,
     );
 
-    const initialRecords = await this.fetchRecords(cleanCode, provider, providerMeta);
+    const initialRecords = await this.fetchRecords(
+      cleanCode,
+      provider,
+      providerMeta,
+    );
 
     let finalTracker = tracker;
 
@@ -225,7 +228,9 @@ export class DeliveryTrackerHelper {
       }
 
       if (DeliveryTrackerConstants.TERMINAL_STATUSES.includes(status)) {
-        const isFailed = status === DeliveryStatus.FAILED || status === DeliveryStatus.CANCELLED;
+        const isFailed =
+          status === DeliveryStatus.FAILED ||
+          status === DeliveryStatus.CANCELLED;
         await this.trackerService.markEnded(cleanCode, ownerId, isFailed);
         finalTracker.isEnded = true;
         finalTracker.isFailed = isFailed;
@@ -258,7 +263,9 @@ export class DeliveryTrackerHelper {
   }
 
   /** Parse button customId → { code, ownerId } */
-  parseButtonCustomId(customId: string): { code: string; ownerId: string } | null {
+  parseButtonCustomId(
+    customId: string,
+  ): { code: string; ownerId: string } | null {
     const parts = customId.split('/');
     if (parts.length < 3) return null;
     return { code: parts[1], ownerId: parts[2] };
@@ -393,12 +400,11 @@ export class DeliveryTrackerHelper {
   }
 
   /** Cleanup on untrack: disable pending invite buttons + notify approved broadcast users */
-  async cleanupPendingInvites(
-    tracker: DeliveryTrackerDocument,
-  ): Promise<void> {
+  async cleanupPendingInvites(tracker: DeliveryTrackerDocument): Promise<void> {
     for (const target of tracker.broadcastTargets) {
       // Skip the owner — they're the one untracking
-      if (target.userId === tracker.ownerId && target.type !== 'channel') continue;
+      if (target.userId === tracker.ownerId && target.type !== 'channel')
+        continue;
 
       try {
         if (target.status === 'pending' && target.inviteMessageId) {
@@ -407,7 +413,8 @@ export class DeliveryTrackerHelper {
           const dmChannel = await user.createDM();
           const msg = await dmChannel.messages.fetch(target.inviteMessageId);
           await msg.edit({
-            content: '⚠️ This tracking invite has been cancelled by the sender.',
+            content:
+              '⚠️ This tracking invite has been cancelled by the sender.',
             embeds: [],
             components: [],
           });

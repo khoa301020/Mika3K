@@ -55,11 +55,11 @@ const LEX_STATUS_MAP: Record<string, DeliveryStatus> = {
 };
 
 const LEX_BASE_HEADERS: Record<string, string> = {
-  'accept': 'application/json, text/plain, */*',
+  accept: 'application/json, text/plain, */*',
   'accept-language': 'en-US,en;q=0.9,vi;q=0.8',
   'content-type': 'application/json',
-  'origin': 'https://logistics.lazada.vn',
-  'referer': 'https://logistics.lazada.vn/',
+  origin: 'https://logistics.lazada.vn',
+  referer: 'https://logistics.lazada.vn/',
   'user-agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36',
 };
@@ -79,7 +79,9 @@ export class LexProvider implements ITrackerProvider {
   private async getHeaders(): Promise<Record<string, string>> {
     const cookie = await this.cacheService.get<string>(LEX_COOKIE_CACHE_KEY);
     if (!cookie) {
-      this.logger.warn('[LEX] No WAF cookie found in cache — requests may be blocked');
+      this.logger.warn(
+        '[LEX] No WAF cookie found in cache — requests may be blocked',
+      );
       return { ...LEX_BASE_HEADERS };
     }
     return { ...LEX_BASE_HEADERS, cookie };
@@ -111,7 +113,7 @@ export class LexProvider implements ITrackerProvider {
     let cleanRemark = remark;
     const providerMeta: Record<string, any> = {};
 
-    // Optional phone suffix (e.g. LEXST123-5265) 
+    // Optional phone suffix (e.g. LEXST123-5265)
     const codeMatch = cleanCode.match(/^([A-Z0-9_]+)[-:](\d{4})$/);
     if (codeMatch) {
       cleanCode = codeMatch[1];
@@ -170,7 +172,9 @@ export class LexProvider implements ITrackerProvider {
             }
           }
         } else {
-          this.logger.error(`[LEX] List API query failed for batch: ${JSON.stringify(response?.data)}`);
+          this.logger.error(
+            `[LEX] List API query failed for batch: ${JSON.stringify(response?.data)}`,
+          );
         }
         // On API failure we still poll all (already in the set)
       } catch (err) {
@@ -212,9 +216,7 @@ export class LexProvider implements ITrackerProvider {
     }
 
     // API returns timeline in newest-first order already
-    return data.data.timeline.map((entry) =>
-      this.mapRecord(entry, code),
-    );
+    return data.data.timeline.map((entry) => this.mapRecord(entry, code));
   }
 
   resolveStatus(records: ITrackingRecord[]): DeliveryStatus {
@@ -231,15 +233,24 @@ export class LexProvider implements ITrackerProvider {
     return DeliveryStatus.IN_TRANSIT;
   }
 
-  private mapRecord(raw: ILexTimelineEntry, trackingCode: string): ITrackingRecord {
+  private mapRecord(
+    raw: ILexTimelineEntry,
+    trackingCode: string,
+  ): ITrackingRecord {
     // processTime is in milliseconds
     const unixSeconds = Math.floor(raw.processTime / 1000);
     const label = LEX_STATUS_LABELS[raw.status] || raw.status;
 
     // Collect proof-of-delivery photos — epod can be call log text on failures, so URL-check it
     const photoUrls: string[] = [];
-    if (raw.photos && typeof raw.photos === 'string' && raw.photos.startsWith('http')) photoUrls.push(raw.photos);
-    if (raw.epod && typeof raw.epod === 'string' && raw.epod.startsWith('http')) photoUrls.push(raw.epod);
+    if (
+      raw.photos &&
+      typeof raw.photos === 'string' &&
+      raw.photos.startsWith('http')
+    )
+      photoUrls.push(raw.photos);
+    if (raw.epod && typeof raw.epod === 'string' && raw.epod.startsWith('http'))
+      photoUrls.push(raw.epod);
 
     return {
       trackingUrl: this.getTrackingUrl(trackingCode),

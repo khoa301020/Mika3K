@@ -1,14 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AppHttpService } from '../../../../shared/http';
 import {
-    DeliveryProvider,
-    DeliveryStatus,
-    ITrackingRecord,
+  DeliveryProvider,
+  DeliveryStatus,
+  ITrackingRecord,
 } from '../../delivery-tracker.types';
 import { ITrackerProvider } from '../tracker-provider.interface';
 import { IGhnTrackingLog, IGhnTrackingResponse } from './ghn.types';
 
-const GHN_API_URL = 'https://fe-online-gateway.ghn.vn/order-tracking/public-api/client/tracking-logs';
+const GHN_API_URL =
+  'https://fe-online-gateway.ghn.vn/order-tracking/public-api/client/tracking-logs';
 
 @Injectable()
 export class GhnProvider implements ITrackerProvider {
@@ -50,15 +51,16 @@ export class GhnProvider implements ITrackerProvider {
       },
       {
         headers: {
-          'accept': 'application/json',
+          accept: 'application/json',
           'accept-language': 'en-US,en;q=0.9,vi;q=0.8',
           'content-type': 'application/json',
-          'origin': 'https://donhang.ghn.vn',
-          'referer': 'https://donhang.ghn.vn/',
-          'token': '[object Object]',
-          'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36',
+          origin: 'https://donhang.ghn.vn',
+          referer: 'https://donhang.ghn.vn/',
+          token: '[object Object]',
+          'user-agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36',
         },
-      }
+      },
     );
 
     const data = response?.data;
@@ -108,8 +110,10 @@ export class GhnProvider implements ITrackerProvider {
     };
 
     const ghnStatus = latest.rawData?.status?.toLowerCase();
-      
-    return ghnStatus && statusMap[ghnStatus] ? statusMap[ghnStatus] : DeliveryStatus.IN_TRANSIT;
+
+    return ghnStatus && statusMap[ghnStatus]
+      ? statusMap[ghnStatus]
+      : DeliveryStatus.IN_TRANSIT;
   }
 
   private mapRecord(raw: IGhnTrackingLog, orderCode: string): ITrackingRecord {

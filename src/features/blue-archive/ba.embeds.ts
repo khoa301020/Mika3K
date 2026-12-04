@@ -343,7 +343,7 @@ export class BaEmbeds {
   async studentWeapon(student: IStudent, author: User): Promise<EmbedBuilder> {
     const loc = await this.getLocalization();
     const passiveSkill = BaService.transformStudentSkillStat(
-      { ...student.Skills.WeaponPassive, SkillType: 'WeaponPassive' as any },
+      { ...student.Skills.WeaponPassive, SkillType: 'WeaponPassive' },
       loc,
     );
     const ws = BaService.getWeaponStats(student);
@@ -378,7 +378,7 @@ export class BaEmbeds {
   async studentGear(student: IStudent, author: User): Promise<EmbedBuilder> {
     const loc = await this.getLocalization();
     const normalSkill = BaService.transformStudentSkillStat(
-      { ...student.Skills.GearPublic, SkillType: 'GearPublic' as any },
+      { ...student.Skills.GearPublic, SkillType: 'GearPublic' },
       loc,
     );
     return new EmbedBuilder()

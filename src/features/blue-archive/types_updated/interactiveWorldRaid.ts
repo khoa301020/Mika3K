@@ -23,11 +23,7 @@ export interface IInteractiveWorldRaid {
 }
 
 export type ArmorType =
-  | 'HeavyArmor'
-  | 'ElasticArmor'
-  | 'LightArmor'
-  | 'Unarmed'
-  | 'Normal';
+  'HeavyArmor' | 'ElasticArmor' | 'LightArmor' | 'Unarmed' | 'Normal';
 
 export type BulletType = 'Normal' | 'Explosion' | 'Mystic' | 'Pierce';
 

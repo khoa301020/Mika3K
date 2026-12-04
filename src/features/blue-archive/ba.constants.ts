@@ -29,8 +29,7 @@ export const TRANSCENDENCE: Record<string, number[]> = {
 };
 
 // URLs
-export const SCHALE_GG_LOGO =
-  'https://schaledb.com/images/schale.png';
+export const SCHALE_GG_LOGO = 'https://schaledb.com/images/schale.png';
 export const SCHALE_GG_ARONA =
   'https://raw.githubusercontent.com/lonqie/SchaleDB/main/images/ui/Image_Char_Arona2.png';
 export const SCHALE_STUDENT_PORTRAIT_URL = (id: number) =>
@@ -50,37 +49,27 @@ export const SCHALE_RAID_PORTRAIT_URL = (pathName: string, isInsane: boolean) =>
 
 export const CURRENCY_DATA_URL =
   'https://schaledb.com/data/en/currency.min.json';
-export const ENEMIES_DATA_URL =
-  'https://schaledb.com/data/en/enemies.min.json';
+export const ENEMIES_DATA_URL = 'https://schaledb.com/data/en/enemies.min.json';
 export const EQUIPMENT_DATA_URL =
   'https://schaledb.com/data/en/equipment.min.json';
 export const FURNITURE_DATA_URL =
   'https://schaledb.com/data/en/furniture.min.json';
-export const ITEMS_DATA_URL =
-  'https://schaledb.com/data/en/items.min.json';
+export const ITEMS_DATA_URL = 'https://schaledb.com/data/en/items.min.json';
 export const LOCALIZATION_DATA_URL =
   'https://schaledb.com/data/en/localization.min.json';
-export const RAIDS_DATA_URL =
-  'https://schaledb.com/data/en/raids.min.json';
+export const RAIDS_DATA_URL = 'https://schaledb.com/data/en/raids.min.json';
 export const STUDENTS_DATA_URL =
   'https://schaledb.com/data/en/students.min.json';
-export const SUMMONS_DATA_URL =
-  'https://schaledb.com/data/en/summons.min.json';
-export const CONFIG_DATA_URL =
-  'https://schaledb.com/data/config.min.json';
+export const SUMMONS_DATA_URL = 'https://schaledb.com/data/en/summons.min.json';
+export const CONFIG_DATA_URL = 'https://schaledb.com/data/config.min.json';
 
 // Icons
 export const COMMON_ROLE_ICON: Record<string, string> = {
-  DamageDealer:
-    'https://schaledb.com/data/images/ui/Role_DamageDealer.png',
-  Tanker:
-    'https://schaledb.com/data/images/ui/Role_Tanker.png',
-  Supporter:
-    'https://schaledb.com/data/images/ui/Role_Supporter.png',
-  Healer:
-    'https://schaledb.com/data/images/ui/Role_Healer.png',
-  Vehicle:
-    'https://schaledb.com/data/images/ui/Role_Vehicle.png',
+  DamageDealer: 'https://schaledb.com/data/images/ui/Role_DamageDealer.png',
+  Tanker: 'https://schaledb.com/data/images/ui/Role_Tanker.png',
+  Supporter: 'https://schaledb.com/data/images/ui/Role_Supporter.png',
+  Healer: 'https://schaledb.com/data/images/ui/Role_Healer.png',
+  Vehicle: 'https://schaledb.com/data/images/ui/Role_Vehicle.png',
 };
 export const STUDENT_SCHOOL_LOGO: Record<string, string> = {
   Abydos: 'https://schaledb.com/images/schoolicon/School_Icon_ABYDOS_W.png',
@@ -91,7 +80,8 @@ export const STUDENT_SCHOOL_LOGO: Record<string, string> = {
     'https://schaledb.com/images/schoolicon/School_Icon_HYAKKIYAKO_W.png',
   Millennium:
     'https://schaledb.com/images/schoolicon/School_Icon_MILLENNIUM_W.png',
-  RedWinter: 'https://schaledb.com/images/schoolicon/School_Icon_REDWINTER_W.png',
+  RedWinter:
+    'https://schaledb.com/images/schoolicon/School_Icon_REDWINTER_W.png',
   Shanghaijin:
     'https://schaledb.com/images/schoolicon/School_Icon_SHANHAIJING_W.png',
   SRT: 'https://schaledb.com/images/schoolicon/School_Icon_SRT_W.png',

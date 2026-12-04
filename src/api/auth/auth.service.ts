@@ -75,8 +75,7 @@ export class AuthService {
         response?: { data?: unknown; status?: number };
       };
       const discordErr = axiosError?.response?.data as
-        | { error?: string }
-        | undefined;
+        { error?: string } | undefined;
       this.logger.error(
         `Discord token exchange failed (${axiosError?.response?.status}): ${discordErr?.error ?? 'unknown'}`,
         error,

@@ -2,11 +2,11 @@ import { MalCommandDecorator } from './decorators';
 import { Injectable } from '@nestjs/common';
 import type { ButtonInteraction } from 'discord.js';
 import {
-    ActionRowBuilder,
-    ButtonBuilder,
-    ButtonStyle,
-    MessageActionRowComponentBuilder,
-    MessageFlags,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  MessageActionRowComponentBuilder,
+  MessageFlags,
 } from 'discord.js';
 import type { SlashCommandContext } from 'necord';
 import { Button, Context, Options, Subcommand } from 'necord';
@@ -93,9 +93,7 @@ export class MangaCommands {
     }
   }
 
-  @Subcommand({ name: 'genres',
-    description: 'Get MAL manga genres',
-  })
+  @Subcommand({ name: 'genres', description: 'Get MAL manga genres' })
   async mangaGenres(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: GenresDto,

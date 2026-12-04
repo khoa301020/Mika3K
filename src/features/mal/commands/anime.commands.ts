@@ -2,11 +2,11 @@ import { MalCommandDecorator } from './decorators';
 import { Injectable } from '@nestjs/common';
 import type { ButtonInteraction } from 'discord.js';
 import {
-    ActionRowBuilder,
-    ButtonBuilder,
-    ButtonStyle,
-    MessageActionRowComponentBuilder,
-    MessageFlags,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  MessageActionRowComponentBuilder,
+  MessageFlags,
 } from 'discord.js';
 import type { SlashCommandContext } from 'necord';
 import { Button, Context, Options, Subcommand } from 'necord';
@@ -18,11 +18,11 @@ import * as C from '../mal.constants';
 import { MalEmbeds } from '../mal.embeds';
 import { MalService } from '../mal.service';
 import type {
-    IAnime,
-    IAnimeCharacter,
-    IAnimeEpisode,
-    IAnimeStaff,
-    IGenre,
+  IAnime,
+  IAnimeCharacter,
+  IAnimeEpisode,
+  IAnimeStaff,
+  IGenre,
 } from '../mal.types';
 
 function animeRow(isDisable = false, hasManyEpisode = false) {
@@ -120,9 +120,7 @@ export class AnimeCommands {
     }
   }
 
-  @Subcommand({ name: 'genres',
-    description: 'Get MAL anime genres',
-  })
+  @Subcommand({ name: 'genres', description: 'Get MAL anime genres' })
   async animeGenres(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: GenresDto,

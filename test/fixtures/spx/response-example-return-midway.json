@@ -1,0 +1,891 @@
+{
+  "retcode": 0,
+  "data": {
+    "fulfillment_info": {
+      "deliver_type": 1
+    },
+    "sls_tracking_info": {
+      "sls_tn": "VN266513109250T",
+      "client_order_id": "5870195449228800050",
+      "receiver_name": "",
+      "receiver_type_name": "",
+      "records": [
+        {
+          "tracking_code": "F999",
+          "tracking_name": "Returned to Sender",
+          "description": "Trả hàng thành công",
+          "display_flag": 0,
+          "actual_time": 1768228159,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "70-LAN Can Giuoc 02 Hub",
+            "location_type_name": "",
+            "lng": "106.590015",
+            "lat": "10.643924",
+            "full_address": "VN Long An Huyện Cần Giuộc Xã Phước Lý  Thửa đất số 1171, tờ bản đồ số 6, Xã Phước Lý, Huyện Cần Giuộc, Long An"
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 5,
+          "buyer_description": "Đơn hàng đã hoàn trả thành công",
+          "seller_description": "Đơn hàng đã hoàn trả thành công",
+          "milestone_code": 10,
+          "milestone_name": "Delivery Unsuccessful"
+        },
+        {
+          "tracking_code": "F680",
+          "tracking_name": "Return Attempt Started",
+          "description": "Đang trả hàng",
+          "display_flag": 0,
+          "actual_time": 1768225932,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "70-LAN Can Giuoc 02 Hub",
+            "location_type_name": "",
+            "lng": "106.590015",
+            "lat": "10.643924",
+            "full_address": "VN Long An Huyện Cần Giuộc Xã Phước Lý  Thửa đất số 1171, tờ bản đồ số 6, Xã Phước Lý, Huyện Cần Giuộc, Long An"
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 5,
+          "buyer_description": "Đơn hàng đang hoàn về cho người gửi",
+          "seller_description": "Đơn hàng đang hoàn về cho người gửi",
+          "milestone_code": 10,
+          "milestone_name": "Delivery Unsuccessful"
+        },
+        {
+          "tracking_code": "F671",
+          "tracking_name": "Enter RTS Sorting Centre",
+          "description": "Đơn hàng đã đến kho 70-LAN Can Giuoc 02 Hub",
+          "display_flag": 0,
+          "actual_time": 1768191717,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "70-LAN Can Giuoc 02 Hub",
+            "location_type_name": "",
+            "lng": "106.590015",
+            "lat": "10.643924",
+            "full_address": "VN Long An Huyện Cần Giuộc Xã Phước Lý  Thửa đất số 1171, tờ bản đồ số 6, Xã Phước Lý, Huyện Cần Giuộc, Long An"
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 5,
+          "buyer_description": "Đơn hàng đã đến kho ",
+          "seller_description": "Đơn hàng đã đến kho phân loại 70-LAN Can Giuoc 02 Hub",
+          "milestone_code": 10,
+          "milestone_name": "Delivery Unsuccessful"
+        },
+        {
+          "tracking_code": "F677",
+          "tracking_name": "RTS Line Haul Transportation",
+          "description": "Đơn hàng đang trung chuyển SW SOC",
+          "display_flag": 0,
+          "actual_time": 1768183405,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "SW SOC",
+            "location_type_name": "",
+            "lng": "105.834901",
+            "lat": "10.013797",
+            "full_address": "VN Vĩnh Long Thị Xã Bình Minh Xã Mỹ Hòa  Lô B, Khu Công Nghiệp Bình Minh, Ấp Mỹ Lợi, Xã Mỹ Hòa, Thị Xã Bình Minh, Tỉnh Vĩnh Long\t"
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 5,
+          "buyer_description": "Đơn hàng đang được trung chuyển đến điểm kế tiếp ",
+          "seller_description": "Đơn hàng đang được trung chuyển đến điểm kế tiếp ",
+          "milestone_code": 10,
+          "milestone_name": "Delivery Unsuccessful"
+        },
+        {
+          "tracking_code": "F671",
+          "tracking_name": "Enter RTS Sorting Centre",
+          "description": "Đơn hàng đã đến kho SW SOC",
+          "display_flag": 0,
+          "actual_time": 1768175490,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "SW SOC",
+            "location_type_name": "",
+            "lng": "105.834901",
+            "lat": "10.013797",
+            "full_address": "VN Vĩnh Long Thị Xã Bình Minh Xã Mỹ Hòa  Lô B, Khu Công Nghiệp Bình Minh, Ấp Mỹ Lợi, Xã Mỹ Hòa, Thị Xã Bình Minh, Tỉnh Vĩnh Long\t"
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 5,
+          "buyer_description": "Đơn hàng đã đến kho Xã Mỹ Hòa, Vĩnh Long",
+          "seller_description": "Đơn hàng đã đến kho phân loại SW SOC",
+          "milestone_code": 10,
+          "milestone_name": "Delivery Unsuccessful"
+        },
+        {
+          "tracking_code": "F677",
+          "tracking_name": "RTS Line Haul Transportation",
+          "description": "Đơn hàng đang trung chuyển HN2 SOC",
+          "display_flag": 0,
+          "actual_time": 1768042336,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "HN2 SOC",
+            "location_type_name": "",
+            "lng": "105.912711",
+            "lat": "21.034845",
+            "full_address": "VN Hà Nội Quận Long Biên Phường Sài Đồng  KCN Hà Nội - Đài Tư, 386 Nguyễn Văn Linh, P. Sài Đồng, Q. Long Biên, Hà Nội"
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 5,
+          "buyer_description": "Đơn hàng đang được trung chuyển đến điểm kế tiếp ",
+          "seller_description": "Đơn hàng đang được trung chuyển đến điểm kế tiếp ",
+          "milestone_code": 10,
+          "milestone_name": "Delivery Unsuccessful"
+        },
+        {
+          "tracking_code": "F671",
+          "tracking_name": "Enter RTS Sorting Centre",
+          "description": "Đơn hàng đã đến kho HN2 SOC",
+          "display_flag": 0,
+          "actual_time": 1768035267,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "HN2 SOC",
+            "location_type_name": "",
+            "lng": "105.912711",
+            "lat": "21.034845",
+            "full_address": "VN Hà Nội Quận Long Biên Phường Sài Đồng  KCN Hà Nội - Đài Tư, 386 Nguyễn Văn Linh, P. Sài Đồng, Q. Long Biên, Hà Nội"
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 5,
+          "buyer_description": "Đơn hàng đã đến kho Phường Sài Đồng, Hà Nội",
+          "seller_description": "Đơn hàng đã đến kho phân loại HN2 SOC",
+          "milestone_code": 10,
+          "milestone_name": "Delivery Unsuccessful"
+        },
+        {
+          "tracking_code": "F677",
+          "tracking_name": "RTS Line Haul Transportation",
+          "description": "Đơn hàng đang trung chuyển 20-HNI Cau Giay 5 Hub",
+          "display_flag": 0,
+          "actual_time": 1768030445,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "20-HNI Cau Giay 5 Hub",
+            "location_type_name": "",
+            "lng": "105.792339",
+            "lat": "21.034707",
+            "full_address": "VN Hà Nội Quận Cầu Giấy Phường Dịch Vọng  số 10 ngõ 118 Nguyễn Khánh Toàn, Cầu Giấy, Hà Nội"
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 5,
+          "buyer_description": "Đơn hàng đang được trung chuyển đến điểm kế tiếp ",
+          "seller_description": "Đơn hàng đang được trung chuyển đến điểm kế tiếp ",
+          "milestone_code": 10,
+          "milestone_name": "Delivery Unsuccessful"
+        },
+        {
+          "tracking_code": "F668",
+          "tracking_name": "Return Initiated",
+          "description": "Đơn hàng sẽ được hoàn trả vì giao hàng không thành công",
+          "display_flag": 1,
+          "actual_time": 1767992888,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "20-HNI Cau Giay 5 Hub",
+            "location_type_name": "",
+            "lng": "105.792339",
+            "lat": "21.034707",
+            "full_address": "VN Hà Nội Quận Cầu Giấy Phường Dịch Vọng  số 10 ngõ 118 Nguyễn Khánh Toàn, Cầu Giấy, Hà Nội"
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 13,
+          "buyer_description": "Đơn hàng sẽ hoàn trả về người gửi",
+          "seller_description": "Đơn hàng sẽ hoàn trả vì giao hàng không thành công",
+          "milestone_code": 10,
+          "milestone_name": "Delivery Unsuccessful"
+        },
+        {
+          "tracking_code": "F599",
+          "tracking_name": "Enter Last Mile Hub",
+          "description": "Đơn hàng đã đến kho 20-HNI Cau Giay 5 Hub",
+          "display_flag": 1,
+          "actual_time": 1767992887,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "20-HNI Cau Giay 5 Hub",
+            "location_type_name": "",
+            "lng": "105.792339",
+            "lat": "21.034707",
+            "full_address": "VN Hà Nội Quận Cầu Giấy Phường Dịch Vọng  số 10 ngõ 118 Nguyễn Khánh Toàn, Cầu Giấy, Hà Nội"
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 13,
+          "buyer_description": "Đơn hàng đã đến trạm giao hàng tại khu vực của bạn tại Phường Dịch Vọng, Quận Cầu Giấy và sẽ được giao trong vòng 12 giờ tiếp theo",
+          "seller_description": "Đơn hàng đã đến trạm giao hàng 20-HNI Cau Giay 5 Hub",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F585",
+          "tracking_name": "Intercepted",
+          "description": "Đơn vị vận chuyển xác nhận đơn hàng Huỷ thành công",
+          "display_flag": 0,
+          "actual_time": 1767992887,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn vị vận chuyển xác nhận đơn hàng Huỷ thành công",
+          "seller_description": "Đơn vị vận chuyển xác nhận đơn hàng Huỷ thành công",
+          "milestone_code": 10,
+          "milestone_name": "Delivery Unsuccessful"
+        },
+        {
+          "tracking_code": "F580",
+          "tracking_name": "Domestic Line Haul End",
+          "description": "Đơn hàng đang đến trạm giao hàng ",
+          "display_flag": 0,
+          "actual_time": 1767992886,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đang đến trạm giao hàng ",
+          "seller_description": "Đơn hàng đang đến trạm giao hàng ",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F540",
+          "tracking_name": "Left Domestic Sorting Center",
+          "description": "Đơn hàng đang được trung chuyển  tới 20-HNI Cau Giay 5 Hub",
+          "display_flag": 0,
+          "actual_time": 1767987913,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "20-HNI Cau Giay 5 Hub",
+            "location_type_name": "",
+            "lng": "105.802156",
+            "lat": "21.039127",
+            "full_address": "VN Hà Nội Quận Cầu Giấy Phường Dịch Vọng  số 10 ngõ 118 Nguyễn Khánh Toàn, Cầu Giấy, Hà Nội"
+          },
+          "display_flag_v2": 5,
+          "buyer_description": "Đơn hàng đã rời kho phân loại  tới 20-HNI Cau Giay 5 Hub",
+          "seller_description": "Đơn hàng đã rời kho phân loạitới 20-HNI Cau Giay 5 Hub",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F541",
+          "tracking_name": "Loaded to Truck in Sorting Centre",
+          "description": "Đơn hàng đã lên xe trung chuyển",
+          "display_flag": 0,
+          "actual_time": 1767987702,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đã lên xe trung chuyển",
+          "seller_description": "Đơn hàng đã lên xe trung chuyển",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F515",
+          "tracking_name": "Packed in Domestic Sorting Centre",
+          "description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "display_flag": 0,
+          "actual_time": 1767986736,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "seller_description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F585",
+          "tracking_name": "Intercepted",
+          "description": "Đơn vị vận chuyển xác nhận đơn hàng Huỷ thành công",
+          "display_flag": 0,
+          "actual_time": 1767968010,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn vị vận chuyển xác nhận đơn hàng Huỷ thành công",
+          "seller_description": "Đơn vị vận chuyển xác nhận đơn hàng Huỷ thành công",
+          "milestone_code": 10,
+          "milestone_name": "Delivery Unsuccessful"
+        },
+        {
+          "tracking_code": "F101",
+          "tracking_name": "Binded for advance booking order",
+          "description": "actual order is binded with an advance booking",
+          "display_flag": 1,
+          "actual_time": 1767934917,
+          "reason_code": "",
+          "reason_desc": "",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 12,
+          "buyer_description": "Đơn hàng đã được bàn giao thành công cho đơn vị vận chuyển",
+          "seller_description": "Đơn hàng được gán thành công với đơn Gói Sẵn Giao Nhanh.",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F510",
+          "tracking_name": "Enter Domestic Sorting Center",
+          "description": "Đơn hàng đã đến kho BN A Mega SOC",
+          "display_flag": 1,
+          "actual_time": 1767854730,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "BN A Mega SOC",
+            "location_type_name": "",
+            "lng": "105.972926",
+            "lat": "21.085560",
+            "full_address": "VN Bắc Ninh Thị Xã Từ Sơn Xã Phù Chẩn  Lô số 051/052/053/058/059/060, S ố 6, Đường 5, KCN, Đô thị và Dịch vụ VSIP Bắc Ninh, Xã Phù Chẩn, Thành phố Từ Sơn, Tỉnh Bắc Ninh, Việt Nam"
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 13,
+          "buyer_description": "Đơn hàng đã đến kho Phường Phù Chẩn, Thành Phố Từ Sơn, Bắc Ninh",
+          "seller_description": "Đơn hàng đã đến kho phân loại BN A Mega SOC",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F580",
+          "tracking_name": "Domestic Line Haul End",
+          "description": "Đơn hàng đang đến trạm giao hàng ",
+          "display_flag": 0,
+          "actual_time": 1767854729,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đang đến trạm giao hàng ",
+          "seller_description": "Đơn hàng đang đến trạm giao hàng ",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F540",
+          "tracking_name": "Left Domestic Sorting Center",
+          "description": "Đơn hàng đang được trung chuyển  tới BN A Mega SOC",
+          "display_flag": 0,
+          "actual_time": 1767719192,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "BN A Mega SOC",
+            "location_type_name": "",
+            "lng": "105.976847",
+            "lat": "21.074560",
+            "full_address": "VN Bắc Ninh Thị Xã Từ Sơn Xã Phù Chẩn  Lô số 051/052/053/058/059/060, S ố 6, Đường 5, KCN, Đô thị và Dịch vụ VSIP Bắc Ninh, Xã Phù Chẩn, Thành phố Từ Sơn, Tỉnh Bắc Ninh, Việt Nam"
+          },
+          "display_flag_v2": 5,
+          "buyer_description": "Đơn hàng đã rời kho phân loại  tới BN A Mega SOC",
+          "seller_description": "Đơn hàng đã rời kho phân loạitới BN A Mega SOC",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F541",
+          "tracking_name": "Loaded to Truck in Sorting Centre",
+          "description": "Đơn hàng đã lên xe trung chuyển",
+          "display_flag": 0,
+          "actual_time": 1767719016,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đã lên xe trung chuyển",
+          "seller_description": "Đơn hàng đã lên xe trung chuyển",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F515",
+          "tracking_name": "Packed in Domestic Sorting Centre",
+          "description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "display_flag": 0,
+          "actual_time": 1767717356,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "seller_description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F510",
+          "tracking_name": "Enter Domestic Sorting Center",
+          "description": "Đơn hàng đã đến kho BD A Mega SOC",
+          "display_flag": 1,
+          "actual_time": 1767716074,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "BD A Mega SOC",
+            "location_type_name": "",
+            "lng": "106.682308",
+            "lat": "11.098926",
+            "full_address": "VN Bình Dương Thành Phố Thủ Dầu Một Phường Hòa Phú  Số 01, Đường D6, Lô TT, KCN Phú Tân, Phường Hòa Phú, Thành phố Thủ Dầu Một, Tỉnh Bình Dương"
+          },
+          "next_location": {
+            "location_name": "BN A Mega SOC",
+            "location_type_name": "",
+            "lng": "105.976847",
+            "lat": "21.074560",
+            "full_address": "VN Bắc Ninh Thị Xã Từ Sơn Xã Phù Chẩn  Lô số 051/052/053/058/059/060, S ố 6, Đường 5, KCN, Đô thị và Dịch vụ VSIP Bắc Ninh, Xã Phù Chẩn, Thành phố Từ Sơn, Tỉnh Bắc Ninh, Việt Nam"
+          },
+          "display_flag_v2": 13,
+          "buyer_description": "Đơn hàng đã đến kho ",
+          "seller_description": "Đơn hàng đã đến kho phân loại BD A Mega SOC",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F580",
+          "tracking_name": "Domestic Line Haul End",
+          "description": "Đơn hàng đang đến trạm giao hàng ",
+          "display_flag": 0,
+          "actual_time": 1767716073,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đang đến trạm giao hàng ",
+          "seller_description": "Đơn hàng đang đến trạm giao hàng ",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F450",
+          "tracking_name": "Left Domestic First Mile Hub",
+          "description": "Đơn hàng đã xuất khỏi kho ",
+          "display_flag": 0,
+          "actual_time": 1767700294,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "BD A Mega SOC",
+            "location_type_name": "",
+            "lng": "106.682308",
+            "lat": "11.098926",
+            "full_address": "VN Bình Dương Thành Phố Thủ Dầu Một Phường Hòa Phú  Số 01, Đường D6, Lô TT, KCN Phú Tân, Phường Hòa Phú, Thành phố Thủ Dầu Một, Tỉnh Bình Dương"
+          },
+          "display_flag_v2": 5,
+          "buyer_description": "Đơn hàng đã rời bưu cục",
+          "seller_description": "Đơn hàng đã rời bưu cục ",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F441",
+          "tracking_name": "Loaded to Truck in First Mile Hub",
+          "description": "Đơn hàng đã lên xe trung chuyển",
+          "display_flag": 0,
+          "actual_time": 1767700277,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đã lên xe trung chuyển",
+          "seller_description": "Đơn hàng đã lên xe trung chuyển",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F445",
+          "tracking_name": "Packed in First Mile Hub",
+          "description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "display_flag": 0,
+          "actual_time": 1767698368,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "seller_description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F440",
+          "tracking_name": "Enter Domestic First Mile Hub",
+          "description": "Đơn hàng đã đến kho SouthSeller-B1B2 nhua Cho Lon",
+          "display_flag": 1,
+          "actual_time": 1767698368,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "SouthSeller-B1B2 nhua Cho Lon",
+            "location_type_name": "",
+            "lng": "106.573374",
+            "lat": "10.649015",
+            "full_address": "VN Long An Huyện Cần Giuộc Xã Phước Lý  36A tổ 9, Phước Lý, Cần Giuộc, Long An"
+          },
+          "next_location": {
+            "location_name": "BD A Mega SOC",
+            "location_type_name": "",
+            "lng": "106.682308",
+            "lat": "11.098926",
+            "full_address": "VN Bình Dương Thành Phố Thủ Dầu Một Phường Hòa Phú  Số 01, Đường D6, Lô TT, KCN Phú Tân, Phường Hòa Phú, Thành phố Thủ Dầu Một, Tỉnh Bình Dương"
+          },
+          "display_flag_v2": 13,
+          "buyer_description": "Đơn hàng đã đến bưu cục ",
+          "seller_description": "Đơn hàng đã đến bưu cục SouthSeller-B1B2 nhua Cho Lon",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "A000",
+          "tracking_name": "SLSTN Created",
+          "description": "SLSTN đã được tạo, đang gửi yêu cầu đến đối tác vận chuyển",
+          "display_flag": 0,
+          "actual_time": 1767667994,
+          "reason_code": "",
+          "reason_desc": "",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 0,
+          "buyer_description": "SLSTN đã được tạo, đang gửi yêu cầu đến đối tác vận chuyển",
+          "seller_description": "SLSTN đã được tạo, đang gửi yêu cầu đến đối tác vận chuyển",
+          "milestone_code": 1,
+          "milestone_name": "Preparing to ship"
+        },
+        {
+          "tracking_code": "F000",
+          "tracking_name": "Manifested",
+          "description": "Người gửi đang chuẩn bị hàng",
+          "display_flag": 1,
+          "actual_time": 1767667994,
+          "reason_code": "",
+          "reason_desc": "",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 13,
+          "buyer_description": "Người gửi đang chuẩn bị hàng",
+          "seller_description": "Người gửi đang chuẩn bị hàng",
+          "milestone_code": 1,
+          "milestone_name": "Preparing to ship"
+        }
+      ]
+    },
+    "is_instant_order": false,
+    "is_shopee_market_order": true
+  },
+  "message": "success",
+  "detail": "",
+  "debug": ""
+}

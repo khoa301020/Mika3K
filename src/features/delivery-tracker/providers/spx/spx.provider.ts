@@ -72,13 +72,30 @@ export class SpxProvider implements ITrackerProvider {
   }
 
   private mapRecord(code: string, raw: ISpxRecord): ITrackingRecord {
+    const here = raw.current_location?.location_name?.trim();
+    const next = raw.next_location?.location_name?.trim();
+    const reason =
+      raw.reason_code && raw.reason_code !== 'R00'
+        ? raw.reason_desc?.trim() || undefined
+        : undefined;
+    const epod = raw.epod?.trim();
     return {
       code: raw.tracking_code,
       trackingUrl: this.getTrackingUrl(code),
+      // status stays tracking_name: diffRecords keys on it
       status: raw.tracking_name,
-      description: raw.seller_description,
+      // `description` is the detailed hub text ("Đơn hàng đã xuất khỏi kho");
+      // buyer/seller texts are shorter summaries of the same event.
+      description:
+        raw.description?.trim() ||
+        raw.buyer_description?.trim() ||
+        raw.seller_description?.trim() ||
+        raw.tracking_name,
       timestamp: raw.actual_time,
-      location: raw.current_location?.location_name?.trim() || null,
+      // Where it is, or else where it is heading
+      location: here || (next ? `→ ${next}` : null),
+      reason,
+      photoUrls: epod?.startsWith('http') ? [epod] : undefined,
       rawData: raw,
     };
   }

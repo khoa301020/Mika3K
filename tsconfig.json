@@ -3,6 +3,8 @@
     // TypeScript 6 turns "strict" on by default; keep the previous
     // per-flag settings below instead of the full strict family.
     "strict": false,
+    // TypeScript 6 no longer loads every @types package by default.
+    "types": ["node", "jest"],
     // Necord 7 (ESM) resolves discord.js to typings/index.d.mts while this
     // CommonJS app resolves typings/index.d.ts; the two copies of every
     // class are not assignable to each other. Pin one declaration file.

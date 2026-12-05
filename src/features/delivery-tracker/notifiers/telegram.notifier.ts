@@ -83,12 +83,11 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
     const api = this.telegram.bot?.api;
     if (!api) return;
     const text = this.render(event);
+    // Updates stay button-free to keep busy groups compact (details: /list).
     const keyboard: InlineKeyboard | undefined =
-      event.kind === 'update'
-        ? this.formatter.compactKeyboard(event.doc)
-        : event.kind === 'stale'
-          ? this.formatter.trackerKeyboard(event.doc)
-          : undefined;
+      event.kind === 'stale'
+        ? this.formatter.trackerKeyboard(event.doc)
+        : undefined;
     const textOptions = {
       parse_mode: 'HTML' as const,
       link_preview_options: { is_disabled: true },

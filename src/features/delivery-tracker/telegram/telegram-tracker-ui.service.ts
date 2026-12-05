@@ -115,14 +115,20 @@ export class TelegramTrackerUiService {
   async askRemark(
     chatId: string,
     tracker: DeliveryTrackerDocument,
+    asker: { id: number; first_name: string } | undefined,
     replyToMessageId?: number,
   ): Promise<void> {
     const api = this.telegram.bot?.api;
     if (!api) return;
     const code = tracker.providerMeta?.displayCode || tracker.trackingCode;
+    // ForceReply is selective: only the person who asked (mentioned here)
+    // gets the reply box. Others can still answer by replying manually.
+    const mention = asker
+      ? `<a href="tg://user?id=${asker.id}">${this.fmt.escape(asker.first_name)}</a>, `
+      : '';
     const sent = await api.sendMessage(
       chatId,
-      `✏️ Ghi chú cho <code>${this.fmt.escape(code)}</code>?\nTrả lời tin nhắn này bằng tên món hàng, hoặc gửi <code>-</code> để giữ nguyên.`,
+      `✏️ ${mention}ghi chú cho <code>${this.fmt.escape(code)}</code>?\nTrả lời tin nhắn này bằng tên món hàng, hoặc gửi <code>-</code> để giữ nguyên.`,
       {
         parse_mode: 'HTML',
         reply_parameters: replyToMessageId
@@ -130,7 +136,7 @@ export class TelegramTrackerUiService {
           : undefined,
         reply_markup: {
           force_reply: true,
-          selective: false,
+          selective: true,
           input_field_placeholder: 'Ví dụ: Tai nghe Sony',
         },
       },
@@ -148,8 +154,12 @@ export class TelegramTrackerUiService {
     return prompt.trackerId;
   }
 
-  forgetPrompt(chatId: string, messageId: number): void {
+  /** Answered: forget it and delete the question, so no reply box lingers. */
+  async closePrompt(chatId: string, messageId: number): Promise<void> {
     this.prompts.delete(`${chatId}:${messageId}`);
+    await this.telegram.bot?.api
+      .deleteMessage(chatId, messageId)
+      .catch(() => undefined);
   }
 
   /** null = keep the current remark. */

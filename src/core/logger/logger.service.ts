@@ -50,7 +50,16 @@ export class AppLoggerService extends ConsoleLogger {
     this.writeToFile(textMsg, context || this.context, 'LOG');
   }
 
-  error(message: any, stackOrContext?: string, context?: string) {
+  error(message: any, rawStackOrContext?: unknown, context?: string) {
+    // Callers often pass the caught error as 2nd argument
+    // (`logger.error('msg', err)`); Nest's logger expects a string there and
+    // throws "stackOrContext.includes is not a function" otherwise.
+    const stackOrContext: string | undefined =
+      rawStackOrContext === undefined || typeof rawStackOrContext === 'string'
+        ? rawStackOrContext
+        : rawStackOrContext instanceof Error
+          ? (rawStackOrContext.stack ?? rawStackOrContext.message)
+          : inspect(rawStackOrContext, { colors: false, depth: 3 });
     super.error(message, stackOrContext, context);
 
     let resolvedContext = context || this.context || '';

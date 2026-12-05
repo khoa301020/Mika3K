@@ -115,25 +115,20 @@ export class TelegramTrackFormatter {
     const event = this.escape(
       this.truncate(record.description || record.status, 160),
     );
-    const reason = record.reason
-      ? `\n⚠️ ${this.escape(this.truncate(record.reason, 120))}`
-      : '';
-    const meta = [
-      `<code>${this.escape(code)}</code>`,
-      this.shortTime(record.timestamp),
-      record.location ? this.escape(this.truncate(record.location, 30)) : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    // Two light lines: the remark names the order (the code is one tap away
+    // in 📜), the event reads as a sub-line with a quiet timestamp.
     const title =
       tracker.remark && tracker.remark !== code
         ? this.escape(tracker.remark)
-        : 'Đơn hàng';
-    return [
+        : `<code>${this.escape(code)}</code>`;
+    const lines = [
       `${emoji} <b>${title}</b>`,
-      `<blockquote>${event}${reason}</blockquote>`,
-      meta,
-    ].join('\n');
+      `└ ${event} · <i>${this.shortTime(record.timestamp)}</i>`,
+    ];
+    if (record.reason) {
+      lines.push(`   ⚠️ ${this.escape(this.truncate(record.reason, 120))}`);
+    }
+    return lines.join('\n');
   }
 
   /** `18:07 05/12` */
@@ -142,14 +137,6 @@ export class TelegramTrackFormatter {
       new Date(unixSeconds * 1000),
       DeliveryTrackerConstants.TIMEZONE,
       'HH:mm DD/MM',
-    );
-  }
-
-  /** One small row under update notifications. */
-  compactKeyboard(tracker: DeliveryTrackerDocument): InlineKeyboard {
-    return new InlineKeyboard().text(
-      '📜 Chi tiết',
-      CB.info + String((tracker as any)._id),
     );
   }
 

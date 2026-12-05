@@ -258,6 +258,7 @@ export class TelegramTrackCommands implements OnModuleInit {
         await this.ui.askRemark(
           this.chatId(ctx),
           result.tracker,
+          ctx.from,
           replyToMessageId,
         );
       }
@@ -344,6 +345,7 @@ export class TelegramTrackCommands implements OnModuleInit {
       await this.ui.askRemark(
         this.chatId(ctx),
         tracker,
+        ctx.from,
         ctx.message?.message_id,
       );
       return;
@@ -364,7 +366,7 @@ export class TelegramTrackCommands implements OnModuleInit {
     const tracker = await this.trackerService.getTrackerById(trackerId);
     if (!tracker || !(await this.canChange(ctx, tracker))) return next();
 
-    this.ui.forgetPrompt(this.chatId(ctx), repliedId!);
+    await this.ui.closePrompt(this.chatId(ctx), repliedId!);
     const remark = this.ui.parseRemarkReply(msg.text ?? '');
     if (!remark) {
       await this.html(ctx, `👌 Giữ nguyên ghi chú ${this.fmt.short(tracker)}.`);
@@ -520,6 +522,7 @@ export class TelegramTrackCommands implements OnModuleInit {
         await this.ui.askRemark(
           this.chatId(ctx),
           tracker,
+          ctx.from,
           ctx.callbackQuery?.message?.message_id,
         );
         return;

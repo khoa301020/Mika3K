@@ -4,6 +4,7 @@ import type { SlashCommandContext, TextCommandContext } from 'necord';
 import { Arguments, Context, Options, Subcommand, TextCommand } from 'necord';
 import { DeliveryTrackerHelper } from '../delivery-tracker.helper';
 import { DeliveryTrackerService } from '../delivery-tracker.service';
+import { AccountLinkService } from '../linking/account-link.service';
 import { UntrackDto } from '../dto';
 import { DeliveryCommandDecorator } from './decorators';
 
@@ -15,6 +16,7 @@ export class UntrackCommands {
   constructor(
     private readonly trackerService: DeliveryTrackerService,
     private readonly trackerHelper: DeliveryTrackerHelper,
+    private readonly links: AccountLinkService,
   ) {}
 
   @Subcommand({
@@ -31,7 +33,7 @@ export class UntrackCommands {
       // Fetch tracker first for cleanup
       const tracker = await this.trackerService.getTrackerByCodeAndOwner(
         dto.trackingCode,
-        interaction.user.id,
+        await this.links.identities(interaction.user.id),
       );
 
       if (!tracker) {
@@ -45,8 +47,8 @@ export class UntrackCommands {
       await this.trackerHelper.cleanupPendingInvites(tracker);
 
       await this.trackerService.removeTracker(
-        dto.trackingCode,
-        interaction.user.id,
+        tracker.trackingCode,
+        tracker.ownerId,
       );
 
       await interaction.editReply(
@@ -79,7 +81,7 @@ export class UntrackCommands {
       // Fetch tracker first for cleanup
       const tracker = await this.trackerService.getTrackerByCodeAndOwner(
         code,
-        message.author.id,
+        await this.links.identities(message.author.id),
       );
 
       if (!tracker) {
@@ -91,7 +93,10 @@ export class UntrackCommands {
       // Cleanup pending invite messages before deleting
       await this.trackerHelper.cleanupPendingInvites(tracker);
 
-      await this.trackerService.removeTracker(code, message.author.id);
+      await this.trackerService.removeTracker(
+        tracker.trackingCode,
+        tracker.ownerId,
+      );
 
       return message.reply(
         `✅ Stopped tracking \`${code}\` (${tracker.remark}).`,

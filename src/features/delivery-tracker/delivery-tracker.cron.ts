@@ -1,16 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
-import { AttachmentBuilder, Client } from 'discord.js';
 import { AppHttpService } from '../../shared/http';
 import { DeliveryTrackerConstants } from './delivery-tracker.constants';
-import { DeliveryTrackerEmbeds } from './delivery-tracker.embeds';
 import { DeliveryTrackerHelper } from './delivery-tracker.helper';
 import { DeliveryTrackerService } from './delivery-tracker.service';
 import { DeliveryStatus, ITrackingRecord } from './delivery-tracker.types';
 import { ITrackerProvider } from './providers/tracker-provider.interface';
 import { DeliveryTrackerDocument } from './schemas/delivery-tracker.schema';
-import { toV2 } from '../../shared/components-v2';
+import { TrackingPhoto } from './notifiers/tracking-notifier';
+import { TrackingNotifierService } from './notifiers/tracking-notifier.service';
 
 @Injectable()
 export class DeliveryTrackerCron {
@@ -18,9 +17,8 @@ export class DeliveryTrackerCron {
 
   constructor(
     private readonly trackerService: DeliveryTrackerService,
-    private readonly trackerEmbeds: DeliveryTrackerEmbeds,
     private readonly trackerHelper: DeliveryTrackerHelper,
-    private readonly client: Client,
+    private readonly notifier: TrackingNotifierService,
     private readonly schedulerRegistry: SchedulerRegistry,
     private readonly httpService: AppHttpService,
   ) {}
@@ -184,6 +182,19 @@ export class DeliveryTrackerCron {
     }
   }
 
+  /**
+   * On-demand check of one tracker's code (the Telegram 🔄 button). Goes
+   * through the same path as the cron, so every target gets the new events
+   * and the next poll does not see them as already known.
+   */
+  public async refreshCode(trackingCode: string): Promise<void> {
+    const docs =
+      await this.trackerService.getActiveTrackersByCode(trackingCode);
+    if (!docs.length) return;
+    const provider = this.trackerHelper.getProvider(docs[0].provider);
+    if (provider) await this.pollSingleCode(docs[0].trackingCode, provider);
+  }
+
   public async handleDisplaySwap(
     doc: DeliveryTrackerDocument,
     newDisplayCode: string,
@@ -215,24 +226,11 @@ export class DeliveryTrackerCron {
       newUrl,
     );
 
-    for (const target of doc.broadcastTargets) {
-      if (target.status !== 'approved') continue;
-      try {
-        const msg = `🔄 **Notice:** Tracking code \`${doc.trackingCode}\` (${doc.remark}) is now tracked as \`${newDisplayCode}\`!`;
-        if (target.type === 'channel' && target.channelId) {
-          const channel = await this.client.channels.fetch(target.channelId);
-          if (channel && 'send' in channel)
-            await (channel as any).send({ content: msg });
-        } else if (target.type === 'dm') {
-          const user = await this.client.users.fetch(target.userId);
-          await user.send(msg);
-        }
-      } catch (e) {
-        this.logger.debug(
-          `Could not broadcast code swap to ${target.userId}: ${e instanceof Error ? e.message : String(e)}`,
-        );
-      }
-    }
+    await this.notifier.broadcast(doc.broadcastTargets, {
+      kind: 'displaySwap',
+      doc,
+      newDisplayCode,
+    });
   }
 
   public async processWebhookSync(
@@ -303,66 +301,44 @@ export class DeliveryTrackerCron {
       const recordStatus = this.trackerHelper.resolveStatus(doc.provider, [
         record,
       ]);
-      const embed = this.trackerEmbeds.trackingUpdateEmbed(
-        doc,
-        record,
-        recordStatus,
+      const photos = await this.downloadPhotos(doc, record);
+
+      // 500ms between sends respects Discord's rate limit and keeps order
+      await this.notifier.broadcast(
+        doc.broadcastTargets,
+        { kind: 'update', doc, record, status: recordStatus, photos },
+        500,
       );
+    }
+  }
 
-      const attachments: AttachmentBuilder[] = [];
-      if (record.photoUrls?.length) {
-        for (let i = 0; i < record.photoUrls.length; i++) {
-          const url = record.photoUrls[i];
-          if (!url?.startsWith('http')) continue;
-          try {
-            const res = await this.httpService.get(url, {
-              responseType: 'arraybuffer',
-            });
-            const buffer = Buffer.from(res.data);
-            let extension = url.split('.').pop()?.split('?')[0];
-            if (!extension || extension.length > 5) extension = 'jpg';
-            const filename = `delivered_${i + 1}.${extension}`;
-            const attachment = new AttachmentBuilder(buffer, {
-              name: filename,
-            });
-            if (i === 0) embed.setImage(`attachment://${filename}`);
-            attachments.push(attachment);
-          } catch (e) {
-            this.logger.warn(
-              `Failed to download photo[${i}] for ${doc.trackingCode}: ${e}`,
-            );
-          }
-        }
-      }
-
-      for (const target of doc.broadcastTargets) {
-        if (target.status !== 'approved') continue;
-
-        try {
-          if (target.type === 'channel' && target.channelId) {
-            const channel = await this.client.channels.fetch(target.channelId);
-            if (channel && 'send' in channel) {
-              await (channel as any).send(
-                toV2({
-                  embeds: [embed],
-                  files: attachments,
-                }),
-              );
-              // 500ms delay to respect Discord 50 req/sec rate limit & ensure order
-              await new Promise((r) => setTimeout(r, 500));
-            }
-          } else if (target.type === 'dm') {
-            const user = await this.client.users.fetch(target.userId);
-            await user.send(toV2({ embeds: [embed], files: attachments }));
-            await new Promise((r) => setTimeout(r, 500));
-          }
-        } catch (err) {
-          this.logger.warn(
-            `Failed to broadcast to ${target.type}:${target.userId}: ${err}`,
-          );
-        }
+  /** Download delivery proof photos once, so every platform can upload them. */
+  private async downloadPhotos(
+    doc: DeliveryTrackerDocument,
+    record: ITrackingRecord,
+  ): Promise<TrackingPhoto[]> {
+    const photos: TrackingPhoto[] = [];
+    const urls = record.photoUrls ?? [];
+    for (let i = 0; i < urls.length; i++) {
+      const url = urls[i];
+      if (!url?.startsWith('http')) continue;
+      try {
+        const res = await this.httpService.get(url, {
+          responseType: 'arraybuffer',
+        });
+        let extension = url.split('.').pop()?.split('?')[0];
+        if (!extension || extension.length > 5) extension = 'jpg';
+        photos.push({
+          buffer: Buffer.from(res.data),
+          filename: `delivered_${i + 1}.${extension}`,
+        });
+      } catch (e) {
+        this.logger.warn(
+          `Failed to download photo[${i}] for ${doc.trackingCode}: ${e}`,
+        );
       }
     }
+    return photos;
   }
 
   // ─── Stale Tracker Checks ────────────────────────────────────
@@ -401,28 +377,19 @@ export class DeliveryTrackerCron {
           `Tracker ${tracker.trackingCode} (owner: ${tracker.ownerId}) auto-failed after ${daysSinceUpdate} days.`,
         );
 
-        try {
-          const owner = await this.client.users.fetch(tracker.ownerId);
-          await owner.send(
-            `❌ Tracker \`${tracker.trackingCode}\` (${tracker.remark}) has been automatically closed after ${daysSinceUpdate} days without updates.`,
-          );
-        } catch {
-          // Owner DMs closed
-        }
+        await this.notifier.notifyOwner(tracker.ownerId, {
+          kind: 'autoFailed',
+          doc: tracker,
+          days: daysSinceUpdate,
+        });
         continue;
       }
 
       if (daysSinceUpdate % DeliveryTrackerConstants.STALE_WARNING_DAYS === 0) {
-        try {
-          const owner = await this.client.users.fetch(tracker.ownerId);
-          await owner.send(
-            toV2({
-              embeds: [this.trackerEmbeds.staleWarningEmbed(tracker)],
-            }),
-          );
-        } catch {
-          // Owner DMs closed
-        }
+        await this.notifier.notifyOwner(tracker.ownerId, {
+          kind: 'stale',
+          doc: tracker,
+        });
       }
     }
   }

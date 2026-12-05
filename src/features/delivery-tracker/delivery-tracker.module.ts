@@ -10,6 +10,12 @@ import { DeliveryTrackerCron } from './delivery-tracker.cron';
 import { DeliveryTrackerEmbeds } from './delivery-tracker.embeds';
 import { DeliveryTrackerHelper } from './delivery-tracker.helper';
 import { DeliveryTrackerService } from './delivery-tracker.service';
+import { DiscordTrackingNotifier } from './notifiers/discord.notifier';
+import { TelegramTrackingNotifier } from './notifiers/telegram.notifier';
+import { TRACKING_NOTIFIERS } from './notifiers/tracking-notifier';
+import { TrackingNotifierService } from './notifiers/tracking-notifier.service';
+import { TelegramTrackCommands } from './telegram/telegram-track.commands';
+import { TelegramTrackFormatter } from './telegram/telegram-track.formatter';
 import { GhnProvider } from './providers/ghn/ghn.provider';
 import { JntProvider } from './providers/jnt/jnt.provider';
 import { LexProvider } from './providers/lex/lex.provider';
@@ -18,11 +24,21 @@ import {
   DeliveryTracker,
   DeliveryTrackerSchema,
 } from './schemas/delivery-tracker.schema';
+import { AccountLink, AccountLinkSchema } from './linking/account-link.schema';
+import { AccountLinkService } from './linking/account-link.service';
+import { CrossPlatformTrackService } from './linking/cross-platform-track.service';
+import { TelegramQrHandler } from './telegram/telegram-qr.handler';
+import {
+  TelegramChatSettings,
+  TelegramChatSettingsSchema,
+} from './telegram/telegram-chat-settings.schema';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: DeliveryTracker.name, schema: DeliveryTrackerSchema },
+      { name: AccountLink.name, schema: AccountLinkSchema },
+      { name: TelegramChatSettings.name, schema: TelegramChatSettingsSchema },
     ]),
     AppHttpModule,
     AppCacheModule,
@@ -36,7 +52,22 @@ import {
     ...DeliveryTrackerCommandProviders,
     DeliveryTrackerCron,
     DeliveryTrackerConstants,
-    DeliveryTrackerConstants,
+    DiscordTrackingNotifier,
+    TelegramTrackingNotifier,
+    {
+      provide: TRACKING_NOTIFIERS,
+      useFactory: (
+        discord: DiscordTrackingNotifier,
+        telegram: TelegramTrackingNotifier,
+      ) => [discord, telegram],
+      inject: [DiscordTrackingNotifier, TelegramTrackingNotifier],
+    },
+    TrackingNotifierService,
+    TelegramTrackFormatter,
+    AccountLinkService,
+    CrossPlatformTrackService,
+    TelegramTrackCommands,
+    TelegramQrHandler,
     SpxProvider,
     JntProvider,
     GhnProvider,

@@ -37,6 +37,12 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
   /** userId → status, so ordinary messages don't hit MongoDB. */
   private readonly statusCache = new Map<string, TelegramUserStatus | null>();
   private stopped = false;
+  /**
+   * Feature handlers go here, not on the bot: polling starts in
+   * onModuleInit, and grammY refuses bot.use() once updates are being
+   * handled. A Composer has no such lock, so late registration is safe.
+   */
+  private readonly features = new Composer<Context>();
 
   constructor(
     config: ConfigService,
@@ -63,6 +69,7 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
 
     // Access control first, so no feature handler sees strangers' updates.
     this.bot.use(this.accessComposer());
+    this.bot.use(this.features);
 
     this.bot.catch((err) => {
       this.logger.error(
@@ -77,7 +84,7 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
 
   /** Register a feature's handlers. No-op when the bot is disabled. */
   use(composer: Composer<Context>): void {
-    this.bot?.use(composer);
+    if (this.bot) this.features.use(composer);
   }
 
   /**

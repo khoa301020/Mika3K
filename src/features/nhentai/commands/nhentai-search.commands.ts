@@ -16,7 +16,7 @@ import {
   TextCommand,
 } from 'necord';
 import { PaginationService } from '../../../shared/pagination';
-import { NHentaiMessage, NHentaiEmbed } from '../nhentai.events';
+import { NHentaiMessage, NHentaiEmbed } from '../presenters';
 import { v2PlainText } from '../../../shared/components-v2';
 import type { INHentai } from '../nhentai.service';
 import { NHentaiService } from '../nhentai.service';

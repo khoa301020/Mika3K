@@ -15,8 +15,8 @@ export const envValidationSchema = Joi.object({
   TELEGRAM_BOT_TOKEN: Joi.string().optional(),
   // Same token under the name used on Northflank; either one enables the bot
   TELEGRAM_BOT_API: Joi.string().optional(),
-  // Comma-separated Telegram user ids allowed to use the bot; empty = anyone
-  TELEGRAM_ALLOWED_USER_IDS: Joi.string().optional().allow(''),
+  // Telegram user id of the bot owner, who approves other users (stored in MongoDB)
+  TELEGRAM_OWNER_ID: Joi.string().optional().allow(''),
 
   // MongoDB
   MONGO_URI: Joi.string().required(),

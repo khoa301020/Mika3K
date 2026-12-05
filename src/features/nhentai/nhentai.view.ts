@@ -70,6 +70,8 @@ export interface NHentaiViewField {
 export interface NHentaiView {
   id: number;
   title: string;
+  /** Original (usually Japanese) title, when it differs from `title`. */
+  originalTitle: string | null;
   url: string;
   coverUrl: string;
   pages: number;
@@ -94,6 +96,12 @@ export const toNHentaiView = (data: INHentai): NHentaiView => ({
     data.title.english ||
     data.title.japanese ||
     `#${data.id}`,
+  originalTitle:
+    data.title.japanese &&
+    data.title.japanese !==
+      (data.title.pretty || data.title.english || data.title.japanese)
+      ? data.title.japanese
+      : null,
   url: `https://nhentai.net/g/${data.id}/`,
   coverUrl: data.coverUrl,
   pages: data.num_pages,

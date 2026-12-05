@@ -1,74 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Context, On } from 'necord';
 import type { ContextOf } from 'necord';
-import { ChannelType, EmbedBuilder, User } from 'discord.js';
-import { NHentaiService, INHentai } from './nhentai.service';
+import { ChannelType } from 'discord.js';
+import { INHentai, NHentaiService } from './nhentai.service';
 import { NotifyChannelService, NotifyType } from '../../shared/notify-channel';
 import { toV2 } from '../../shared/components-v2';
+import { NHentaiEmbed } from './presenters';
+import { findNHentaiCodes, lookupNHentaiCodes } from './nhentai.view';
 
-const tagNames = (data: INHentai, type: string): string =>
-  data.tags
-    ?.filter((tag) => tag.type === type)
-    .map((tag) => tag.name)
-    .join(', ')
-    .slice(0, 1024) || 'none';
-
-export const NHentaiEmbed = (
-  data: INHentai,
-  author: User,
-  page?: number,
-  totalPages?: number,
-): EmbedBuilder => {
-  const embed = new EmbedBuilder()
-    .setColor(0xed2553)
-    .setAuthor({
-      name: 'nHentai',
-      iconURL:
-        'https://cdn.discordapp.com/app-icons/1182582420366835773/0c8de65e94b2aee08e3328ce78cfba15.png?size=256',
-    })
-    .setTitle(
-      (
-        data.title.pretty ||
-        data.title.english ||
-        data.title.japanese ||
-        `#${data.id}`
-      ).slice(0, 256),
-    )
-    .setURL(`https://nhentai.net/g/${data.id}`)
-    .setThumbnail(data.coverUrl)
-    .setFooter({
-      text: `${author.username}${page && totalPages ? ` | Page ${page}/${totalPages}` : ''}`,
-      iconURL: author.displayAvatarURL(),
-    });
-
-  if (data.tags) {
-    embed.addFields(
-      { name: 'Tags', value: tagNames(data, 'tag') },
-      { name: 'Parodies', value: tagNames(data, 'parody'), inline: true },
-      { name: 'Characters', value: tagNames(data, 'character'), inline: true },
-      { name: 'Artists', value: tagNames(data, 'artist'), inline: true },
-    );
-  }
-  embed.addFields(
-    { name: 'Code', value: data.id.toString(), inline: true },
-    { name: 'Pages', value: data.num_pages.toString(), inline: true },
-    { name: 'Favorites', value: data.num_favorites.toString(), inline: true },
-  );
-  if (data.tags) {
-    embed.addFields({
-      name: 'Languages',
-      value: tagNames(data, 'language'),
-      inline: true,
-    });
-  }
-  if (data.upload_date) embed.setTimestamp(data.upload_date * 1000);
-  return embed;
-};
-
-/** Message body for one gallery, as a components-v2 card. */
-export const NHentaiMessage = (data: INHentai, author: User) =>
-  toV2({ embeds: [NHentaiEmbed(data, author)] });
-
+/** Discord: auto-view codes in NSFW channels that enabled it. */
 @Injectable()
 export class NHentaiEvents {
   private readonly logger = new Logger(NHentaiEvents.name);
@@ -86,7 +26,6 @@ export class NHentaiEvents {
     if (message.channel.type !== ChannelType.GuildText) return;
     if (!message.channel.nsfw) return;
 
-    // Only auto-view in channels that have been explicitly enabled
     const isEnabled = await this.notifyChannelService.isChannelEnabled(
       message.channelId,
       NotifyType.NHENTAI_AUTOVIEW,
@@ -98,32 +37,21 @@ export class NHentaiEvents {
     )
       return;
 
-    let codes: Array<string> | null = message.content
-      .replace(/<a?:.+?:\d+>/g, '') // remove emojis
-      .replace(/<@!?\d+>/g, '') // remove mentions
-      .replace(/https?:\/\/\S+/g, '') // remove links
-      .match(/(?<!\d)\d{6}(?!\d)/g);
+    const codes = findNHentaiCodes(message.content);
+    if (!codes.length) return;
 
-    if (!codes || codes.length === 0) return;
-
-    codes = [...new Set(codes)].slice(0, 3); // limit to 3 embeds per message (CommonConstants.EMBED_LIMIT_PER_MESSAGE was typically 3)
-
-    const results: Array<INHentai> = [];
+    let found: INHentai[];
     try {
-      if ('sendTyping' in message.channel) await message.channel.sendTyping();
-
-      for (const code of codes) {
-        const data = await this.nhentaiService.getGallery(code);
-        if (data) results.push(data);
-        await new Promise((resolve) => setTimeout(resolve, 3333));
-      }
-    } catch (err: any) {
+      await message.channel.sendTyping();
+      found = (await lookupNHentaiCodes(this.nhentaiService, codes)).flatMap(
+        (r) => (r.status === 'ok' ? [r.gallery] : []),
+      );
+    } catch (err) {
       this.logger.error('Failed to autoview nHentai codes', err);
-      await message.react('❌').catch(() => {});
-      return;
+      found = [];
     }
 
-    if (results.length === 0) {
+    if (!found.length) {
       await message.react('❌').catch(() => {});
       return;
     }
@@ -131,7 +59,7 @@ export class NHentaiEvents {
     await message
       .reply(
         toV2({
-          embeds: results.map((r) => NHentaiEmbed(r, message.author)),
+          embeds: found.map((g) => NHentaiEmbed(g, message.author)),
           allowedMentions: { repliedUser: false },
         }),
       )

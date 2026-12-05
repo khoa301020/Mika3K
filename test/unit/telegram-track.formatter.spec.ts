@@ -16,6 +16,9 @@ const buttons = (kb: any) =>
     ),
   );
 
+const A = '<a href="https://spx.vn/track?tracking_number=SPXVN123">';
+const T = '<tg-time unix="1767935244" format="dt">12:07 09/01</tg-time>';
+
 describe('TelegramTrackFormatter', () => {
   const f = new TelegramTrackFormatter();
 
@@ -37,20 +40,20 @@ describe('TelegramTrackFormatter', () => {
       const out = f.update(makeTracker(), makeRecord(), status);
       const lines = out.split('\n');
       expect(lines).toHaveLength(2);
-      expect(lines[0]).toBe('🚚 <code>12:07 09/01</code> <b>Áo khoác</b>');
+      expect(lines[0]).toBe(`🚚 ${T} ${A}<b>Áo khoác</b></a>`);
       expect(lines[1]).toBe('└ Đơn hàng đang được vận chuyển');
     });
 
     it('falls back to the code (display code first) when there is no remark', () => {
       const out = f.update(makeTracker({ remark: '' }), makeRecord(), status);
-      expect(out.split('\n')[0]).toMatch(/<b><code>SPXVN123<\/code><\/b>$/);
+      expect(out.split('\n')[0]).toMatch(/<b>SPXVN123<\/b><\/a>$/);
       const swapped = f.update(
         makeTracker({ remark: '', providerMeta: { displayCode: 'VN999' } }),
         makeRecord(),
         status,
       );
-      expect(swapped).toContain('<code>VN999</code>');
-      expect(swapped).not.toContain('SPXVN123');
+      expect(swapped).toContain('<b>VN999</b>');
+      expect(swapped).not.toContain('<b>SPXVN123</b>');
     });
 
     it('uses the code when the remark equals the code', () => {
@@ -59,7 +62,7 @@ describe('TelegramTrackFormatter', () => {
         makeRecord(),
         status,
       );
-      expect(out).toContain('<b><code>SPXVN123</code></b>');
+      expect(out).toContain('<b>SPXVN123</b>');
     });
 
     it('shows "@ X" for the current location', () => {
@@ -68,7 +71,7 @@ describe('TelegramTrackFormatter', () => {
         makeRecord({ location: 'Bưu cục Q1' }),
         status,
       );
-      expect(out).toContain('vận chuyển @ Bưu cục Q1');
+      expect(out).toContain('vận chuyển <i>@ Bưu cục Q1</i>');
     });
 
     it('shows "→ Y" for the next location', () => {
@@ -77,7 +80,7 @@ describe('TelegramTrackFormatter', () => {
         makeRecord({ location: '→ DN Mega SOC' }),
         status,
       );
-      expect(out).toContain('vận chuyển → DN Mega SOC');
+      expect(out).toContain('vận chuyển <i>→ DN Mega SOC</i>');
       expect(out).not.toContain('@');
     });
 
@@ -107,7 +110,7 @@ describe('TelegramTrackFormatter', () => {
         makeRecord({ location: 'L'.repeat(50) }),
         status,
       );
-      expect(out).toContain(` @ ${'L'.repeat(29)}…`);
+      expect(out).toContain(`<i>@ ${'L'.repeat(29)}…</i>`);
     });
 
     it('truncates the event to 160 chars and falls back to status', () => {
@@ -133,13 +136,13 @@ describe('TelegramTrackFormatter', () => {
         makeRecord({ reason: 'Khách <hẹn> lại' }),
         status,
       );
-      expect(out.split('\n')[2]).toBe('   ⚠️ Khách &lt;hẹn&gt; lại');
+      expect(out.split('\n')[2]).toBe('   ⚠️ <i>Khách &lt;hẹn&gt; lại</i>');
       const long = f.update(
         makeTracker(),
         makeRecord({ reason: 'r'.repeat(150) }),
         status,
       );
-      expect(long).toContain(`⚠️ ${'r'.repeat(119)}…`);
+      expect(long).toContain(`⚠️ <i>${'r'.repeat(119)}…</i>`);
     });
 
     it('escapes remark, description and location', () => {
@@ -149,7 +152,7 @@ describe('TelegramTrackFormatter', () => {
         status,
       );
       expect(out).toContain('<b>&lt;script&gt;</b>');
-      expect(out).toContain('a &amp; b @ &lt;x&gt;');
+      expect(out).toContain('a &amp; b <i>@ &lt;x&gt;</i>');
       expect(out).not.toContain('<script>');
     });
   });
@@ -159,7 +162,9 @@ describe('TelegramTrackFormatter', () => {
       const out = f.info(makeTracker());
       expect(out).toContain('⏳ Hãng vận chuyển chưa có cập nhật');
       expect(out).not.toContain('Lịch sử');
-      expect(out).toContain('<code>SPXVN123</code> · SPX · nguồn Discord');
+      expect(out).toContain(
+        '<code>SPXVN123</code> · SPX · <i>nguồn Discord</i>',
+      );
     });
 
     it('prepends the note and renders progress', () => {
@@ -174,7 +179,7 @@ describe('TelegramTrackFormatter', () => {
     it('renders the latest record block with optional lines only when present', () => {
       const bare = f.info(makeTracker({ records: [makeRecord()] }));
       expect(bare).toContain(
-        '📌 <b>In transit</b>\nĐơn hàng đang được vận chuyển\n🕒 09/01/2026 12:07',
+        '<blockquote>📌 <b>In transit</b>\nĐơn hàng đang được vận chuyển\n🕒 <tg-time unix="1767935244" format="wdt">09/01/2026 12:07</tg-time></blockquote>',
       );
       expect(bare).not.toContain('📍');
       expect(bare).not.toContain('⚠️');
@@ -221,7 +226,7 @@ describe('TelegramTrackFormatter', () => {
         }),
       );
       expect(out).toContain('📜 <b>Lịch sử</b>\n<blockquote expandable>');
-      expect(out).toContain('<b>Picked</b>\nLấy hàng · Kho &lt;B&gt;');
+      expect(out).toContain('<b>Picked</b>\nLấy hàng · <i>Kho &lt;B&gt;</i>');
       expect(out).toContain('<b>Created</b>\nTạo đơn</blockquote>');
     });
 
@@ -256,7 +261,7 @@ describe('TelegramTrackFormatter', () => {
       expect(p0).toContain(`📋 <b>Đơn của bạn</b> (${LIST_PAGE_SIZE + 2})`);
       expect(p0).toContain('<b>1.</b>');
       expect(p0).toContain(
-        '<b>R0</b>\n     <code>C0</code> · SPX · Đang vận chuyển',
+        '<b>R0</b></a>\n     <code>C0</code> · SPX · Đang vận chuyển',
       );
       expect(p0).toContain('Trang 1/2');
       const p1 = f.list(trackers, 1, true);
@@ -276,19 +281,25 @@ describe('TelegramTrackFormatter', () => {
 
     it('displaySwap', () => {
       expect(f.displaySwap(t, 'VN<1>')).toBe(
-        '🔄 <b>A&amp;B</b> (<code>SPXVN123</code>) giờ được theo dõi bằng mã mới <code>VN&lt;1&gt;</code>.',
+        '🔄 ' +
+          A +
+          '<b>A&amp;B</b></a> (<code>SPXVN123</code>) giờ được theo dõi bằng mã mới <code>VN&lt;1&gt;</code>.',
       );
     });
 
     it('stale', () => {
       expect(f.stale(t)).toBe(
-        '⚠️ <b>A&amp;B</b> (<code>SPXVN123</code>) đã 10+ ngày không có cập nhật. Nếu không cần nữa, bấm 🔕 hoặc gửi /untrack.',
+        '⚠️ ' +
+          A +
+          '<b>A&amp;B</b></a> (<code>SPXVN123</code>) đã 10+ ngày không có cập nhật. Nếu không cần nữa, bấm 🔕 hoặc gửi /untrack.',
       );
     });
 
     it('autoFailed', () => {
       expect(f.autoFailed(t, 60)).toBe(
-        '❌ <b>A&amp;B</b> (<code>SPXVN123</code>) đã tự đóng sau 60 ngày không có cập nhật.',
+        '❌ ' +
+          A +
+          '<b>A&amp;B</b></a> (<code>SPXVN123</code>) đã tự đóng sau 60 ngày không có cập nhật.',
       );
     });
   });

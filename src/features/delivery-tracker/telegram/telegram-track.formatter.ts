@@ -64,6 +64,23 @@ export class TelegramTrackFormatter {
       .replace(/"/g, '&quot;');
   }
 
+  /** Bold title linking to the carrier's tracking page when there is one. */
+  private titleLink(tracker: DeliveryTrackerDocument, text: string): string {
+    const bold = `<b>${text}</b>`;
+    return tracker.trackingUrl
+      ? `<a href="${this.escape(tracker.trackingUrl)}">${bold}</a>`
+      : bold;
+  }
+
+  /**
+   * Telegram date_time entity: rendered in each reader's own timezone and
+   * locale (`d`/`t` short date/time, `w` weekday, `r` relative). The fallback
+   * text, in the bot's timezone, shows on clients without support.
+   */
+  private time(unixSeconds: number, format: string, fallback: string): string {
+    return `<tg-time unix="${Math.floor(unixSeconds)}" format="${format}">${this.escape(fallback)}</tg-time>`;
+  }
+
   statusLabel(status: DeliveryStatus): string {
     const emoji = DeliveryTrackerConstants.STATUS_EMOJI[status] ?? '📦';
     return `${emoji} ${STATUS_VI[status] ?? status}`;
@@ -88,8 +105,8 @@ export class TelegramTrackFormatter {
       tracker.providerMeta?.displayCode || tracker.trackingCode;
     const source = tracker.source === 'telegram' ? 'Telegram' : 'Discord';
     return [
-      `${emoji} <b>${this.escape(tracker.remark)}</b>`,
-      `<code>${this.escape(displayCode)}</code> · ${this.escape(tracker.provider)} · nguồn ${source}`,
+      `${emoji} ${this.titleLink(tracker, this.escape(tracker.remark))}`,
+      `<code>${this.escape(displayCode)}</code> · ${this.escape(tracker.provider)} · <i>nguồn ${source}</i>`,
     ].join('\n');
   }
 
@@ -97,7 +114,7 @@ export class TelegramTrackFormatter {
   short(tracker: DeliveryTrackerDocument): string {
     const displayCode =
       tracker.providerMeta?.displayCode || tracker.trackingCode;
-    return `<b>${this.escape(tracker.remark)}</b> (<code>${this.escape(displayCode)}</code>)`;
+    return `${this.titleLink(tracker, this.escape(tracker.remark))} (<code>${this.escape(displayCode)}</code>)`;
   }
 
   /** Push notification for one new carrier event. */
@@ -117,18 +134,20 @@ export class TelegramTrackFormatter {
     );
     // Two light lines: the remark names the order (the code is one tap away
     // in 📜), the event reads as a sub-line with a quiet timestamp.
-    const title =
-      tracker.remark && tracker.remark !== code
-        ? this.escape(tracker.remark)
-        : `<code>${this.escape(code)}</code>`;
-    // Time goes up front, boxed (monospace), to balance the short title line
-    // against the long event line.
+    const title = this.escape(
+      tracker.remark && tracker.remark !== code ? tracker.remark : code,
+    );
+    // Time up front (date_time entity: highlighted, in the reader's own
+    // timezone) balances the short title line against the long event line.
+    // The title opens the carrier's tracking page.
     const lines = [
-      `${emoji} <code>${this.shortTime(record.timestamp)}</code> <b>${title}</b>`,
+      `${emoji} ${this.time(record.timestamp, 'dt', this.shortTime(record.timestamp))} ${this.titleLink(tracker, title)}`,
       `└ ${event}${this.whereSuffix(record.location, record.description)}`,
     ];
     if (record.reason) {
-      lines.push(`   ⚠️ ${this.escape(this.truncate(record.reason, 120))}`);
+      lines.push(
+        `   ⚠️ <i>${this.escape(this.truncate(record.reason, 120))}</i>`,
+      );
     }
     return lines.join('\n');
   }
@@ -143,7 +162,7 @@ export class TelegramTrackFormatter {
     const name = location.replace(/^→\s*/, '').trim().toLowerCase();
     if (name && description?.toLowerCase().includes(name)) return '';
     const text = this.escape(this.truncate(location.replace(/^→\s*/, ''), 30));
-    return location.startsWith('→') ? ` → ${text}` : ` @ ${text}`;
+    return location.startsWith('→') ? ` <i>→ ${text}</i>` : ` <i>@ ${text}</i>`;
   }
 
   /** `18:07 05/12` */
@@ -188,7 +207,7 @@ export class TelegramTrackFormatter {
       0,
       DeliveryTrackerConstants.HISTORY_RECORDS_LIMIT,
     )) {
-      const line = `${this.formatTimestamp(r.timestamp)} · <b>${this.escape(r.status)}</b>\n${this.escape(r.description)}${r.location ? ` · ${this.escape(r.location)}` : ''}`;
+      const line = `${this.time(r.timestamp, 'dt', this.formatTimestamp(r.timestamp))} · <b>${this.escape(r.status)}</b>\n${this.escape(r.description)}${r.location ? ` · <i>${this.escape(r.location)}</i>` : ''}`;
       if (length + line.length + 1 > MESSAGE_LIMIT) break;
       lines.push(line);
       length += line.length + 1;
@@ -212,7 +231,7 @@ Gửi /track <code>MÃ_VẬN_ĐƠN ghi chú</code> để bắt đầu.`;
       const emoji =
         DeliveryTrackerConstants.STATUS_EMOJI[t.lastKnownStatus] ?? '📦';
       const code = t.providerMeta?.displayCode || t.trackingCode;
-      return `<b>${start + i + 1}.</b> ${emoji} <b>${this.escape(t.remark)}</b>\n     <code>${this.escape(code)}</code> · ${this.escape(t.provider)} · ${STATUS_VI[t.lastKnownStatus] ?? ''}`;
+      return `<b>${start + i + 1}.</b> ${emoji} ${this.titleLink(t, this.escape(t.remark))}\n     <code>${this.escape(code)}</code> · ${this.escape(t.provider)} · ${STATUS_VI[t.lastKnownStatus] ?? ''}`;
     });
     const footer = pages > 1 ? `\n\nTrang ${page + 1}/${pages}` : '';
     return `📋 <b>${isGroup ? 'Đơn của nhóm' : 'Đơn của bạn'}</b> (${trackers.length})\n\n${lines.join('\n')}\n\nBấm số để xem chi tiết.${footer}`;
@@ -290,8 +309,11 @@ Gửi /track <code>MÃ_VẬN_ĐƠN ghi chú</code> để bắt đầu.`;
     ) {
       lines.push(`🚚 ${this.escape(record.rawData.shippingProvider)}`);
     }
-    lines.push(`🕒 ${this.formatTimestamp(record.timestamp)}`);
-    return lines.join('\n');
+    lines.push(
+      `🕒 ${this.time(record.timestamp, 'wdt', this.formatTimestamp(record.timestamp))}`,
+    );
+    // Quoted so the latest event stands out from the collapsed history.
+    return `<blockquote>${lines.join('\n')}</blockquote>`;
   }
 
   private formatTimestamp(unixSeconds: number): string {

@@ -1,6 +1,6 @@
+import { createServer, Server } from 'node:http';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { setupSwagger } from './api/swagger';
@@ -19,7 +19,21 @@ process.on('uncaughtException', (err) => {
   process.exit(1);
 });
 
+// Nest binds the port only after every bootstrap hook (incl. the Discord
+// login) finishes, which can exceed Render's port-scan timeout on 0.1 CPU.
+// Hold the port with a placeholder server until Nest is ready to listen.
+function startPlaceholder(port: number): Server {
+  return createServer((req, res) => {
+    const live = req.url?.startsWith('/api/health/live');
+    res.writeHead(live ? 200 : 503, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ status: live ? 'starting' : 'unavailable' }));
+  }).listen(port, '0.0.0.0');
+}
+
 async function bootstrap() {
+  const port = Number(process.env.PORT ?? 3000);
+  const placeholder = startPlaceholder(port);
+
   const app = await NestFactory.create(AppModule, {
     bufferLogs: true,
   });
@@ -34,7 +48,6 @@ async function bootstrap() {
   const logger = await app.resolve(AppLoggerService);
   app.useLogger(logger);
 
-  const configService = app.get(ConfigService);
   // Tell our logger where we are conceptually
   logger.setContext('Bootstrap');
 
@@ -59,7 +72,9 @@ async function bootstrap() {
   setupSwagger(app);
 
   // Start
-  const port = configService.get<number>('PORT', 3000);
+  await app.init();
+  await new Promise<void>((resolve) => placeholder.close(() => resolve()));
+  placeholder.closeAllConnections();
   await app.listen(port);
   logger.log(`Application running on port ${port}`);
   logger.log(`Swagger docs available at http://localhost:${port}/api/docs`);

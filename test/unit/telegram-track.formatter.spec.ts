@@ -37,10 +37,8 @@ describe('TelegramTrackFormatter', () => {
       const out = f.update(makeTracker(), makeRecord(), status);
       const lines = out.split('\n');
       expect(lines).toHaveLength(2);
-      expect(lines[0]).toMatch(/ <b>Áo khoác<\/b>$/);
-      expect(lines[1]).toBe(
-        '└ Đơn hàng đang được vận chuyển · <i>12:07 09/01</i>',
-      );
+      expect(lines[0]).toBe('🚚 <code>12:07 09/01</code> <b>Áo khoác</b>');
+      expect(lines[1]).toBe('└ Đơn hàng đang được vận chuyển');
     });
 
     it('falls back to the code (display code first) when there is no remark', () => {
@@ -70,7 +68,7 @@ describe('TelegramTrackFormatter', () => {
         makeRecord({ location: 'Bưu cục Q1' }),
         status,
       );
-      expect(out).toContain('vận chuyển @ Bưu cục Q1 · <i>');
+      expect(out).toContain('vận chuyển @ Bưu cục Q1');
     });
 
     it('shows "→ Y" for the next location', () => {
@@ -79,7 +77,7 @@ describe('TelegramTrackFormatter', () => {
         makeRecord({ location: '→ DN Mega SOC' }),
         status,
       );
-      expect(out).toContain('vận chuyển → DN Mega SOC · <i>');
+      expect(out).toContain('vận chuyển → DN Mega SOC');
       expect(out).not.toContain('@');
     });
 
@@ -93,7 +91,7 @@ describe('TelegramTrackFormatter', () => {
         status,
       );
       expect(here.split('\n')[1]).toBe(
-        '└ Đơn hàng đã đến kho 36-DNG Cam Le Hub · <i>12:07 09/01</i>',
+        '└ Đơn hàng đã đến kho 36-DNG Cam Le Hub',
       );
       const next = f.update(
         makeTracker(),
@@ -109,7 +107,7 @@ describe('TelegramTrackFormatter', () => {
         makeRecord({ location: 'L'.repeat(50) }),
         status,
       );
-      expect(out).toContain(` @ ${'L'.repeat(29)}… · `);
+      expect(out).toContain(` @ ${'L'.repeat(29)}…`);
     });
 
     it('truncates the event to 160 chars and falls back to status', () => {
@@ -118,13 +116,13 @@ describe('TelegramTrackFormatter', () => {
         makeRecord({ description: 'x'.repeat(200) }),
         status,
       );
-      expect(long).toContain(`└ ${'x'.repeat(159)}… · `);
+      expect(long).toContain(`└ ${'x'.repeat(159)}…`);
       const noDesc = f.update(
         makeTracker(),
         makeRecord({ description: '' }),
         status,
       );
-      expect(noDesc).toContain('└ In transit · ');
+      expect(noDesc).toContain('└ In transit');
     });
 
     it('adds a reason line only when present, truncated to 120', () => {

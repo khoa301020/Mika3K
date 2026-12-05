@@ -121,9 +121,11 @@ export class TelegramTrackFormatter {
       tracker.remark && tracker.remark !== code
         ? this.escape(tracker.remark)
         : `<code>${this.escape(code)}</code>`;
+    // Time goes up front, boxed (monospace), to balance the short title line
+    // against the long event line.
     const lines = [
-      `${emoji} <b>${title}</b>`,
-      `└ ${event}${this.whereSuffix(record.location, record.description)} · <i>${this.shortTime(record.timestamp)}</i>`,
+      `${emoji} <code>${this.shortTime(record.timestamp)}</code> <b>${title}</b>`,
+      `└ ${event}${this.whereSuffix(record.location, record.description)}`,
     ];
     if (record.reason) {
       lines.push(`   ⚠️ ${this.escape(this.truncate(record.reason, 120))}`);

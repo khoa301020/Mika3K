@@ -26,6 +26,8 @@ import { DeliveryTrackerConstants } from '../delivery-tracker.constants';
 import { DeliveryTrackerEmbeds } from '../delivery-tracker.embeds';
 import { DeliveryTrackerHelper } from '../delivery-tracker.helper';
 import { DeliveryTrackerService } from '../delivery-tracker.service';
+import { AccountLinkService } from '../linking/account-link.service';
+import { CrossPlatformTrackService } from '../linking/cross-platform-track.service';
 import { DeliveryProvider, DeliveryStatus } from '../delivery-tracker.types';
 import type {
   IBroadcastTarget,
@@ -48,6 +50,8 @@ export class TrackCommands {
     private readonly paginationService: PaginationService,
     private readonly client: Client,
     private readonly httpService: AppHttpService,
+    private readonly links: AccountLinkService,
+    private readonly crossTrack: CrossPlatformTrackService,
   ) {}
 
   // ─── Slash: /delivery track ───────────────────────────────────
@@ -77,24 +81,35 @@ export class TrackCommands {
         return;
       }
 
-      const broadcastTargets: IBroadcastTarget[] = [
-        this.trackerHelper.buildOwnerBroadcastTarget(
-          interaction.user.id,
-          interaction.channelId,
-          guildId,
-          isDm,
-        ),
-      ];
+      const here = this.trackerHelper.buildOwnerBroadcastTarget(
+        interaction.user.id,
+        interaction.channelId,
+        guildId,
+        isDm,
+      );
 
       let result;
       try {
-        result = await this.trackerHelper.createTrackerWithInitialFetch(
+        const broadcastTargets: IBroadcastTarget[] =
+          await this.crossTrack.buildTargets(
+            interaction.user.id,
+            here,
+            dto.notify ?? 'here',
+          );
+        const tracked = await this.crossTrack.track(
           code,
           provider,
           remark,
           interaction.user.id,
           broadcastTargets,
         );
+        if (tracked.kind === 'attached') {
+          await interaction.editReply(
+            `🔗 You already track \`${tracked.tracker.trackingCode}\` from your linked Telegram account: added ${tracked.added} new notification target(s) to it.`,
+          );
+          return;
+        }
+        result = tracked;
       } catch (err: any) {
         await interaction.editReply(`⚠️ ${err.message}`);
         return;
@@ -357,7 +372,7 @@ export class TrackCommands {
 
     try {
       const trackers = await this.trackerService.getVisibleTrackers(
-        interaction.user.id,
+        await this.links.identities(interaction.user.id),
       );
 
       if (!trackers.length) {

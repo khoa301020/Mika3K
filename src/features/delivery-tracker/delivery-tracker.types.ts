@@ -32,13 +32,28 @@ export interface ITrackingRecord {
   rawData?: any;
 }
 
+/** Where a tracker was registered. Notifications still follow broadcastTargets. */
+export type TrackerSource = 'discord' | 'telegram';
+
+/** Error with a stable code, so each platform can word it in its own language. */
+export class DeliveryTrackerError extends Error {
+  constructor(
+    readonly code: 'TRACKER_EXISTS' | 'NOT_LINKED',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 export type BroadcastStatus = 'approved' | 'pending';
 
 export interface IBroadcastTarget {
   userId: string;
   channelId?: string;
   guildId?: string;
-  type: 'dm' | 'channel';
+  /** Telegram chat to send to (type 'telegram') */
+  chatId?: string;
+  type: 'dm' | 'channel' | 'telegram';
   status: BroadcastStatus;
   inviteMessageId?: string;
 }

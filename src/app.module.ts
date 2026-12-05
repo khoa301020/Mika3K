@@ -5,6 +5,7 @@ import { BotModule } from './core/bot';
 import { AppConfigModule } from './core/config';
 import { DatabaseModule } from './core/database';
 import { LoggerModule } from './core/logger';
+import { TelegramModule } from './core/telegram';
 import { BlueArchiveModule } from './features/blue-archive';
 import { DeliveryTrackerModule } from './features/delivery-tracker/delivery-tracker.module';
 import { HoyolabModule } from './features/hoyolab/hoyolab.module';
@@ -29,6 +30,7 @@ import { AppSchedulerModule } from './shared/scheduler';
     EventEmitterModule.forRoot(),
     DatabaseModule,
     BotModule,
+    TelegramModule,
     LoggerModule,
 
     // Shared

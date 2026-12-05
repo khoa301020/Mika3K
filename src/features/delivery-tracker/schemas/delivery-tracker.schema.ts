@@ -4,6 +4,7 @@ import { DeliveryProvider, DeliveryStatus } from '../delivery-tracker.types';
 import type {
   IBroadcastTarget,
   ITrackingRecord,
+  TrackerSource,
 } from '../delivery-tracker.types';
 
 export type DeliveryTrackerDocument = DeliveryTracker & Document;
@@ -24,6 +25,10 @@ export class DeliveryTracker {
 
   @Prop({ required: true, type: String, index: true })
   ownerId: string;
+
+  /** Platform the tracker was registered on (older docs: discord) */
+  @Prop({ type: String, enum: ['discord', 'telegram'], default: 'discord' })
+  source: TrackerSource;
 
   @Prop({ type: Array, default: [] })
   broadcastTargets: IBroadcastTarget[];

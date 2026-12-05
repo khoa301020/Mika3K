@@ -1,7 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { DeliveryProvider, DeliveryStatus } from './delivery-tracker.types';
+import {
+  DeliveryProvider,
+  DeliveryStatus,
+  DeliveryTrackerError,
+} from './delivery-tracker.types';
 import type {
   IBroadcastTarget,
   ITrackingRecord,
@@ -58,7 +62,8 @@ export class DeliveryTrackerService {
       .lean()) as any;
 
     if (existing) {
-      throw new Error(
+      throw new DeliveryTrackerError(
+        'TRACKER_EXISTS',
         `Tracker for \`${trackingCode}\` already exists. Use \`track-edit\` to modify it.`,
       );
     }
@@ -69,6 +74,7 @@ export class DeliveryTrackerService {
       provider,
       remark,
       ownerId,
+      source: ownerId.startsWith('tg:') ? 'telegram' : 'discord',
       broadcastTargets,
       records: [],
       lastKnownStatus: DeliveryStatus.PENDING,
@@ -120,10 +126,10 @@ export class DeliveryTrackerService {
 
   /** Get trackers owned by a user */
   async getUserTrackers(
-    ownerId: string,
+    ownerId: string | string[],
     includeEnded = false,
   ): Promise<DeliveryTrackerDocument[]> {
-    const filter: any = { ownerId };
+    const filter: any = { ownerId: this.idMatch(ownerId) };
     if (!includeEnded) {
       filter.isEnded = false;
       filter.isFailed = false;
@@ -132,16 +138,18 @@ export class DeliveryTrackerService {
   }
 
   /** Get all trackers visible to a user (owned + approved broadcast) */
-  async getVisibleTrackers(userId: string): Promise<DeliveryTrackerDocument[]> {
+  async getVisibleTrackers(
+    userId: string | string[],
+  ): Promise<DeliveryTrackerDocument[]> {
     return (await this.trackerModel
       .find({
         isEnded: false,
         isFailed: false,
         $or: [
-          { ownerId: userId },
+          { ownerId: this.idMatch(userId) },
           {
             broadcastTargets: {
-              $elemMatch: { userId, status: 'approved' },
+              $elemMatch: { userId: this.idMatch(userId), status: 'approved' },
             },
           },
         ],
@@ -152,7 +160,7 @@ export class DeliveryTrackerService {
   /** Find a tracker visible to a user (owned or approved broadcast), including by alias */
   async getVisibleTrackerByCode(
     trackingCode: string,
-    userId: string,
+    userId: string | string[],
   ): Promise<DeliveryTrackerDocument | null> {
     return (await this.trackerModel
       .findOne({
@@ -160,10 +168,13 @@ export class DeliveryTrackerService {
         $and: [
           {
             $or: [
-              { ownerId: userId },
+              { ownerId: this.idMatch(userId) },
               {
                 broadcastTargets: {
-                  $elemMatch: { userId, status: 'approved' },
+                  $elemMatch: {
+                    userId: this.idMatch(userId),
+                    status: 'approved',
+                  },
                 },
               },
             ],
@@ -176,12 +187,12 @@ export class DeliveryTrackerService {
   /** Find a single tracker by code + owner, including by alias */
   async getTrackerByCodeAndOwner(
     trackingCode: string,
-    ownerId: string,
+    ownerId: string | string[],
   ): Promise<DeliveryTrackerDocument | null> {
     return (await this.trackerModel
       .findOne({
         $or: [{ trackingCode }, { aliasCodes: trackingCode }],
-        ownerId,
+        ownerId: this.idMatch(ownerId),
       })
       .lean()) as any;
   }
@@ -299,9 +310,11 @@ export class DeliveryTrackerService {
 
     const existing = (tracker.broadcastTargets as IBroadcastTarget[]).find(
       (t: IBroadcastTarget) =>
-        t.userId === target.userId &&
         t.type === target.type &&
-        (t.type === 'dm' || t.channelId === target.channelId),
+        (t.type === 'telegram'
+          ? t.chatId === target.chatId
+          : t.userId === target.userId &&
+            (t.type === 'dm' || t.channelId === target.channelId)),
     );
 
     if (existing) {
@@ -419,5 +432,50 @@ export class DeliveryTrackerService {
         lastUpdatedAt: { $lt: cutoff },
       })
       .lean()) as any;
+  }
+
+  // ─── Identities & Telegram targets ───────────────────────────
+
+  /** One id, or any of a linked user's ids (Discord id + `tg:` id). */
+  private idMatch(ids: string | string[]): string | { $in: string[] } {
+    return Array.isArray(ids) ? { $in: ids } : ids;
+  }
+
+  /** Active tracker for this code owned by any of these ids (linked accounts). */
+  async getActiveTrackerForOwners(
+    trackingCode: string,
+    ownerIds: string[],
+  ): Promise<DeliveryTrackerDocument | null> {
+    return (await this.trackerModel
+      .findOne({
+        $or: [{ trackingCode }, { aliasCodes: trackingCode }],
+        ownerId: { $in: ownerIds },
+        isEnded: false,
+        isFailed: false,
+      })
+      .lean()) as any;
+  }
+
+  async getTrackerById(id: string): Promise<DeliveryTrackerDocument | null> {
+    if (!/^[a-f0-9]{24}$/i.test(id)) return null;
+    return (await this.trackerModel.findById(id).lean()) as any;
+  }
+
+  /** Drop every target pointing at a Telegram chat (bot blocked or removed). */
+  async removeTelegramChatTargets(chatId: string): Promise<number> {
+    const res = await this.trackerModel.updateMany(
+      { 'broadcastTargets.chatId': chatId },
+      { $pull: { broadcastTargets: { type: 'telegram', chatId } } },
+    );
+    return res.modifiedCount;
+  }
+
+  /** A group became a supergroup: Telegram gave it a new chat id. */
+  async migrateTelegramChat(oldChatId: string, newChatId: string) {
+    await this.trackerModel.updateMany(
+      { 'broadcastTargets.chatId': oldChatId },
+      { $set: { 'broadcastTargets.$[t].chatId': newChatId } },
+      { arrayFilters: [{ 't.type': 'telegram', 't.chatId': oldChatId }] },
+    );
   }
 }

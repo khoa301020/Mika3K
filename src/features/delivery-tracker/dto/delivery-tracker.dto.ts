@@ -29,6 +29,27 @@ export class TrackDto {
     required: false,
   })
   broadcastTo?: any;
+
+  @StringOption({
+    name: 'notify',
+    description: 'Where to send updates (Telegram needs /delivery link)',
+    required: false,
+    choices: [
+      { name: 'Here (default)', value: 'here' },
+      { name: 'My Telegram', value: 'other' },
+      { name: 'Here + my Telegram', value: 'both' },
+    ],
+  })
+  notify?: 'here' | 'other' | 'both';
+}
+
+export class LinkDto {
+  @StringOption({
+    name: 'code',
+    description: 'The code from /link in the Telegram bot',
+    required: true,
+  })
+  code: string;
 }
 
 export class UntrackDto {

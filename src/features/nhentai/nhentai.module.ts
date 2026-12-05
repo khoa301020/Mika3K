@@ -4,11 +4,17 @@ import { AppHttpModule } from '../../shared/http';
 import { NotifyChannelModule } from '../../shared/notify-channel';
 import { NHentaiCommandProviders } from './commands';
 import { NHentaiEvents } from './nhentai.events';
+import { NHentaiTelegramHandler } from './nhentai.telegram';
 import { NHentaiService } from './nhentai.service';
 
 @Module({
   imports: [AppHttpModule, AppCacheModule, NotifyChannelModule],
-  providers: [NHentaiService, NHentaiEvents, ...NHentaiCommandProviders],
+  providers: [
+    NHentaiService,
+    NHentaiEvents,
+    NHentaiTelegramHandler,
+    ...NHentaiCommandProviders,
+  ],
   exports: [NHentaiService],
 })
 export class NHentaiModule {}

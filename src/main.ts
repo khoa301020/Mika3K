@@ -1,5 +1,6 @@
 import { createServer, Server } from 'node:http';
 import { NestFactory } from '@nestjs/core';
+import { Client } from 'discord.js';
 import { ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
@@ -80,7 +81,15 @@ async function bootstrap() {
 
   // Start
   mark('Nest app created; running bootstrap hooks (Discord login)');
+  // Surface gateway/REST waits (e.g. 429 on a shared host IP) while booting.
+  const client = app.get(Client);
+  const onDebug = (msg: string) => mark(`discord: ${msg}`);
+  client.on('debug', onDebug);
+  client.rest.on('rateLimited', (info) =>
+    mark(`discord rate limited: ${JSON.stringify(info)}`),
+  );
   await app.init();
+  client.off('debug', onDebug);
   mark('bootstrap hooks done; handing port to Nest');
   await new Promise<void>((resolve) => placeholder.close(() => resolve()));
   placeholder.closeAllConnections();

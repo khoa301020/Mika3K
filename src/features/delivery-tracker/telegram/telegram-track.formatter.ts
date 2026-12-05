@@ -110,23 +110,39 @@ export class TelegramTrackFormatter {
     // The full card (progress, history) is one tap away on 📜.
     const emoji = DeliveryTrackerConstants.STATUS_EMOJI[status] ?? '📦';
     const code = tracker.providerMeta?.displayCode || tracker.trackingCode;
-    const detail = this.truncate(
-      [
-        record.description || record.status,
-        record.reason ? `⚠️ ${record.reason}` : '',
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      160,
+    // The carrier's description already says what happened, so no separate
+    // status label: the emoji carries the status at a glance.
+    const event = this.escape(
+      this.truncate(record.description || record.status, 160),
     );
-    const where = record.location
-      ? ` · ${this.escape(this.truncate(record.location, 40))}`
+    const reason = record.reason
+      ? `\n⚠️ ${this.escape(this.truncate(record.reason, 120))}`
       : '';
+    const meta = [
+      `<code>${this.escape(code)}</code>`,
+      this.shortTime(record.timestamp),
+      record.location ? this.escape(this.truncate(record.location, 30)) : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const title =
+      tracker.remark && tracker.remark !== code
+        ? this.escape(tracker.remark)
+        : 'Đơn hàng';
     return [
-      `${emoji} <b>${this.escape(tracker.remark)}</b> · <code>${this.escape(code)}</code>`,
-      this.escape(detail),
-      `<i>${STATUS_VI[status] ?? status} · ${this.formatTimestamp(record.timestamp)}${where}</i>`,
+      `${emoji} <b>${title}</b>`,
+      `<blockquote>${event}${reason}</blockquote>`,
+      meta,
     ].join('\n');
+  }
+
+  /** `18:07 05/12` */
+  private shortTime(unixSeconds: number): string {
+    return getTime(
+      new Date(unixSeconds * 1000),
+      DeliveryTrackerConstants.TIMEZONE,
+      'HH:mm DD/MM',
+    );
   }
 
   /** One small row under update notifications. */

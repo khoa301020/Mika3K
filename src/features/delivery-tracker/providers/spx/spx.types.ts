@@ -26,6 +26,12 @@ export interface ISpxRecord {
   milestone_name: string;
   buyer_description: string;
   seller_description: string;
+  /** R00 = no reason */
+  reason_code?: string;
+  reason_desc?: string;
+  /** Proof-of-delivery image URL when present */
+  epod?: string;
+  delivery_on_hold_times?: number;
 }
 
 export interface ISpxLocation {

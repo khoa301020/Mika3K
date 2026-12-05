@@ -126,7 +126,12 @@ export class GhnProvider implements ITrackerProvider {
       status: raw.status_name,
       description: raw.location?.address || raw.status_name,
       timestamp: unixSeconds,
-      location: this.getExecutor(raw),
+      // The address text already says where the parcel is; the executor
+      // (shipper name/phone) only matters while it is out for delivery.
+      location:
+        raw.status === 'delivering' && raw.executor?.name
+          ? `Shipper ${this.getExecutor(raw)}`
+          : null,
       rawData: raw,
     };
   }

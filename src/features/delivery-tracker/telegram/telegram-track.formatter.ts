@@ -123,12 +123,25 @@ export class TelegramTrackFormatter {
         : `<code>${this.escape(code)}</code>`;
     const lines = [
       `${emoji} <b>${title}</b>`,
-      `└ ${event} · <i>${this.shortTime(record.timestamp)}</i>`,
+      `└ ${event}${this.whereSuffix(record.location, record.description)} · <i>${this.shortTime(record.timestamp)}</i>`,
     ];
     if (record.reason) {
       lines.push(`   ⚠️ ${this.escape(this.truncate(record.reason, 120))}`);
     }
     return lines.join('\n');
+  }
+
+  /** ` → DN Mega SOC` (heading to) or ` @ Bưu cục X` (currently at). */
+  private whereSuffix(
+    location: string | null | undefined,
+    description?: string | null,
+  ): string {
+    if (!location) return '';
+    // SPX descriptions often already name the hub: don't repeat it.
+    const name = location.replace(/^→\s*/, '').trim().toLowerCase();
+    if (name && description?.toLowerCase().includes(name)) return '';
+    const text = this.escape(this.truncate(location.replace(/^→\s*/, ''), 30));
+    return location.startsWith('→') ? ` → ${text}` : ` @ ${text}`;
   }
 
   /** `18:07 05/12` */

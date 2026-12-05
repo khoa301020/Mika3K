@@ -1,0 +1,633 @@
+{
+  "retcode": 0,
+  "data": {
+    "parcel_info": {
+      "customer_tracking_no": ""
+    },
+    "order_info": {
+      "sls_tn": "VN2696223882176",
+      "spx_tn": "SPXVN061567995741",
+      "tracking_code_group_name": "Delivered",
+      "tracking_code_subgroup_name": "Delivered",
+      "order_id": 74754751147,
+      "order_max_update_limit": 10
+    },
+    "sls_tracking_info": {
+      "sls_tn": "VN2696223882176",
+      "client_order_id": "74754751147",
+      "receiver_name": "",
+      "receiver_type_name": "",
+      "records": [
+        {
+          "tracking_code": "F980",
+          "tracking_name": "Delivered",
+          "description": "Giao hàng thành công",
+          "display_flag": 1,
+          "actual_time": 1767935244,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 13,
+          "buyer_description": "Giao hàng thành công",
+          "seller_description": "Giao hàng thành công",
+          "milestone_code": 8,
+          "milestone_name": "Delivered"
+        },
+        {
+          "tracking_code": "F600",
+          "tracking_name": "Out For Delivery",
+          "description": "Đang giao hàng",
+          "display_flag": 1,
+          "actual_time": 1767919199,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 13,
+          "buyer_description": "Đơn hàng sẽ sớm được giao, vui lòng chú ý điện thoại",
+          "seller_description": "Đơn hàng chuẩn bị giao tới người mua",
+          "milestone_code": 6,
+          "milestone_name": "Out for delivery"
+        },
+        {
+          "tracking_code": "F599",
+          "tracking_name": "Enter Last Mile Hub",
+          "description": "Đơn hàng đã đến kho 36-DNG Cam Le Hub",
+          "display_flag": 1,
+          "actual_time": 1767914391,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "36-DNG Cam Le Hub",
+            "location_type_name": "",
+            "lng": "108.207864",
+            "lat": "15.987547",
+            "full_address": "VN Đà Nẵng Quận Cẩm Lệ Phường Hòa Xuân  301 Phạm Hùng, Cẩm Lệ, TP Đà Nẵng"
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 13,
+          "buyer_description": "Đơn hàng đã đến trạm giao hàng tại khu vực của bạn và sẽ được giao trong vòng 12 giờ tiếp theo",
+          "seller_description": "Đơn hàng đã đến trạm giao hàng 36-DNG Cam Le Hub",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F580",
+          "tracking_name": "Domestic Line Haul End",
+          "description": "Đơn hàng đang đến trạm giao hàng ",
+          "display_flag": 0,
+          "actual_time": 1767876452,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đang đến trạm giao hàng ",
+          "seller_description": "Đơn hàng đang đến trạm giao hàng ",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F540",
+          "tracking_name": "Left Domestic Sorting Center",
+          "description": "Đơn hàng đang được trung chuyển  tới 36-DNG Cam Le Hub",
+          "display_flag": 0,
+          "actual_time": 1767874014,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "36-DNG Cam Le Hub",
+            "location_type_name": "",
+            "lng": "108.207864",
+            "lat": "15.987547",
+            "full_address": "VN Đà Nẵng Quận Cẩm Lệ Phường Hòa Xuân  301 Phạm Hùng, Cẩm Lệ, TP Đà Nẵng"
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 5,
+          "buyer_description": "Đơn hàng đã rời kho phân loại  tới 36-DNG Cam Le Hub",
+          "seller_description": "Đơn hàng đã rời kho phân loạitới 36-DNG Cam Le Hub",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F541",
+          "tracking_name": "Loaded to Truck in Sorting Centre",
+          "description": "Đơn hàng đã lên xe trung chuyển",
+          "display_flag": 0,
+          "actual_time": 1767873923,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đã lên xe trung chuyển",
+          "seller_description": "Đơn hàng đã lên xe trung chuyển",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F515",
+          "tracking_name": "Packed in Domestic Sorting Centre",
+          "description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "display_flag": 0,
+          "actual_time": 1767856515,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "seller_description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F510",
+          "tracking_name": "Enter Domestic Sorting Center",
+          "description": "Đơn hàng đã đến kho DN Mega SOC",
+          "display_flag": 1,
+          "actual_time": 1767856455,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "DN Mega SOC",
+            "location_type_name": "",
+            "lng": "108.109022",
+            "lat": "16.090525",
+            "full_address": "VN Đà Nẵng Huyện Hòa Vang Xã Hòa Liên  Lô U18, Đường 10B, Khu công nghiệp Hòa Khánh mở rộng, xã Hòa Liên, huyện Hòa Vang, Thành phố Đà Nẵng"
+          },
+          "next_location": {
+            "location_name": "36-DNG Cam Le Hub",
+            "location_type_name": "",
+            "lng": "108.207864",
+            "lat": "15.987547",
+            "full_address": "VN Đà Nẵng Quận Cẩm Lệ Phường Hòa Xuân  301 Phạm Hùng, Cẩm Lệ, TP Đà Nẵng"
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 13,
+          "buyer_description": "Đơn hàng đã đến kho ",
+          "seller_description": "Đơn hàng đã đến kho phân loại DN Mega SOC",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F580",
+          "tracking_name": "Domestic Line Haul End",
+          "description": "Đơn hàng đang đến trạm giao hàng ",
+          "display_flag": 0,
+          "actual_time": 1767834881,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đang đến trạm giao hàng ",
+          "seller_description": "Đơn hàng đang đến trạm giao hàng ",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F540",
+          "tracking_name": "Left Domestic Sorting Center",
+          "description": "Đơn hàng đang được trung chuyển  tới DN Mega SOC",
+          "display_flag": 0,
+          "actual_time": 1767781160,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "DN Mega SOC",
+            "location_type_name": "",
+            "lng": "108.109022",
+            "lat": "16.090525",
+            "full_address": "VN Đà Nẵng Huyện Hòa Vang Xã Hòa Liên  Lô U18, Đường 10B, Khu công nghiệp Hòa Khánh mở rộng, xã Hòa Liên, huyện Hòa Vang, Thành phố Đà Nẵng"
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 5,
+          "buyer_description": "Đơn hàng đã rời kho phân loại  tới DN Mega SOC",
+          "seller_description": "Đơn hàng đã rời kho phân loạitới DN Mega SOC",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F541",
+          "tracking_name": "Loaded to Truck in Sorting Centre",
+          "description": "Đơn hàng đã lên xe trung chuyển",
+          "display_flag": 0,
+          "actual_time": 1767780748,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đã lên xe trung chuyển",
+          "seller_description": "Đơn hàng đã lên xe trung chuyển",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F515",
+          "tracking_name": "Packed in Domestic Sorting Centre",
+          "description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "display_flag": 0,
+          "actual_time": 1767777816,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "seller_description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F510",
+          "tracking_name": "Enter Domestic Sorting Center",
+          "description": "Đơn hàng đã đến kho HN2 SOC",
+          "display_flag": 1,
+          "actual_time": 1767777815,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "HN2 SOC",
+            "location_type_name": "",
+            "lng": "105.921000",
+            "lat": "21.032800",
+            "full_address": "VN Hà Nội Quận Long Biên Phường Sài Đồng  KCN Hà Nội - Đài Tư, 386 Nguyễn Văn Linh, P. Sài Đồng, Q. Long Biên, Hà Nội"
+          },
+          "next_location": {
+            "location_name": "DN Mega SOC",
+            "location_type_name": "",
+            "lng": "108.109022",
+            "lat": "16.090525",
+            "full_address": "VN Đà Nẵng Huyện Hòa Vang Xã Hòa Liên  Lô U18, Đường 10B, Khu công nghiệp Hòa Khánh mở rộng, xã Hòa Liên, huyện Hòa Vang, Thành phố Đà Nẵng"
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 13,
+          "buyer_description": "Đơn hàng đã đến kho ",
+          "seller_description": "Đơn hàng đã đến kho phân loại HN2 SOC",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F440",
+          "tracking_name": "Enter Domestic First Mile Hub",
+          "description": "Đơn hàng đã đến kho ",
+          "display_flag": 1,
+          "actual_time": 1767777814,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 13,
+          "buyer_description": "Đơn hàng đã đến bưu cục ",
+          "seller_description": "Đơn hàng đã đến bưu cục ",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F450",
+          "tracking_name": "Left Domestic First Mile Hub",
+          "description": "Đơn hàng đã xuất khỏi kho ",
+          "display_flag": 0,
+          "actual_time": 1767769483,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "HN2 SOC",
+            "location_type_name": "",
+            "lng": "105.921000",
+            "lat": "21.032800",
+            "full_address": "VN Hà Nội Quận Long Biên Phường Sài Đồng  KCN Hà Nội - Đài Tư, 386 Nguyễn Văn Linh, P. Sài Đồng, Q. Long Biên, Hà Nội"
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 5,
+          "buyer_description": "Đơn hàng đã rời bưu cục",
+          "seller_description": "Đơn hàng đã rời bưu cục ",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F441",
+          "tracking_name": "Loaded to Truck in First Mile Hub",
+          "description": "Đơn hàng đã lên xe trung chuyển",
+          "display_flag": 0,
+          "actual_time": 1767769308,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đã lên xe trung chuyển",
+          "seller_description": "Đơn hàng đã lên xe trung chuyển",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F445",
+          "tracking_name": "Packed in First Mile Hub",
+          "description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "display_flag": 0,
+          "actual_time": 1767760134,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 1,
+          "buyer_description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "seller_description": "Đơn hàng đã được phân loại và sẵn sàng trung chuyển đến điểm kế tiếp",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F440",
+          "tracking_name": "Enter Domestic First Mile Hub",
+          "description": "Đơn hàng đã đến kho 21-HNI Hoai Duc 6 Hub",
+          "display_flag": 1,
+          "actual_time": 1767760123,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "21-HNI Hoai Duc 6 Hub",
+            "location_type_name": "",
+            "lng": "105.673205",
+            "lat": "21.070622",
+            "full_address": "VN Hà Nội Huyện Hoài Đức Xã Minh Khai  Vị trí X3 - Khu đất đấu giá, xã Minh Khai, Huyện Hoài Đức, Hà Nội"
+          },
+          "next_location": {
+            "location_name": "HN2 SOC",
+            "location_type_name": "",
+            "lng": "105.921000",
+            "lat": "21.032800",
+            "full_address": "VN Hà Nội Quận Long Biên Phường Sài Đồng  KCN Hà Nội - Đài Tư, 386 Nguyễn Văn Linh, P. Sài Đồng, Q. Long Biên, Hà Nội"
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 13,
+          "buyer_description": "Đơn hàng đã đến bưu cục ",
+          "seller_description": "Đơn hàng đã đến bưu cục 21-HNI Hoai Duc 6 Hub",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F100",
+          "tracking_name": "Pickup From Domestic Seller",
+          "description": "Đơn vị vận chuyển lấy hàng thành công",
+          "display_flag": 1,
+          "actual_time": 1767759733,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "21-HNI Hoai Duc 6 Hub",
+            "location_type_name": "",
+            "lng": "105.673205",
+            "lat": "21.070622",
+            "full_address": "VN Hà Nội Huyện Hoài Đức Xã Minh Khai  Vị trí X3 - Khu đất đấu giá, xã Minh Khai, Huyện Hoài Đức, Hà Nội"
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 13,
+          "buyer_description": "Đơn vị vận chuyển lấy hàng thành công",
+          "seller_description": "Đơn vị vận chuyển lấy hàng thành công",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F000",
+          "tracking_name": "Manifested",
+          "description": "Người gửi đang chuẩn bị hàng",
+          "display_flag": 1,
+          "actual_time": 1767699189,
+          "reason_code": "",
+          "reason_desc": "",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "delivery_on_hold_times": 0,
+          "display_flag_v2": 13,
+          "buyer_description": "Người gửi đang chuẩn bị hàng",
+          "seller_description": "Người gửi đang chuẩn bị hàng",
+          "milestone_code": 1,
+          "milestone_name": "Preparing to ship"
+        }
+      ]
+    },
+    "is_instant_order": false,
+    "is_shopee_market_order": false,
+    "edd_info": {
+      "edd_min": 0,
+      "edd_max": 1767977999
+    }
+  },
+  "message": "success",
+  "detail": "",
+  "debug": ""
+}

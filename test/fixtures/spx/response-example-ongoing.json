@@ -1,0 +1,166 @@
+{
+  "retcode": 0,
+  "data": {
+    "fulfillment_info": {
+      "deliver_type": 1
+    },
+    "sls_tracking_info": {
+      "sls_tn": "VN267913143157J",
+      "client_order_id": "5906438069316096122",
+      "receiver_name": "",
+      "receiver_type_name": "",
+      "records": [
+        {
+          "tracking_code": "F440",
+          "tracking_name": "Enter Domestic First Mile Hub",
+          "description": "Đơn hàng đã đến kho 20-HNI Cau Giay 4 Hub",
+          "display_flag": 1,
+          "actual_time": 1772432509,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "20-HNI Cau Giay 4 Hub",
+            "location_type_name": "",
+            "lng": "105.780572",
+            "lat": "21.027259",
+            "full_address": "VN Hà Nội Quận Nam Từ Liêm Phường Mỹ Đình 2  17 Phạm Hùng, phường Mỹ Đình 2, quận Nam Từ Liêm, Hà Nội"
+          },
+          "next_location": {
+            "location_name": "Long Bien Bulky DC",
+            "location_type_name": "",
+            "lng": "105.924639",
+            "lat": "21.031144",
+            "full_address": "VN Hà Nội Quận Long Biên Phường Phúc Lợi  Số 386 Nguyễn Văn Linh, Khu công nghiệp Đài Tư, Phúc Lợi, Long Biên, Hà Nội"
+          },
+          "display_flag_v2": 13,
+          "buyer_description": "Đơn hàng đã đến bưu cục ",
+          "seller_description": "Đơn hàng đã đến bưu cục 20-HNI Cau Giay 4 Hub",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "A103",
+          "tracking_name": "In transit Update",
+          "description": "Đơn hàng của bạn đang được vận chuyển đến 20-HNI Nam Tu Liem Bulky Hub",
+          "display_flag": 0,
+          "actual_time": 1772349905,
+          "reason_code": "",
+          "reason_desc": "",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 9,
+          "buyer_description": "Đơn hàng của bạn đang được vận chuyển đến 20-HNI Nam Tu Liem Bulky Hub",
+          "seller_description": "Đơn hàng của bạn đang được vận chuyển đến 20-HNI Nam Tu Liem Bulky Hub",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F100",
+          "tracking_name": "Pickup From Domestic Seller",
+          "description": "Đơn vị vận chuyển lấy hàng thành công",
+          "display_flag": 1,
+          "actual_time": 1772265299,
+          "reason_code": "R00",
+          "reason_desc": "R00",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "20-HNI Nam Tu Liem Bulky Hub",
+            "location_type_name": "",
+            "lng": "105.745045",
+            "lat": "21.041783",
+            "full_address": "VN Hà Nội Quận Nam Từ Liêm Phường Xuân Phương  Lô A2, CN 9, cụm công nghiệp vừa và nhỏ Phương Canh, Nam Từ Liêm, Hà Nội"
+          },
+          "display_flag_v2": 13,
+          "buyer_description": "Đơn vị vận chuyển lấy hàng thành công",
+          "seller_description": "Đơn vị vận chuyển lấy hàng thành công",
+          "milestone_code": 5,
+          "milestone_name": "In transit"
+        },
+        {
+          "tracking_code": "F000",
+          "tracking_name": "Manifested",
+          "description": "Người gửi đang chuẩn bị hàng",
+          "display_flag": 1,
+          "actual_time": 1772255374,
+          "reason_code": "",
+          "reason_desc": "",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 13,
+          "buyer_description": "Người gửi đang chuẩn bị hàng",
+          "seller_description": "Người gửi đang chuẩn bị hàng",
+          "milestone_code": 1,
+          "milestone_name": "Preparing to ship"
+        },
+        {
+          "tracking_code": "A000",
+          "tracking_name": "SLSTN Created",
+          "description": "SLSTN đã được tạo, đang gửi yêu cầu đến đối tác vận chuyển",
+          "display_flag": 0,
+          "actual_time": 1772255374,
+          "reason_code": "",
+          "reason_desc": "",
+          "epod": "",
+          "current_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "next_location": {
+            "location_name": "",
+            "location_type_name": "",
+            "lng": "",
+            "lat": "",
+            "full_address": ""
+          },
+          "display_flag_v2": 0,
+          "buyer_description": "SLSTN đã được tạo, đang gửi yêu cầu đến đối tác vận chuyển",
+          "seller_description": "SLSTN đã được tạo, đang gửi yêu cầu đến đối tác vận chuyển",
+          "milestone_code": 1,
+          "milestone_name": "Preparing to ship"
+        }
+      ]
+    },
+    "is_instant_order": false,
+    "is_shopee_market_order": true
+  },
+  "message": "success",
+  "detail": "",
+  "debug": ""
+}

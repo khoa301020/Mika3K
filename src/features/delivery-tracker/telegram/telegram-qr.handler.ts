@@ -6,27 +6,34 @@ import { Model } from 'mongoose';
 import * as QRCode from 'qrcode';
 import { TelegramService } from '../../../core/telegram';
 import { DeliveryTrackerHelper } from '../delivery-tracker.helper';
-import {
-  DeliveryProvider,
-  DeliveryTrackerError,
-} from '../delivery-tracker.types';
-import { CrossPlatformTrackService } from '../linking/cross-platform-track.service';
-import { TELEGRAM_OWNER_PREFIX } from '../notifiers/tracking-notifier';
+import { DeliveryProvider } from '../delivery-tracker.types';
 import { SpxProvider } from '../providers/spx/spx.provider';
 import {
   TelegramChatSettings,
   TelegramChatSettingsDocument,
 } from './telegram-chat-settings.schema';
-import { CB, TelegramTrackFormatter } from './telegram-track.formatter';
+import { TelegramTrackCommands } from './telegram-track.commands';
+import { CB } from './telegram-track.formatter';
+import { TelegramTrackerUiService } from './telegram-tracker-ui.service';
 
 const MAX_CODES_PER_MESSAGE = 10;
 /** Digits required right after the prefix, so words like "VNPAY" never match. */
 const MIN_DIGITS = 8;
+const REMARK_MAX_LENGTH = 100;
+/** Punctuation people put between a code and its remark. */
+const REMARK_TRIM = /^[\s\-–—:;,.|/]+|[\s\-–—:;,.|/]+$/g;
+
+export interface FoundCode {
+  code: string;
+  /** Text written next to the code in the same message, if any. */
+  remark: string | null;
+}
 
 /**
  * `/qr on|off` per chat. When on, every message (text or photo caption) with
- * an SPX code gets a reply with the code's QR image, so it can be scanned
- * at the counter. In groups only admins can switch it.
+ * an SPX code gets a reply with the code's QR image. Text next to a code is
+ * its remark: "SPXVN… Tai nghe" tracks with that remark straight away, a bare
+ * code asks for one after 📦. In groups only admins can switch QR on or off.
  */
 @Injectable()
 export class TelegramQrHandler implements OnModuleInit {
@@ -41,8 +48,8 @@ export class TelegramQrHandler implements OnModuleInit {
     private readonly settingsModel: Model<TelegramChatSettingsDocument>,
     spxProvider: SpxProvider,
     private readonly trackerHelper: DeliveryTrackerHelper,
-    private readonly crossTrack: CrossPlatformTrackService,
-    private readonly fmt: TelegramTrackFormatter,
+    private readonly commands: TelegramTrackCommands,
+    private readonly ui: TelegramTrackerUiService,
   ) {
     // Same prefixes the SPX tracker accepts (SPXVN…, international VN…).
     const prefixes = [...spxProvider.codePrefixes]
@@ -67,12 +74,35 @@ export class TelegramQrHandler implements OnModuleInit {
     this.telegram.use(c);
   }
 
-  extractCodes(text: string): string[] {
-    const found = text.match(this.codeRegex) ?? [];
-    return [...new Set(found.map((c) => c.toUpperCase()))].slice(
-      0,
-      MAX_CODES_PER_MESSAGE,
+  /**
+   * SPX codes in a message with the text that belongs to each: what follows
+   * it up to the next code. With a single code, text before it counts too
+   * ("Tai nghe SPXVN…").
+   */
+  findCodes(text: string): FoundCode[] {
+    const matches = [...text.matchAll(this.codeRegex)].filter(
+      (m) => this.trackerHelper.detectProvider(m[0]) === DeliveryProvider.SPX,
     );
+    const seen = new Set<string>();
+    const found: FoundCode[] = [];
+    matches.forEach((m, i) => {
+      const code = m[0].toUpperCase();
+      if (seen.has(code)) return;
+      seen.add(code);
+      const end = m.index + m[0].length;
+      const nextStart = matches[i + 1]?.index ?? text.length;
+      let remark = this.cleanRemark(text.slice(end, nextStart));
+      if (!remark && matches.length === 1) {
+        remark = this.cleanRemark(text.slice(0, m.index));
+      }
+      found.push({ code, remark });
+    });
+    return found.slice(0, MAX_CODES_PER_MESSAGE);
+  }
+
+  private cleanRemark(text: string): string | null {
+    const value = text.replace(/\s+/g, ' ').replace(REMARK_TRIM, '').trim();
+    return value ? value.slice(0, REMARK_MAX_LENGTH) : null;
   }
 
   private async isEnabled(chatId: string): Promise<boolean> {
@@ -87,6 +117,7 @@ export class TelegramQrHandler implements OnModuleInit {
   private async toggle(ctx: Context, arg: string): Promise<void> {
     const chatId = String(ctx.chat!.id);
     const value = (arg ?? '').trim().toLowerCase();
+    const isGroup = ctx.chat!.type !== 'private';
 
     if (value !== 'on' && value !== 'off') {
       const enabled = await this.isEnabled(chatId);
@@ -97,7 +128,7 @@ export class TelegramQrHandler implements OnModuleInit {
       return;
     }
 
-    if (ctx.chat!.type !== 'private') {
+    if (isGroup) {
       const member = await ctx.getChatMember(ctx.from!.id);
       if (member.status !== 'administrator' && member.status !== 'creator') {
         await ctx.reply('🔒 Chỉ admin của nhóm mới bật/tắt được QR.');
@@ -113,15 +144,28 @@ export class TelegramQrHandler implements OnModuleInit {
     );
     this.cache.set(chatId, enabled);
 
-    const groupHint =
-      enabled && ctx.chat!.type !== 'private'
-        ? '\n\nℹ️ Để bot đọc được mọi tin nhắn trong nhóm: cho bot làm admin, hoặc tắt Group Privacy của bot trong @BotFather rồi thêm lại bot vào nhóm.'
+    const hint =
+      enabled && isGroup && !(await this.canReadGroup(ctx))
+        ? '\n\n⚠️ Bot chưa đọc được tin nhắn thường trong nhóm này. Cho bot làm admin, hoặc tắt Group Privacy của bot trong @BotFather rồi thêm lại bot vào nhóm.'
         : '';
     await ctx.reply(
       enabled
-        ? `✅ Đã bật: tin nhắn có mã SPX sẽ được trả lời bằng mã QR.${groupHint}`
+        ? `✅ Đã bật: tin nhắn có mã SPX sẽ được trả lời bằng mã QR. Viết ghi chú ngay sau mã (ví dụ <code>SPXVN… Tai nghe</code>) để bấm 📦 là theo dõi luôn.${hint}`
         : '⏹ Đã tắt tạo QR trong chat này.',
+      { parse_mode: 'HTML' },
     );
+  }
+
+  /** Privacy mode off, or the bot is an admin here. */
+  private async canReadGroup(ctx: Context): Promise<boolean> {
+    const me = this.telegram.bot!.botInfo;
+    if (me.can_read_all_group_messages) return true;
+    try {
+      const member = await ctx.getChatMember(me.id);
+      return member.status === 'administrator';
+    } catch {
+      return false;
+    }
   }
 
   private async onMessage(ctx: Context, next: () => Promise<void>) {
@@ -131,85 +175,110 @@ export class TelegramQrHandler implements OnModuleInit {
     if (text.startsWith('/') || msg.from?.is_bot || msg.via_bot) {
       return next();
     }
-    if (!(await this.isEnabled(String(ctx.chat!.id)))) return next();
+    const chatId = String(ctx.chat!.id);
+    if (!(await this.isEnabled(chatId))) return next();
 
-    const codes = this.extractCodes(text).filter(
-      (code) =>
-        this.trackerHelper.detectProvider(code) === DeliveryProvider.SPX,
-    );
-    if (!codes.length) return next();
+    const found = this.findCodes(text);
+    if (!found.length) return next();
 
     try {
       await ctx.replyWithChatAction('upload_photo');
       const images = await Promise.all(
-        codes.map((code) =>
-          QRCode.toBuffer(code, { type: 'png', width: 512, margin: 2 }),
+        found.map((f) =>
+          QRCode.toBuffer(f.code, { type: 'png', width: 512, margin: 2 }),
         ),
+      );
+      // Codes this chat already tracks show their tracked state right away.
+      const tracked = await Promise.all(
+        found.map((f) => this.commands.findInScope(ctx, f.code)),
       );
       const reply_parameters = {
         message_id: msg.message_id,
         allow_sending_without_reply: true,
       };
 
-      if (codes.length === 1) {
-        await ctx.replyWithPhoto(new InputFile(images[0], `${codes[0]}.png`), {
-          caption: `<code>${this.fmt.escape(codes[0])}</code>`,
-          parse_mode: 'HTML',
-          reply_parameters,
-          reply_markup: new InlineKeyboard().text(
-            '📦 Theo dõi đơn này',
-            CB.qrTrack + codes[0],
-          ),
-        });
+      if (found.length === 1) {
+        const tracker = tracked[0];
+        const sent = await ctx.replyWithPhoto(
+          new InputFile(images[0], `${found[0].code}.png`),
+          {
+            caption: this.ui.qrCaption(
+              found[0].code,
+              tracker?.remark ?? found[0].remark ?? undefined,
+            ),
+            parse_mode: 'HTML',
+            reply_parameters,
+            reply_markup: tracker
+              ? this.ui.trackedQrKeyboard(tracker)
+              : new InlineKeyboard().text(
+                  '📦 Theo dõi đơn này',
+                  CB.qrTrack + found[0].code,
+                ),
+          },
+        );
+        this.ui.rememberQrMessage(chatId, found[0].code, sent.message_id, true);
         return;
       }
 
-      const media: InputMediaPhoto[] = codes.map((code, i) => ({
+      // Albums cannot carry buttons: one album, then one row of 📦 buttons.
+      const media: InputMediaPhoto[] = found.map((f, i) => ({
         type: 'photo',
-        media: new InputFile(images[i], `${code}.png`),
-        caption: `<code>${this.fmt.escape(code)}</code>`,
+        media: new InputFile(images[i], `${f.code}.png`),
+        caption: this.ui.qrCaption(
+          f.code,
+          tracked[i]?.remark ?? f.remark ?? undefined,
+        ),
         parse_mode: 'HTML',
       }));
-      await ctx.replyWithMediaGroup(media, { reply_parameters });
+      const album = await ctx.replyWithMediaGroup(media, { reply_parameters });
+      album.forEach((m, i) =>
+        this.ui.rememberQrMessage(chatId, found[i].code, m.message_id, false),
+      );
+
+      const untracked = found.filter((_, i) => !tracked[i]);
+      if (untracked.length) {
+        const kb = new InlineKeyboard();
+        untracked.forEach((f, i) => {
+          kb.text(`📦 …${f.code.slice(-6)}`, CB.qrTrack + f.code);
+          if (i % 2 === 1) kb.row();
+        });
+        await ctx.reply('Bấm để theo dõi:', {
+          reply_parameters,
+          reply_markup: kb,
+        });
+      }
     } catch (err) {
       this.logger.warn(`QR reply failed: ${String(err)}`);
     }
   }
 
-  /** 📦 button under a QR: track that code for whoever pressed it, in this chat. */
+  /**
+   * 📦 under a QR. The group (or, in private, the person) tracks the code.
+   * The remark comes from the message the QR answered; without one, the
+   * bot asks for it.
+   */
   private async trackFromQr(ctx: Context, code: string): Promise<void> {
-    if (!ctx.from) return;
-    const from = ctx.from;
-    const ownerId = `${TELEGRAM_OWNER_PREFIX}${from.id}`;
-    const chatId = String(ctx.chat?.id ?? from.id);
-    try {
-      const result = await this.crossTrack.track(
-        code,
-        DeliveryProvider.SPX,
-        code,
-        ownerId,
-        [{ userId: ownerId, chatId, type: 'telegram', status: 'approved' }],
-      );
-      await ctx.answerCallbackQuery('Đã bắt đầu theo dõi.');
-      await ctx.reply(
-        this.fmt.info(
-          result.tracker,
-          `✅ <b>${this.fmt.escape(from.first_name)}</b> đã bắt đầu theo dõi đơn này.`,
-        ),
-        {
-          parse_mode: 'HTML',
-          link_preview_options: { is_disabled: true },
-          reply_markup: this.fmt.trackerKeyboard(result.tracker),
-        },
-      );
-    } catch (err) {
+    const existing = await this.commands.findInScope(ctx, code);
+    if (existing) {
       await ctx.answerCallbackQuery({
-        text:
-          err instanceof DeliveryTrackerError && err.code === 'TRACKER_EXISTS'
-            ? 'Bạn đã theo dõi mã này rồi.'
-            : 'Không theo dõi được, thử lại sau.',
+        text: `Đã theo dõi rồi: ${existing.remark}`,
         show_alert: true,
       });
+      await this.ui.refreshQrMessage(String(ctx.chat!.id), existing);
+      return;
     }
+    await ctx.answerCallbackQuery('Đang tạo theo dõi…');
+
+    const original = ctx.callbackQuery?.message?.reply_to_message;
+    const originalText = original?.text ?? original?.caption ?? '';
+    const remark =
+      this.findCodes(originalText).find((f) => f.code === code)?.remark ?? null;
+    await this.commands.trackInScope(
+      ctx,
+      code,
+      remark,
+      'here',
+      original?.message_id,
+    );
   }
 }

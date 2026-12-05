@@ -14,6 +14,7 @@ import {
   DeliveryTracker,
   DeliveryTrackerDocument,
 } from './schemas/delivery-tracker.schema';
+import { isTelegramOwner } from './notifiers/tracking-notifier';
 
 export interface IParsedTrackInput {
   code: string;
@@ -74,7 +75,7 @@ export class DeliveryTrackerService {
       provider,
       remark,
       ownerId,
-      source: ownerId.startsWith('tg:') ? 'telegram' : 'discord',
+      source: isTelegramOwner(ownerId) ? 'telegram' : 'discord',
       broadcastTargets,
       records: [],
       lastKnownStatus: DeliveryStatus.PENDING,
@@ -454,6 +455,39 @@ export class DeliveryTrackerService {
         isFailed: false,
       })
       .lean()) as any;
+  }
+
+  /** Active trackers of a Telegram group: owned by it, or notifying it. */
+  async getChatTrackers(
+    chatId: string,
+    groupOwnerId: string,
+  ): Promise<DeliveryTrackerDocument[]> {
+    return (await this.trackerModel
+      .find({
+        isEnded: false,
+        isFailed: false,
+        $or: [
+          { ownerId: groupOwnerId },
+          {
+            broadcastTargets: {
+              $elemMatch: { type: 'telegram', chatId, status: 'approved' },
+            },
+          },
+        ],
+      })
+      .lean()) as any;
+  }
+
+  /** Remove one Telegram chat from one tracker's targets. */
+  async removeTelegramChatTarget(
+    trackingCode: string,
+    ownerId: string,
+    chatId: string,
+  ): Promise<void> {
+    await this.trackerModel.updateOne(
+      { trackingCode, ownerId },
+      { $pull: { broadcastTargets: { type: 'telegram', chatId } } },
+    );
   }
 
   async getTrackerById(id: string): Promise<DeliveryTrackerDocument | null> {

@@ -28,6 +28,7 @@ import { AccountLink, AccountLinkSchema } from './linking/account-link.schema';
 import { AccountLinkService } from './linking/account-link.service';
 import { CrossPlatformTrackService } from './linking/cross-platform-track.service';
 import { TelegramQrHandler } from './telegram/telegram-qr.handler';
+import { TelegramTrackerUiService } from './telegram/telegram-tracker-ui.service';
 import {
   TelegramChatSettings,
   TelegramChatSettingsSchema,
@@ -67,6 +68,7 @@ import {
     AccountLinkService,
     CrossPlatformTrackService,
     TelegramTrackCommands,
+    TelegramTrackerUiService,
     TelegramQrHandler,
     SpxProvider,
     JntProvider,

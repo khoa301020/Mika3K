@@ -49,6 +49,7 @@ export const CB = {
   untrackYes: 't:y:',
   keyboard: 't:k:',
   page: 't:l:',
+  remark: 't:e:',
   qrTrack: 'q:t:',
 } as const;
 
@@ -105,14 +106,39 @@ export class TelegramTrackFormatter {
     record: ITrackingRecord,
     status: DeliveryStatus,
   ): string {
+    // Compact on purpose: groups tracking many orders get a lot of these.
+    // The full card (progress, history) is one tap away on 📜.
+    const emoji = DeliveryTrackerConstants.STATUS_EMOJI[status] ?? '📦';
+    const code = tracker.providerMeta?.displayCode || tracker.trackingCode;
+    const detail = this.truncate(
+      [
+        record.description || record.status,
+        record.reason ? `⚠️ ${record.reason}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      160,
+    );
+    const where = record.location
+      ? ` · ${this.escape(this.truncate(record.location, 40))}`
+      : '';
     return [
-      `🔔 <b>Cập nhật đơn hàng</b>`,
-      this.header(tracker, status),
-      '',
-      this.progress(status),
-      '',
-      this.recordBlock(tracker, record),
+      `${emoji} <b>${this.escape(tracker.remark)}</b> · <code>${this.escape(code)}</code>`,
+      this.escape(detail),
+      `<i>${STATUS_VI[status] ?? status} · ${this.formatTimestamp(record.timestamp)}${where}</i>`,
     ].join('\n');
+  }
+
+  /** One small row under update notifications. */
+  compactKeyboard(tracker: DeliveryTrackerDocument): InlineKeyboard {
+    return new InlineKeyboard().text(
+      '📜 Chi tiết',
+      CB.info + String((tracker as any)._id),
+    );
+  }
+
+  private truncate(text: string, max: number): string {
+    return text.length > max ? `${text.slice(0, max - 1)}…` : text;
   }
 
   /** Full card: latest event plus the history in a collapsed quote. */
@@ -153,9 +179,14 @@ export class TelegramTrackFormatter {
     return `${base}\n\n📜 <b>Lịch sử</b>\n<blockquote expandable>${lines.join('\n\n')}</blockquote>`;
   }
 
-  list(trackers: DeliveryTrackerDocument[], page: number): string {
+  list(
+    trackers: DeliveryTrackerDocument[],
+    page: number,
+    isGroup = false,
+  ): string {
     if (!trackers.length) {
-      return '📭 Bạn chưa theo dõi đơn nào.\nGửi /track <code>MÃ_VẬN_ĐƠN ghi chú</code> để bắt đầu.';
+      return `📭 ${isGroup ? 'Nhóm' : 'Bạn'} chưa theo dõi đơn nào.
+Gửi /track <code>MÃ_VẬN_ĐƠN ghi chú</code> để bắt đầu.`;
     }
     const pages = Math.ceil(trackers.length / LIST_PAGE_SIZE);
     const start = page * LIST_PAGE_SIZE;
@@ -166,7 +197,7 @@ export class TelegramTrackFormatter {
       return `<b>${start + i + 1}.</b> ${emoji} <b>${this.escape(t.remark)}</b>\n     <code>${this.escape(code)}</code> · ${this.escape(t.provider)} · ${STATUS_VI[t.lastKnownStatus] ?? ''}`;
     });
     const footer = pages > 1 ? `\n\nTrang ${page + 1}/${pages}` : '';
-    return `📋 <b>Đơn đang theo dõi</b> (${trackers.length})\n\n${lines.join('\n')}\n\nBấm số để xem chi tiết.${footer}`;
+    return `📋 <b>${isGroup ? 'Đơn của nhóm' : 'Đơn của bạn'}</b> (${trackers.length})\n\n${lines.join('\n')}\n\nBấm số để xem chi tiết.${footer}`;
   }
 
   // ─── Keyboards ────────────────────────────────────────────────
@@ -176,7 +207,8 @@ export class TelegramTrackFormatter {
     const code = tracker.providerMeta?.displayCode || tracker.trackingCode;
     const kb = new InlineKeyboard();
     if (tracker.trackingUrl) kb.url('🔗 Trang hãng', tracker.trackingUrl);
-    kb.copyText('📋 Copy mã', code).row();
+    kb.copyText('📋 Copy mã', code);
+    kb.text('✏️ Ghi chú', CB.remark + id).row();
     if (!tracker.isEnded && !tracker.isFailed) {
       kb.text('🔄 Làm mới', CB.refresh + id);
     }

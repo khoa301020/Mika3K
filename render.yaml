@@ -1,4 +1,6 @@
-# Render Blueprint — replaces railway.json
+# Render Blueprint — MikaTest (dev/staging). Prod runs on Northflank.
+# Link env group `Mika3KTest` (test bot token, test Mongo, own Telegram bot).
+# Never reuse prod tokens here: two Telegram pollers on one token -> 409 Conflict.
 # Docs: https://render.com/docs/blueprint-spec
 services:
   - type: web
@@ -9,7 +11,7 @@ services:
     # Free plan: spins down after 15 min idle — kept awake by .github/workflows/render-keepalive.yml
     plan: free
     region: singapore
-    branch: main
+    branch: develop
     autoDeployTrigger: commit
     numInstances: 1
     # Public liveness probe (the rest of /api/health requires a JWT).
@@ -38,3 +40,6 @@ services:
       - { key: PIXIV_REFRESH_TOKEN, sync: false }
       - { key: DISCORD_CLIENT_SECRET, sync: false }
       - { key: DISCORD_CALLBACK_URL, sync: false }
+      # Optional: leave unset to run without the Telegram bot
+      - { key: TELEGRAM_BOT_API, sync: false }
+      - { key: TELEGRAM_ALLOWED_USER_IDS, sync: false }

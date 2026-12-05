@@ -13,9 +13,13 @@ import {
   CrossPlatformTrackService,
   NotifyMode,
 } from '../linking/cross-platform-track.service';
-import { TELEGRAM_OWNER_PREFIX } from '../notifiers/tracking-notifier';
+import {
+  TELEGRAM_GROUP_PREFIX,
+  TELEGRAM_OWNER_PREFIX,
+} from '../notifiers/tracking-notifier';
 import { DeliveryTrackerDocument } from '../schemas/delivery-tracker.schema';
 import { TelegramTrackFormatter } from './telegram-track.formatter';
+import { TelegramTrackerUiService } from './telegram-tracker-ui.service';
 
 const REFRESH_COOLDOWN_MS = 60_000;
 
@@ -25,11 +29,13 @@ const HELP = [
   '/track <code>MÃ ghi chú</code> — theo dõi một đơn',
   '   • nhiều đơn: <code>MÃ1 ghi chú; MÃ2 ghi chú</code>',
   '   • thêm <code>--discord</code> để báo về Discord, <code>--both</code> để báo cả hai nơi',
-  '/list — các đơn đang theo dõi',
+  '/list — các đơn đang theo dõi (trong nhóm: đơn của nhóm)',
+  '/remark <code>MÃ ghi chú mới</code> — đổi ghi chú',
   '/untrack <code>MÃ</code> — bỏ theo dõi',
-  '/share <code>MÃ</code> — tạo link mời người khác cùng nhận thông báo',
+  '/share <code>MÃ</code> — link mời người khác cùng nhận thông báo (chat riêng)',
   '',
-  '🔗 /link — liên kết với tài khoản Discord · /unlink — hủy liên kết',
+  '👥 Trong nhóm, đơn thuộc về cả nhóm: ai cũng sửa, làm mới, bỏ theo dõi được.',
+  '🔗 /link — liên kết Discord · /unlink — hủy liên kết',
   '🔳 /qr <code>on|off</code> — tự tạo mã QR khi có mã SPX trong chat',
 ].join('\n');
 
@@ -46,6 +52,7 @@ export class TelegramTrackCommands implements OnModuleInit {
     private readonly crossTrack: CrossPlatformTrackService,
     private readonly links: AccountLinkService,
     private readonly fmt: TelegramTrackFormatter,
+    private readonly ui: TelegramTrackerUiService,
   ) {}
 
   onModuleInit(): void {
@@ -56,23 +63,27 @@ export class TelegramTrackCommands implements OnModuleInit {
     c.command('help', (ctx) => this.html(ctx, HELP));
     c.command('track', (ctx) => this.track(ctx, ctx.match));
     c.command('untrack', (ctx) => this.untrack(ctx, ctx.match));
+    c.command('remark', (ctx) => this.remark(ctx, ctx.match));
     c.command('list', (ctx) => this.list(ctx));
     c.command('share', (ctx) => this.share(ctx, ctx.match));
     c.command('link', (ctx) => this.link(ctx));
     c.command('unlink', (ctx) => this.unlink(ctx));
 
-    c.callbackQuery(/^t:([iruyk]):([a-f0-9]{24})$/, (ctx) =>
+    c.callbackQuery(/^t:([iruyke]):([a-f0-9]{24})$/, (ctx) =>
       this.onTrackerButton(ctx, ctx.match[1], ctx.match[2]),
     );
     c.callbackQuery(/^t:l:(\d+)$/, (ctx) =>
       this.list(ctx, Number(ctx.match[1])),
     );
+    // Answers to "✏️ Ghi chú cho …?" prompts
+    c.on('message:text', (ctx, next) => this.onRemarkReply(ctx, next));
     this.telegram.use(c);
 
     void this.telegram
       .bot!.api.setMyCommands([
         { command: 'track', description: 'Theo dõi đơn: MÃ ghi chú' },
         { command: 'list', description: 'Các đơn đang theo dõi' },
+        { command: 'remark', description: 'Đổi ghi chú: MÃ ghi chú mới' },
         { command: 'untrack', description: 'Bỏ theo dõi: MÃ' },
         { command: 'share', description: 'Mời người khác cùng theo dõi: MÃ' },
         { command: 'qr', description: 'Bật/tắt tạo QR cho mã SPX: on|off' },
@@ -84,11 +95,92 @@ export class TelegramTrackCommands implements OnModuleInit {
       );
   }
 
-  // ─── Helpers ──────────────────────────────────────────────────
+  // ─── Scope ────────────────────────────────────────────────────
 
-  private ownerId(ctx: Context): string {
+  private isGroup(ctx: Context): boolean {
+    return ctx.chat?.type === 'group' || ctx.chat?.type === 'supergroup';
+  }
+
+  private chatId(ctx: Context): string {
+    return String(ctx.chat!.id);
+  }
+
+  /** The person: `tg:<user id>` */
+  private personId(ctx: Context): string {
     return `${TELEGRAM_OWNER_PREFIX}${ctx.from!.id}`;
   }
+
+  /** Who owns trackers made here: the group in groups, the person in private. */
+  scopeOwner(ctx: Context): string {
+    return this.isGroup(ctx)
+      ? `${TELEGRAM_GROUP_PREFIX}${this.chatId(ctx)}`
+      : this.personId(ctx);
+  }
+
+  private matchesCode(tracker: DeliveryTrackerDocument, code: string) {
+    return (
+      tracker.trackingCode === code ||
+      tracker.providerMeta?.displayCode === code ||
+      (tracker.aliasCodes ?? []).includes(code)
+    );
+  }
+
+  /** Trackers visible from this chat: the group's, or the person's own. */
+  private async scopeTrackers(ctx: Context) {
+    if (this.isGroup(ctx)) {
+      return this.trackerService.getChatTrackers(
+        this.chatId(ctx),
+        this.scopeOwner(ctx),
+      );
+    }
+    return this.trackerService.getVisibleTrackers(
+      await this.links.identities(this.personId(ctx)),
+    );
+  }
+
+  async findInScope(ctx: Context, code: string) {
+    if (this.isGroup(ctx)) {
+      const trackers = await this.scopeTrackers(ctx);
+      return trackers.find((t) => this.matchesCode(t, code)) ?? null;
+    }
+    return this.trackerService.getTrackerByCodeAndOwner(
+      code,
+      await this.links.identities(this.personId(ctx)),
+    );
+  }
+
+  /**
+   * Group: every member has the same rights on trackers of that group.
+   * Private: viewing is open to targets, changing is for the owner.
+   */
+  private async canChange(ctx: Context, tracker: DeliveryTrackerDocument) {
+    if (this.isGroup(ctx)) return this.notifiesThisChat(ctx, tracker);
+    const ids = await this.links.identities(this.personId(ctx));
+    return ids.includes(tracker.ownerId);
+  }
+
+  private async canView(ctx: Context, tracker: DeliveryTrackerDocument) {
+    if (this.notifiesThisChat(ctx, tracker)) return true;
+    const ids = await this.links.identities(this.personId(ctx));
+    return (
+      ids.includes(tracker.ownerId) ||
+      tracker.broadcastTargets.some(
+        (t) => t.status === 'approved' && ids.includes(t.userId),
+      )
+    );
+  }
+
+  private notifiesThisChat(ctx: Context, tracker: DeliveryTrackerDocument) {
+    const chatId = this.chatId(ctx);
+    return (
+      tracker.ownerId === `${TELEGRAM_GROUP_PREFIX}${chatId}` ||
+      tracker.broadcastTargets.some(
+        (t) => t.type === 'telegram' && t.chatId === chatId,
+      )
+    );
+  }
+
+  // ─── Helpers ──────────────────────────────────────────────────
 
   private html(ctx: Context, text: string, extra: object = {}) {
     return ctx.reply(text, {
@@ -98,34 +190,88 @@ export class TelegramTrackCommands implements OnModuleInit {
     });
   }
 
-  private errorText(err: unknown): string {
+  private errorText(ctx: Context, err: unknown): string {
     if (err instanceof DeliveryTrackerError) {
-      return err.code === 'TRACKER_EXISTS'
-        ? 'Bạn đã theo dõi mã này rồi. Xem bằng /list.'
-        : 'Chưa liên kết Discord. Gửi /link ở chat riêng với bot để liên kết.';
+      if (err.code === 'TRACKER_EXISTS') {
+        return this.isGroup(ctx)
+          ? 'Nhóm đã theo dõi mã này rồi. Xem bằng /list.'
+          : 'Bạn đã theo dõi mã này rồi. Xem bằng /list.';
+      }
+      return 'Chưa liên kết Discord. Gửi /link ở chat riêng với bot để liên kết.';
     }
     return 'Có lỗi xảy ra, thử lại sau.';
   }
 
-  /** Owner (or linked account) of the tracker. */
-  private async isOwner(ctx: Context, tracker: DeliveryTrackerDocument) {
-    const ids = await this.links.identities(this.ownerId(ctx));
-    return ids.includes(tracker.ownerId);
-  }
-
-  /** Owner, an approved target, or anyone in a chat that receives it. */
-  private async canView(ctx: Context, tracker: DeliveryTrackerDocument) {
-    const ids = await this.links.identities(this.ownerId(ctx));
-    const chatId = String(ctx.chat?.id);
-    return (
-      ids.includes(tracker.ownerId) ||
-      tracker.broadcastTargets.some(
-        (t) =>
-          t.status === 'approved' &&
-          (ids.includes(t.userId) ||
-            (t.type === 'telegram' && t.chatId === chatId)),
-      )
-    );
+  /**
+   * Track a code for this chat's scope. Shared by /track and the QR button.
+   * Asks for a remark when none was given.
+   */
+  async trackInScope(
+    ctx: Context,
+    code: string,
+    remark: string | null,
+    mode: NotifyMode = 'here',
+    replyToMessageId?: number,
+  ): Promise<DeliveryTrackerDocument | null> {
+    const owner = this.scopeOwner(ctx);
+    const here: IBroadcastTarget = {
+      userId: owner,
+      chatId: this.chatId(ctx),
+      type: 'telegram',
+      status: 'approved',
+    };
+    const provider = this.trackerHelper.detectProvider(code);
+    if (!provider) {
+      await this.html(
+        ctx,
+        `❌ <code>${this.fmt.escape(code)}</code>: không nhận ra hãng vận chuyển (hỗ trợ SPX, J&amp;T, GHN, LEX).`,
+      );
+      return null;
+    }
+    try {
+      await ctx.replyWithChatAction('typing');
+      // Notifying "my Discord" belongs to the person, even in a group.
+      const targets = await this.crossTrack.buildTargets(
+        this.personId(ctx),
+        here,
+        mode,
+      );
+      const result = await this.crossTrack.track(
+        code,
+        provider,
+        remark || code,
+        owner,
+        targets,
+      );
+      const who = this.isGroup(ctx)
+        ? ` (bởi ${this.fmt.escape(ctx.from?.first_name)})`
+        : '';
+      const note =
+        result.kind === 'attached'
+          ? `🔗 Mã này đang được theo dõi từ tài khoản Discord đã liên kết: đã thêm ${result.added} nơi nhận thông báo.`
+          : `✅ <b>Đã bắt đầu theo dõi</b>${who}`;
+      await this.html(ctx, this.fmt.info(result.tracker, note), {
+        reply_markup: this.fmt.trackerKeyboard(result.tracker),
+      });
+      await this.ui.refreshQrMessage(this.chatId(ctx), result.tracker);
+      if (result.kind === 'created' && !remark) {
+        await this.ui.askRemark(
+          this.chatId(ctx),
+          result.tracker,
+          replyToMessageId,
+        );
+      }
+      return result.tracker;
+    } catch (err) {
+      if (!(err instanceof DeliveryTrackerError)) {
+        this.logger.warn(`Telegram track ${code} failed: ${String(err)}`);
+      }
+      await this.html(
+        ctx,
+        `❌ <code>${this.fmt.escape(code)}</code>: ${this.errorText(ctx, err)}`,
+      );
+      return null;
+    }
   }
 
   // ─── Commands ─────────────────────────────────────────────────
@@ -153,57 +299,10 @@ export class TelegramTrackCommands implements OnModuleInit {
       await this.html(ctx, HELP);
       return;
     }
-
-    const ownerId = this.ownerId(ctx);
-    const here: IBroadcastTarget = {
-      userId: ownerId,
-      chatId: String(ctx.chat!.id),
-      type: 'telegram',
-      status: 'approved',
-    };
-
-    let targets: IBroadcastTarget[];
-    try {
-      targets = await this.crossTrack.buildTargets(ownerId, here, mode);
-    } catch (err) {
-      await this.html(ctx, `❌ ${this.errorText(err)}`);
-      return;
-    }
-
     for (const { code, remark } of segments) {
-      const provider = this.trackerHelper.detectProvider(code);
-      if (!provider) {
-        await this.html(
-          ctx,
-          `❌ <code>${this.fmt.escape(code)}</code>: không nhận ra hãng vận chuyển (hỗ trợ SPX, J&amp;T, GHN, LEX).`,
-        );
-        continue;
-      }
-      try {
-        await ctx.replyWithChatAction('typing');
-        const result = await this.crossTrack.track(
-          code,
-          provider,
-          remark,
-          ownerId,
-          targets,
-        );
-        const note =
-          result.kind === 'attached'
-            ? `🔗 Mã này đang được theo dõi từ tài khoản Discord đã liên kết: đã thêm ${result.added} nơi nhận thông báo.`
-            : '✅ <b>Đã bắt đầu theo dõi</b>';
-        await this.html(ctx, this.fmt.info(result.tracker, note), {
-          reply_markup: this.fmt.trackerKeyboard(result.tracker),
-        });
-      } catch (err) {
-        if (!(err instanceof DeliveryTrackerError)) {
-          this.logger.warn(`Telegram /track ${code} failed: ${String(err)}`);
-        }
-        await this.html(
-          ctx,
-          `❌ <code>${this.fmt.escape(code)}</code>: ${this.errorText(err)}`,
-        );
-      }
+      // parseTrackInput uses the code as remark when none is given
+      const given = remark && remark !== code ? remark : null;
+      await this.trackInScope(ctx, code, given, mode, ctx.message?.message_id);
     }
   }
 
@@ -213,28 +312,78 @@ export class TelegramTrackCommands implements OnModuleInit {
       await this.html(ctx, 'Cách dùng: /untrack <code>MÃ</code>');
       return;
     }
-    const tracker = await this.trackerService.getTrackerByCodeAndOwner(
-      code,
-      await this.links.identities(this.ownerId(ctx)),
-    );
-    if (!tracker) {
+    const tracker = await this.findInScope(ctx, code);
+    if (!tracker || !(await this.canChange(ctx, tracker))) {
       await this.html(
         ctx,
-        `❌ Không tìm thấy đơn <code>${this.fmt.escape(code)}</code> của bạn.`,
+        `❌ Không tìm thấy đơn <code>${this.fmt.escape(code)}</code>${this.isGroup(ctx) ? ' của nhóm' : ' của bạn'}.`,
       );
       return;
     }
-    await this.removeTracker(tracker);
+    await this.untrackInScope(ctx, tracker);
     await this.html(ctx, `✅ Đã bỏ theo dõi ${this.fmt.short(tracker)}.`);
   }
 
+  private async remark(ctx: Context, input: string): Promise<void> {
+    const [rawCode, ...rest] = (input ?? '').trim().split(/\s+/);
+    const code = rawCode?.toUpperCase();
+    if (!code) {
+      await this.html(ctx, 'Cách dùng: /remark <code>MÃ ghi chú mới</code>');
+      return;
+    }
+    const tracker = await this.findInScope(ctx, code);
+    if (!tracker || !(await this.canChange(ctx, tracker))) {
+      await this.html(
+        ctx,
+        `❌ Không tìm thấy đơn <code>${this.fmt.escape(code)}</code>.`,
+      );
+      return;
+    }
+    const remark = this.ui.parseRemarkReply(rest.join(' '));
+    if (!remark) {
+      await this.ui.askRemark(
+        this.chatId(ctx),
+        tracker,
+        ctx.message?.message_id,
+      );
+      return;
+    }
+    const updated = await this.ui.setRemark(tracker, remark, this.chatId(ctx));
+    await this.html(ctx, `📝 Đã đổi ghi chú: ${this.fmt.short(updated)}`);
+  }
+
+  private async onRemarkReply(ctx: Context, next: () => Promise<void>) {
+    const msg = ctx.message!;
+    const repliedId = msg.reply_to_message?.message_id;
+    const trackerId =
+      repliedId !== undefined
+        ? this.ui.promptFor(this.chatId(ctx), repliedId)
+        : null;
+    if (!trackerId || msg.text?.startsWith('/')) return next();
+
+    const tracker = await this.trackerService.getTrackerById(trackerId);
+    if (!tracker || !(await this.canChange(ctx, tracker))) return next();
+
+    this.ui.forgetPrompt(this.chatId(ctx), repliedId!);
+    const remark = this.ui.parseRemarkReply(msg.text ?? '');
+    if (!remark) {
+      await this.html(ctx, `👌 Giữ nguyên ghi chú ${this.fmt.short(tracker)}.`);
+      return;
+    }
+    const updated = await this.ui.setRemark(tracker, remark, this.chatId(ctx));
+    await this.html(ctx, `📝 Đã đặt ghi chú: ${this.fmt.short(updated)}`, {
+      reply_parameters: {
+        message_id: msg.message_id,
+        allow_sending_without_reply: true,
+      },
+    });
+  }
+
   private async list(ctx: Context, page = 0): Promise<void> {
-    const trackers = await this.trackerService.getVisibleTrackers(
-      await this.links.identities(this.ownerId(ctx)),
-    );
+    const trackers = await this.scopeTrackers(ctx);
     const pages = Math.max(1, Math.ceil(trackers.length / 10));
     const safePage = Math.min(Math.max(page, 0), pages - 1);
-    const text = this.fmt.list(trackers, safePage);
+    const text = this.fmt.list(trackers, safePage, this.isGroup(ctx));
     const reply_markup = this.fmt.listKeyboard(trackers, safePage);
 
     if (ctx.callbackQuery) {
@@ -248,15 +397,19 @@ export class TelegramTrackCommands implements OnModuleInit {
   }
 
   private async share(ctx: Context, input: string): Promise<void> {
+    if (this.isGroup(ctx)) {
+      await this.html(
+        ctx,
+        '👥 Đơn của nhóm đã báo cho cả nhóm. /share dùng trong chat riêng với bot.',
+      );
+      return;
+    }
     const code = (input ?? '').trim().split(/\s+/)[0]?.toUpperCase();
     if (!code) {
       await this.html(ctx, 'Cách dùng: /share <code>MÃ</code>');
       return;
     }
-    const tracker = await this.trackerService.getTrackerByCodeAndOwner(
-      code,
-      await this.links.identities(this.ownerId(ctx)),
-    );
+    const tracker = await this.findInScope(ctx, code);
     if (!tracker || tracker.isEnded || tracker.isFailed) {
       await this.html(
         ctx,
@@ -266,7 +419,7 @@ export class TelegramTrackCommands implements OnModuleInit {
     }
     const token = this.links.createInvite({
       trackerId: String((tracker as any)._id),
-      inviterOwnerId: this.ownerId(ctx),
+      inviterOwnerId: this.personId(ctx),
     });
     const me = this.telegram.bot!.botInfo.username;
     await this.html(
@@ -284,13 +437,12 @@ export class TelegramTrackCommands implements OnModuleInit {
       await this.html(ctx, '❌ Link mời không hợp lệ hoặc đã hết hạn.');
       return;
     }
-    const userId = this.ownerId(ctx);
     const { error } = await this.trackerService.addBroadcastTarget(
       tracker.trackingCode,
       tracker.ownerId,
       {
-        userId,
-        chatId: String(ctx.chat!.id),
+        userId: this.personId(ctx),
+        chatId: this.chatId(ctx),
         type: 'telegram',
         status: 'approved',
       },
@@ -337,14 +489,14 @@ export class TelegramTrackCommands implements OnModuleInit {
       await ctx.answerCallbackQuery('Đơn này không còn được theo dõi.');
       return;
     }
-    const ownerOnly = action === 'u' || action === 'y';
-    const allowed = ownerOnly
-      ? await this.isOwner(ctx, tracker)
+    const changes = action === 'u' || action === 'y' || action === 'e';
+    const allowed = changes
+      ? await this.canChange(ctx, tracker)
       : await this.canView(ctx, tracker);
     if (!allowed) {
       await ctx.answerCallbackQuery({
-        text: ownerOnly
-          ? 'Chỉ người tạo đơn mới bỏ theo dõi được.'
+        text: changes
+          ? 'Chỉ người tạo đơn mới thay đổi được.'
           : 'Bạn không xem được đơn này.',
         show_alert: true,
       });
@@ -352,7 +504,7 @@ export class TelegramTrackCommands implements OnModuleInit {
     }
 
     switch (action) {
-      case 'i': // details: a new message, so the notification stays as it was
+      case 'i': // details: a new message, so the notification stays compact
         await ctx.answerCallbackQuery();
         await this.html(ctx, this.fmt.info(tracker), {
           reply_markup: this.fmt.trackerKeyboard(tracker),
@@ -361,6 +513,15 @@ export class TelegramTrackCommands implements OnModuleInit {
 
       case 'r':
         await this.refresh(ctx, tracker);
+        return;
+
+      case 'e':
+        await ctx.answerCallbackQuery();
+        await this.ui.askRemark(
+          this.chatId(ctx),
+          tracker,
+          ctx.callbackQuery?.message?.message_id,
+        );
         return;
 
       case 'u':
@@ -382,12 +543,15 @@ export class TelegramTrackCommands implements OnModuleInit {
         return;
 
       case 'y':
-        await this.removeTracker(tracker);
+        await this.untrackInScope(ctx, tracker);
         await ctx.answerCallbackQuery('Đã bỏ theo dõi.');
         await ctx
           .editMessageReplyMarkup({ reply_markup: undefined })
           .catch(() => undefined);
-        await this.html(ctx, `🔕 Đã bỏ theo dõi ${this.fmt.short(tracker)}.`);
+        await this.html(
+          ctx,
+          `🔕 ${this.fmt.escape(ctx.from?.first_name)} đã bỏ theo dõi ${this.fmt.short(tracker)}.`,
+        );
         return;
     }
   }
@@ -423,8 +587,27 @@ export class TelegramTrackCommands implements OnModuleInit {
     }
   }
 
-  /** Same cleanup as the Discord untrack (pending Discord invites). */
-  private async removeTracker(tracker: DeliveryTrackerDocument) {
+  /**
+   * In a group, a tracker someone owns personally only stops notifying this
+   * group; the group's own trackers (and anything in private) are deleted.
+   */
+  private async untrackInScope(
+    ctx: Context,
+    tracker: DeliveryTrackerDocument,
+  ): Promise<void> {
+    const ids = await this.links.identities(this.personId(ctx));
+    const removeWhole =
+      !this.isGroup(ctx) ||
+      tracker.ownerId === this.scopeOwner(ctx) ||
+      ids.includes(tracker.ownerId);
+    if (!removeWhole) {
+      await this.trackerService.removeTelegramChatTarget(
+        tracker.trackingCode,
+        tracker.ownerId,
+        this.chatId(ctx),
+      );
+      return;
+    }
     await this.trackerHelper.cleanupPendingInvites(tracker);
     await this.trackerService.removeTracker(
       tracker.trackingCode,

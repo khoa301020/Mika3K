@@ -6,7 +6,8 @@ import { DeliveryTrackerService } from '../delivery-tracker.service';
 import type { IBroadcastTarget } from '../delivery-tracker.types';
 import { TelegramTrackFormatter } from '../telegram/telegram-track.formatter';
 import {
-  TELEGRAM_OWNER_PREFIX,
+  isTelegramOwner,
+  telegramChatOfOwner,
   TrackingEvent,
   TrackingNotifier,
 } from './tracking-notifier';
@@ -29,7 +30,7 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
   }
 
   supportsOwner(ownerId: string): boolean {
-    return ownerId.startsWith(TELEGRAM_OWNER_PREFIX);
+    return isTelegramOwner(ownerId);
   }
 
   async sendToTarget(
@@ -40,11 +41,7 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
   }
 
   async sendToOwner(ownerId: string, event: TrackingEvent): Promise<void> {
-    // In a private chat the chat id equals the user id.
-    await this.sendHandlingChatErrors(
-      ownerId.slice(TELEGRAM_OWNER_PREFIX.length),
-      event,
-    );
+    await this.sendHandlingChatErrors(telegramChatOfOwner(ownerId), event);
   }
 
   /**
@@ -87,9 +84,11 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
     if (!api) return;
     const text = this.render(event);
     const keyboard: InlineKeyboard | undefined =
-      event.kind === 'update' || event.kind === 'stale'
-        ? this.formatter.trackerKeyboard(event.doc)
-        : undefined;
+      event.kind === 'update'
+        ? this.formatter.compactKeyboard(event.doc)
+        : event.kind === 'stale'
+          ? this.formatter.trackerKeyboard(event.doc)
+          : undefined;
     const textOptions = {
       parse_mode: 'HTML' as const,
       link_preview_options: { is_disabled: true },

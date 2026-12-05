@@ -43,3 +43,20 @@ export const TRACKING_NOTIFIERS = Symbol('TRACKING_NOTIFIERS');
 
 /** Owner ids of Telegram users are stored as `tg:<telegram user id>`. */
 export const TELEGRAM_OWNER_PREFIX = 'tg:';
+
+/** Trackers owned by a whole Telegram group: `tgc:<chat id>`. */
+export const TELEGRAM_GROUP_PREFIX = 'tgc:';
+
+export function isTelegramOwner(ownerId: string): boolean {
+  return (
+    ownerId.startsWith(TELEGRAM_OWNER_PREFIX) ||
+    ownerId.startsWith(TELEGRAM_GROUP_PREFIX)
+  );
+}
+
+/** Chat to message for a Telegram owner (a user's private chat or the group). */
+export function telegramChatOfOwner(ownerId: string): string {
+  return ownerId.startsWith(TELEGRAM_GROUP_PREFIX)
+    ? ownerId.slice(TELEGRAM_GROUP_PREFIX.length)
+    : ownerId.slice(TELEGRAM_OWNER_PREFIX.length);
+}

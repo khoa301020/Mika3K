@@ -4,7 +4,7 @@ import { toV2 } from '../../../shared/components-v2';
 import { DeliveryTrackerEmbeds } from '../delivery-tracker.embeds';
 import type { IBroadcastTarget } from '../delivery-tracker.types';
 import {
-  TELEGRAM_OWNER_PREFIX,
+  isTelegramOwner,
   TrackingEvent,
   TrackingNotifier,
 } from './tracking-notifier';
@@ -21,7 +21,7 @@ export class DiscordTrackingNotifier implements TrackingNotifier {
   }
 
   supportsOwner(ownerId: string): boolean {
-    return !ownerId.startsWith(TELEGRAM_OWNER_PREFIX);
+    return !isTelegramOwner(ownerId);
   }
 
   async sendToTarget(

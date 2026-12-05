@@ -30,10 +30,17 @@ function startPlaceholder(port: number): Server {
   }).listen(port, '0.0.0.0');
 }
 
+// Boot milestones go straight to stdout: Nest buffers its own logs until
+// bootstrap finishes, so a hang would otherwise leave no trace.
+const bootStart = Date.now();
+const mark = (step: string) =>
+  console.log(`[boot +${Math.round((Date.now() - bootStart) / 1000)}s] ${step}`);
+
 async function bootstrap() {
   const port = Number(process.env.PORT ?? 3000);
   const placeholder = startPlaceholder(port);
 
+  mark(`placeholder listening on ${port}; creating Nest app (modules, Mongo)`);
   const app = await NestFactory.create(AppModule, {
     bufferLogs: true,
   });
@@ -72,7 +79,9 @@ async function bootstrap() {
   setupSwagger(app);
 
   // Start
+  mark('Nest app created; running bootstrap hooks (Discord login)');
   await app.init();
+  mark('bootstrap hooks done; handing port to Nest');
   await new Promise<void>((resolve) => placeholder.close(() => resolve()));
   placeholder.closeAllConnections();
   await app.listen(port);

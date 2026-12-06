@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { Client } from 'discord.js';
+import { HoyolabNotifier } from './hoyolab.notifier';
 import { HoyolabCookieExpiredError, HoyolabService } from './hoyolab.service';
 import { HoYoLABConstants } from './hoyolab.constants';
 import {
@@ -10,6 +10,7 @@ import {
   TNoteGame,
 } from './hoyolab-reminder.logic';
 import type { IHoYoLABUser, THoyoGame } from './types/hoyolab';
+import type { HoyolabDocument } from './hoyolab.schema';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -19,28 +20,19 @@ export class HoyolabCron {
 
   constructor(
     private readonly hoyolabService: HoyolabService,
-    private readonly client: Client,
+    private readonly notifier: HoyolabNotifier,
   ) {}
 
   private isSigning = false;
   private isReminding = false;
 
-  /** Discord DM; closed DMs and unknown users are ignored. */
-  async dm(userId: string, content: string): Promise<void> {
-    try {
-      const user = await this.client.users.fetch(userId);
-      await user.send({ content });
-    } catch (e) {
-      this.logger.warn(`Cannot DM ${userId}: ${(e as Error)?.message}`);
-    }
-  }
-
   /** DM once per expiry; repeats are suppressed until the cookie is saved again. */
-  async notifyCookieExpired(userId: string, hoyoUser: IHoYoLABUser) {
+  async notifyCookieExpired(user: HoyolabDocument, hoyoUser: IHoYoLABUser) {
     const remark = hoyoUser.remark ?? '';
-    if (!(await this.hoyolabService.markCookieExpired(userId, remark))) return;
-    await this.dm(
-      userId,
+    if (!(await this.hoyolabService.markCookieExpired(user.userId, remark)))
+      return;
+    await this.notifier.send(
+      user,
       `🍪 Cookie HoYoLAB **${remark}** đã hết hạn — điểm danh và nhắc nhở cho tài khoản này đang tạm dừng.\n` +
         'Lấy cookie mới trên hoyolab.com rồi lưu lại bằng `/hoyolab save` (cùng remark).',
     );
@@ -75,7 +67,7 @@ export class HoyolabCron {
               await this.hoyolabService.dailySign(game, hoyoUser.cookieString);
             } catch (error) {
               if (error instanceof HoyolabCookieExpiredError) {
-                await this.notifyCookieExpired(user.userId, hoyoUser);
+                await this.notifyCookieExpired(user, hoyoUser);
                 break;
               }
               this.logger.error(
@@ -142,7 +134,7 @@ export class HoyolabCron {
               );
           } catch (e) {
             if (e instanceof HoyolabCookieExpiredError) {
-              await this.notifyCookieExpired(user.userId, hoyoUser);
+              await this.notifyCookieExpired(user, hoyoUser);
               break;
             }
             // Transient API error: keep previous state, try next tick.
@@ -152,7 +144,7 @@ export class HoyolabCron {
       }
 
       if (lines.length)
-        await this.dm(user.userId, `🔔 **HoYoLAB**\n${lines.join('\n\n')}`);
+        await this.notifier.send(user, `🔔 **HoYoLAB**\n${lines.join('\n\n')}`);
       if (JSON.stringify(nextState) !== JSON.stringify(prevState))
         await this.hoyolabService.saveReminderState(user.userId, nextState);
     }

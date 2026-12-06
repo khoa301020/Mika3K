@@ -166,6 +166,29 @@ export class HoyolabService implements OnModuleInit {
     return next;
   }
 
+  async linkTelegram(userId: string, telegramId: string): Promise<void> {
+    await this.hoyolabModel.updateOne(
+      { userId },
+      { telegramId, notifyVia: 'telegram' },
+    );
+  }
+
+  async setNotifyVia(
+    userId: string,
+    notifyVia: 'discord' | 'telegram' | 'both',
+  ): Promise<HoyolabDocument | null> {
+    return (await this.hoyolabModel
+      .findOneAndUpdate({ userId }, { notifyVia }, { returnDocument: 'after' })
+      .lean()) as HoyolabDocument | null;
+  }
+
+  async unlinkTelegram(userId: string): Promise<void> {
+    await this.hoyolabModel.updateOne(
+      { userId },
+      { telegramId: null, notifyVia: 'discord' },
+    );
+  }
+
   async saveReminderState(
     userId: string,
     state: Record<string, IReminderState>,

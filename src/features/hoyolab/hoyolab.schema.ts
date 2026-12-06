@@ -25,6 +25,14 @@ export class Hoyolab {
   @Prop({ required: false, default: true, type: Boolean })
   dailyClaimDmEnabled?: boolean;
 
+  /** Where alerts go; default Discord DM. */
+  @Prop({ required: false, type: String, default: 'discord' })
+  notifyVia?: 'discord' | 'telegram' | 'both';
+
+  /** Telegram chat id, set by `/hoyolink` after a code from Discord. */
+  @Prop({ required: false, type: String, default: null })
+  telegramId?: string | null;
+
   /** Stamina / expedition reminder settings (see hoyolab-reminder.logic). */
   @Prop({ required: false, type: Object, default: undefined })
   reminders?: IReminderSettings;

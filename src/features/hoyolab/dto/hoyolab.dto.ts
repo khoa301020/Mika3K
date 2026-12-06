@@ -169,3 +169,24 @@ export class HoyolabReminderDto {
   })
   realmCurrency?: boolean;
 }
+
+export class HoyolabNotifyDto {
+  @StringOption({
+    name: 'via',
+    description: 'Nhận nhắc nhở qua đâu',
+    required: true,
+    choices: [
+      { name: 'Discord DM', value: 'discord' },
+      { name: 'Telegram', value: 'telegram' },
+      { name: 'Cả hai', value: 'both' },
+    ],
+  })
+  via: 'discord' | 'telegram' | 'both';
+
+  @BooleanOption({
+    name: 'relink',
+    description: 'Tạo mã mới để liên kết lại Telegram',
+    required: false,
+  })
+  relink?: boolean;
+}

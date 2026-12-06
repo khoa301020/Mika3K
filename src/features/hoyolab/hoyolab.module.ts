@@ -8,6 +8,8 @@ import { HoyolabCron } from './hoyolab.cron';
 import { HoyolabEmbeds } from './hoyolab.embeds';
 import { Hoyolab, HoyolabSchema } from './hoyolab.schema';
 import { HoyolabService } from './hoyolab.service';
+import { HoyolabNotifier } from './hoyolab.notifier';
+import { HoyolabTelegramHandler } from './hoyolab.telegram';
 
 @Module({
   imports: [
@@ -19,6 +21,8 @@ import { HoyolabService } from './hoyolab.service';
     HoyolabService,
     HoyolabEmbeds,
     HoyolabCron,
+    HoyolabNotifier,
+    HoyolabTelegramHandler,
     HoYoLABConstants,
     ...HoyolabCommandProviders,
   ],

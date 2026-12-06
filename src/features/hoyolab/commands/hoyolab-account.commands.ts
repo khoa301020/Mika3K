@@ -12,6 +12,7 @@ import { AppHttpService } from '../../../shared/http';
 import {
   HoyolabDeleteRemarkDto,
   HoyolabNoteDto,
+  HoyolabNotifyDto,
   HoyolabReminderDto,
   HoyolabSaveTokenDto,
 } from '../dto/hoyolab.dto';
@@ -20,18 +21,27 @@ import { HoyolabEmbeds } from '../hoyolab.embeds';
 import { HoyolabService } from '../hoyolab.service';
 import { IHoYoLABGameAccount, THoyoGame } from '../types/hoyolab';
 import { toV2 } from '../../../shared/components-v2';
+import { normalizeHoyolabCookie } from '../utils/cookie-parse';
+import { TG_LINK_PREFIX, TG_LINK_TTL_MS } from '../hoyolab.telegram';
+import { TelegramService } from '../../../core/telegram';
+import { randomBytes } from 'crypto';
 import { STAMINA_LABEL, NOTE_GAMES } from '../hoyolab-reminder.logic';
 
-const parseCookies = (cookieString: string) => {
-  return cookieString
-    .split(';')
-    .map((v) => v.split('='))
-    .reduce((acc: any, v) => {
-      if (v[0] && v[1])
-        acc[decodeURIComponent(v[0].trim())] = decodeURIComponent(v[1].trim());
-      return acc;
-    }, {});
-};
+export const HOYOLAB_COOKIE_GUIDE = [
+  '**Lấy cookie HoYoLAB** (cookie quan trọng là HttpOnly nên `document.cookie` không lấy được):',
+  '',
+  '**Cách 1 – nhanh nhất (PC, Chrome/Edge):**',
+  '1. Đăng nhập <https://www.hoyolab.com> rồi mở trang cá nhân.',
+  '2. `F12` → tab **Network** → F5 → bấm một request bất kỳ tới `hoyolab.com`.',
+  '3. Ở **Request Headers**, chuột phải dòng `Cookie` → **Copy value** (hoặc chuột phải request → *Copy as cURL*).',
+  '4. Dán nguyên văn vào `/hoyolab save cookie:`. Bot tự lọc, chỉ giữ các khoá cần thiết.',
+  '',
+  '**Cách 2 – extension (PC hoặc Android với Kiwi/Edge):**',
+  'Cài *Cookie-Editor*, mở hoyolab.com → Export → **Header String** hoặc **JSON** → dán vào `/hoyolab save`.',
+  '',
+  'Cần có `cookie_token_v2`, `account_id_v2` (điểm danh, redeem) và `ltoken_v2`, `ltuid_v2` (note, nhắc stamina).',
+  'Cookie được mã hoá khi lưu. Đừng đăng xuất HoYoLAB trên trình duyệt đó, vì đăng xuất sẽ làm cookie hết hạn.',
+].join('\n');
 
 @Injectable()
 @HoyolabCommandDecorator()
@@ -43,6 +53,7 @@ export class HoyolabAccountCommands {
     private readonly hoyolabEmbeds: HoyolabEmbeds,
     private readonly cacheService: AppCacheService,
     private readonly httpService: AppHttpService,
+    private readonly telegram: TelegramService,
   ) {}
 
   @Subcommand({ name: 'save', description: 'Save Mihoyo cookie token' })
@@ -51,28 +62,13 @@ export class HoyolabAccountCommands {
     @Options() dto: HoyolabSaveTokenDto,
   ) {
     await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-    let { cookie } = dto;
     const { remark } = dto;
-
-    const parsedCookie = parseCookies(cookie);
-    if (!parsedCookie.cookie_token || !parsedCookie.account_id) {
-      if (!parsedCookie.cookie_token_v2 || !parsedCookie.account_id_v2) {
-        return interaction.editReply({ content: '❌ Cookie invalid.' });
-      }
-    }
-
-    cookie = Object.entries(parsedCookie)
-      .map(([key, value]) =>
-        [
-          'cookie_token',
-          'account_id',
-          'cookie_token_v2',
-          'account_id_v2',
-        ].includes(key)
-          ? `${key}=${String(value)}; `
-          : '',
-      )
-      .join('');
+    const check = normalizeHoyolabCookie(dto.cookie);
+    if (!check.ok) return interaction.editReply({ content: `❌ ${check.reason}` });
+    const { cookie } = check;
+    const ltokenWarning = check.hasLtoken
+      ? ''
+      : '\n⚠️ Không thấy `ltoken_v2`: điểm danh và redeem vẫn chạy, nhưng `/hoyolab note` và nhắc stamina sẽ không có dữ liệu.';
 
     try {
       const res: any = await this.httpService.get(
@@ -120,7 +116,7 @@ export class HoyolabAccountCommands {
         );
 
       return interaction.editReply({
-        content: `Select account for **${remark}** (multiple choices)`,
+        content: `Select account for **${remark}** (multiple choices)${ltokenWarning}`,
         components: [rowSelectAccount],
       });
     } catch (e) {
@@ -237,6 +233,61 @@ export class HoyolabAccountCommands {
       this.hoyolabEmbeds.note(note, dto.target),
     );
     return interaction.editReply(toV2({ embeds }));
+  }
+
+  @Subcommand({ name: 'guide', description: 'Cách lấy cookie HoYoLAB nhanh nhất' })
+  public async guide(@Context() [interaction]: SlashCommandContext) {
+    return interaction.reply({
+      flags: [MessageFlags.Ephemeral],
+      content: HOYOLAB_COOKIE_GUIDE,
+    });
+  }
+
+  @Subcommand({
+    name: 'notify',
+    description: 'Chọn nhận nhắc nhở qua Discord, Telegram hoặc cả hai',
+  })
+  public async notify(
+    @Context() [interaction]: SlashCommandContext,
+    @Options() dto: HoyolabNotifyDto,
+  ) {
+    await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+    const userId = interaction.user.id;
+    const user = await this.hoyolabService.getUserInfo(userId);
+    if (!user)
+      return interaction.editReply({
+        content: '❌ Account data not found, please save the cookie first.',
+      });
+
+    if (dto.via === 'discord') {
+      await this.hoyolabService.setNotifyVia(userId, 'discord');
+      return interaction.editReply({ content: '✅ Nhắc nhở sẽ gửi qua Discord DM.' });
+    }
+    if (!this.telegram.enabled)
+      return interaction.editReply({
+        content: '❌ Bot Telegram chưa được bật trên server này.',
+      });
+
+    if (user.telegramId && !dto.relink) {
+      await this.hoyolabService.setNotifyVia(userId, dto.via);
+      return interaction.editReply({
+        content: `✅ Nhắc nhở sẽ gửi qua ${dto.via === 'both' ? 'Discord và Telegram' : 'Telegram'}.`,
+      });
+    }
+
+    const code = randomBytes(4).toString('hex').toUpperCase();
+    await this.cacheService.set(`${TG_LINK_PREFIX}${code}`, userId, TG_LINK_TTL_MS);
+    // Saved now; until linked, alerts keep falling back to Discord.
+    await this.hoyolabService.setNotifyVia(userId, dto.via);
+    const botName = this.telegram.bot?.botInfo?.username;
+    return interaction.editReply({
+      content: [
+        '🔗 **Liên kết Telegram** (mã hết hạn sau 10 phút):',
+        `Gửi cho bot ${botName ? `<https://t.me/${botName}>` : 'Telegram của Mika3K'} lệnh:`,
+        `\`/hoyolink ${code}\``,
+        'Nếu bot hỏi duyệt, chờ owner duyệt rồi gửi lại lệnh. Trước khi liên kết xong, nhắc nhở vẫn gửi qua Discord.',
+      ].join('\n'),
+    });
   }
 
   @Subcommand({

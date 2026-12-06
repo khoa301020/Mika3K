@@ -1,5 +1,7 @@
-const JIKAN_API = 'https://api.jikan.moe';
-const JIKAN_VERSION = 'v4';
+// The public Jikan API (api.jikan.moe) shut down on 2026-10-01. Tenrai v1
+// serves the same paths and response shape as Jikan v4.
+const JIKAN_API = 'https://api.tenrai.org';
+const JIKAN_VERSION = 'v1';
 
 export const REGEX_GET_ID = /\[(\d+)\]/;
 export const COLOR_BY_APPROVED = (isApproved: boolean) =>

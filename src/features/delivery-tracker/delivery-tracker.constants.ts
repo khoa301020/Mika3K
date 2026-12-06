@@ -17,6 +17,16 @@ export class DeliveryTrackerConstants {
   static readonly TRACK_LIST_PAGE_SIZE = 20;
   static readonly TIMEZONE = 'Asia/Ho_Chi_Minh';
 
+  // ─── Delivery Photo Downloads ─────────────────────────────────
+  static readonly PHOTO_MAX_COUNT = 4;
+  /** Photos past 8 MB or 15 s are skipped, so a few cannot exhaust 512 MB. */
+  static readonly PHOTO_REQUEST = {
+    responseType: 'arraybuffer' as const,
+    maxContentLength: 8 * 1024 * 1024,
+    maxBodyLength: 8 * 1024 * 1024,
+    timeout: 15_000,
+  };
+
   // ─── Command Identifiers ──────────────────────────────────────
   static readonly COMMAND_PREFIX_TRACK = 'track';
   static readonly BUTTON_ACCEPT = 'track_accept';

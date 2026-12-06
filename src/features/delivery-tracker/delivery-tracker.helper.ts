@@ -1,3 +1,4 @@
+import { ProviderHealthService } from './provider-health.service';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   ActionRowBuilder,
@@ -40,6 +41,7 @@ export class DeliveryTrackerHelper {
     private readonly jntProvider: JntProvider,
     private readonly ghnProvider: GhnProvider,
     private readonly lexProvider: LexProvider,
+    private readonly health: ProviderHealthService,
   ) {
     this.providers = [
       this.spxProvider,
@@ -129,8 +131,11 @@ export class DeliveryTrackerHelper {
     if (!providerImpl) return [];
 
     try {
-      return await providerImpl.fetchTracking(code, meta);
+      const records = await providerImpl.fetchTracking(code, meta);
+      this.health.recordSuccess(provider);
+      return records;
     } catch (err: any) {
+      this.health.recordFailure(provider, err);
       const msg = err.message || err;
       this.logger.error(`[${provider}] Query failed for ${code}: ${msg}`);
       return [];

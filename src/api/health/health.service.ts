@@ -2,12 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { Client } from 'discord.js';
 import type { Connection } from 'mongoose';
 import { InjectConnection } from '@nestjs/mongoose';
+import { ProviderHealthService } from '../../features/delivery-tracker/provider-health.service';
 
 @Injectable()
 export class HealthService {
   constructor(
     private readonly client: Client,
     @InjectConnection() private readonly connection: Connection,
+    private readonly providerHealth: ProviderHealthService,
   ) {}
 
   getHealth() {
@@ -35,6 +37,7 @@ export class HealthService {
         latency: `${this.client.ws.ping}ms`,
         user: this.client.user?.username,
       },
+      deliveryProviders: this.providerHealth.snapshot(),
     };
   }
 

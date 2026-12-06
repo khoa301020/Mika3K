@@ -81,7 +81,7 @@ export class HoyolabEmbeds {
   }
 
   public note(
-    note: INoteHSRData | INoteGenshinData,
+    note: INoteHSRData | INoteGenshinData | Record<string, any>,
     game: Exclude<THoyoGame, 'hi3'>,
   ): EmbedBuilder {
     let description = '';
@@ -137,11 +137,32 @@ export class HoyolabEmbeds {
         }`;
         break;
       }
+      case 'zzz': {
+        const n = note as any;
+        const energy = n.energy ?? {};
+        const progress = energy.progress ?? energy;
+        const lines = [
+          `- Battery: ${progress.current}/${progress.max}${
+            energy.restore ? ` - **${getRelative(energy.restore)}**` : ''
+          }`,
+        ];
+        if (n.vitality)
+          lines.push(`- Engagement: ${n.vitality.current}/${n.vitality.max}`);
+        if (n.card_sign)
+          lines.push(
+            `- Scratch card: ${n.card_sign === 'CardSignDone' ? '✅' : '❌'}`,
+          );
+        const sale = n.vhs_sale?.sale_state;
+        if (sale) lines.push(`- Video store: ${sale}`);
+        description = lines.join('\n');
+        break;
+      }
     }
 
     return new EmbedBuilder()
       .setColor(0x0099ff)
-      .setDescription(description)
+      .setTitle(note.nickname ? `${note.nickname} (${note.id})` : null)
+      .setDescription(description || 'No data')
       .setTimestamp()
       .setFooter({
         text: `${this.client.user?.displayName || 'Mika3K'}`,

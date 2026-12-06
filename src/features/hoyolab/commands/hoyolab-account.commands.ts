@@ -12,6 +12,7 @@ import { AppHttpService } from '../../../shared/http';
 import {
   HoyolabDeleteRemarkDto,
   HoyolabNoteDto,
+  HoyolabReminderDto,
   HoyolabSaveTokenDto,
 } from '../dto/hoyolab.dto';
 import { HoYoLABConstants } from '../hoyolab.constants';
@@ -19,6 +20,7 @@ import { HoyolabEmbeds } from '../hoyolab.embeds';
 import { HoyolabService } from '../hoyolab.service';
 import { IHoYoLABGameAccount, THoyoGame } from '../types/hoyolab';
 import { toV2 } from '../../../shared/components-v2';
+import { STAMINA_LABEL, NOTE_GAMES } from '../hoyolab-reminder.logic';
 
 const parseCookies = (cookieString: string) => {
   return cookieString
@@ -235,6 +237,48 @@ export class HoyolabAccountCommands {
       this.hoyolabEmbeds.note(note, dto.target),
     );
     return interaction.editReply(toV2({ embeds }));
+  }
+
+  @Subcommand({
+    name: 'reminder',
+    description: 'Cài đặt nhắc stamina / expedition qua DM',
+  })
+  public async reminder(
+    @Context() [interaction]: SlashCommandContext,
+    @Options() dto: HoyolabReminderDto,
+  ) {
+    await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+    if (dto.threshold !== undefined && !dto.game)
+      return interaction.editReply({
+        content: '❌ Chọn `game` khi đặt `threshold`.',
+      });
+    const settings = await this.hoyolabService.updateReminderSettings(
+      interaction.user.id,
+      (cur) => {
+        const next = { ...cur, thresholds: { ...cur.thresholds } };
+        if (dto.enabled !== undefined) next.enabled = dto.enabled;
+        if (dto.expeditions !== undefined) next.expeditions = dto.expeditions;
+        if (dto.realmCurrency !== undefined)
+          next.realmCurrency = dto.realmCurrency;
+        if (dto.game && dto.threshold !== undefined)
+          next.thresholds[dto.game] = dto.threshold || null;
+        return next;
+      },
+    );
+    if (!settings)
+      return interaction.editReply({
+        content: '❌ Account data not found, please save the cookie first.',
+      });
+    const lines = [
+      `🔔 Nhắc nhở: **${settings.enabled ? 'BẬT' : 'TẮT'}** (kiểm tra mỗi 30 phút, gửi DM)`,
+      ...NOTE_GAMES.map(
+        (g) =>
+          `- ${STAMINA_LABEL[g]}: ngưỡng **${settings.thresholds?.[g] || 'max - 10'}**`,
+      ),
+      `- Expedition / Assignment xong: **${settings.expeditions ? 'BẬT' : 'TẮT'}**`,
+      `- Realm Currency đầy: **${settings.realmCurrency ? 'BẬT' : 'TẮT'}**`,
+    ];
+    return interaction.editReply({ content: lines.join('\n') });
   }
 
   @Subcommand({

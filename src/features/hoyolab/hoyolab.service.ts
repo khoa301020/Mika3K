@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { AppHttpService } from '../../shared/http';
@@ -12,9 +12,27 @@ import type {
   IRedeemResult,
 } from './types/hoyolab';
 import * as crypto from 'crypto';
+import {
+  decryptCookie,
+  encryptCookie,
+  isEncryptedCookie,
+} from './utils/cookie-crypto';
+import {
+  DEFAULT_REMINDER_SETTINGS,
+  IReminderSettings,
+  IReminderState,
+  isCookieExpiredRetcode,
+} from './hoyolab-reminder.logic';
+
+/** HoYoLAB answered with a retcode meaning the cookie is dead. */
+export class HoyolabCookieExpiredError extends Error {
+  constructor(public readonly retcode: number) {
+    super(`HoYoLAB cookie expired (retcode ${retcode})`);
+  }
+}
 
 @Injectable()
-export class HoyolabService {
+export class HoyolabService implements OnModuleInit {
   private readonly logger = new Logger(HoyolabService.name);
 
   constructor(
@@ -23,6 +41,42 @@ export class HoyolabService {
     private readonly httpService: AppHttpService,
     private readonly cacheService: AppCacheService,
   ) {}
+
+  /** Encrypt cookies still stored raw by older versions. Idempotent. */
+  async onModuleInit(): Promise<void> {
+    try {
+      const docs = await this.hoyolabModel
+        .find({ 'hoyoUsers.cookieString': { $not: /^enc:v1:/ } })
+        .lean();
+      for (const doc of docs) {
+        const hoyoUsers = doc.hoyoUsers.map((u) => ({
+          ...u,
+          cookieString: encryptCookie(u.cookieString),
+        }));
+        await this.hoyolabModel.updateOne({ _id: doc._id }, { hoyoUsers });
+      }
+      if (docs.length)
+        this.logger.log(`Encrypted HoYoLAB cookies of ${docs.length} users.`);
+    } catch (e) {
+      this.logger.error('HoYoLAB cookie encryption migration failed', e);
+    }
+  }
+
+  /** Replace stored cookies with plain text for in-process use only. */
+  private decryptDoc<T extends HoyolabDocument | null>(doc: T): T {
+    if (!doc?.hoyoUsers) return doc;
+    for (const u of doc.hoyoUsers) {
+      if (!isEncryptedCookie(u.cookieString)) continue;
+      try {
+        u.cookieString = decryptCookie(u.cookieString);
+      } catch {
+        // Wrong key: leave it unusable so the request fails as "expired".
+        this.logger.warn(`Cannot decrypt cookie of ${doc.userId}/${u.remark}`);
+        u.cookieString = '';
+      }
+    }
+    return doc;
+  }
 
   private generateDS(): string {
     // Ported from v1 `generateDS`
@@ -44,7 +98,8 @@ export class HoyolabService {
   ): Promise<HoyolabDocument> {
     const hoyoUser: IHoYoLABUser = {
       remark,
-      cookieString: cookie,
+      cookieString: encryptCookie(cookie),
+      cookieExpiredNotifiedAt: null,
       gameAccounts: selectedAccounts.map((account) =>
         Object.assign(account, {
           game: Object.entries(HoYoLABConstants.REDEEM_TARGET).find(
@@ -81,15 +136,97 @@ export class HoyolabService {
   }
 
   async getUserInfo(userId: string): Promise<HoyolabDocument | null> {
-    return await this.hoyolabModel.findOne({ userId }).lean();
+    return this.decryptDoc(
+      (await this.hoyolabModel.findOne({ userId }).lean()) as HoyolabDocument,
+    );
+  }
+
+  /** Every user, cookies decrypted. */
+  async getAllUsers(): Promise<Array<HoyolabDocument>> {
+    const docs = (await this.hoyolabModel.find().lean()) as HoyolabDocument[];
+    return docs.map((d) => this.decryptDoc(d));
+  }
+
+  getReminderSettings(doc: { reminders?: IReminderSettings }) {
+    return {
+      ...DEFAULT_REMINDER_SETTINGS,
+      ...(doc.reminders ?? {}),
+      thresholds: { ...(doc.reminders?.thresholds ?? {}) },
+    } as IReminderSettings;
+  }
+
+  async updateReminderSettings(
+    userId: string,
+    patch: (current: IReminderSettings) => IReminderSettings,
+  ): Promise<IReminderSettings | null> {
+    const doc = await this.hoyolabModel.findOne({ userId }).lean();
+    if (!doc) return null;
+    const next = patch(this.getReminderSettings(doc));
+    await this.hoyolabModel.updateOne({ userId }, { reminders: next });
+    return next;
+  }
+
+  async saveReminderState(
+    userId: string,
+    state: Record<string, IReminderState>,
+  ): Promise<void> {
+    await this.hoyolabModel.updateOne({ userId }, { reminderState: state });
+  }
+
+  /**
+   * Remember that the owner was told this cookie expired. Returns false if
+   * they were already told (so the caller does not DM again).
+   */
+  async markCookieExpired(userId: string, remark: string): Promise<boolean> {
+    const res = await this.hoyolabModel.updateOne(
+      {
+        userId,
+        hoyoUsers: {
+          $elemMatch: { remark, cookieExpiredNotifiedAt: { $in: [null] } },
+        },
+      },
+      { $set: { 'hoyoUsers.$.cookieExpiredNotifiedAt': new Date() } },
+    );
+    return res.modifiedCount > 0;
+  }
+
+  async clearCookieExpired(userId: string, remark: string): Promise<void> {
+    await this.hoyolabModel.updateOne(
+      { userId, 'hoyoUsers.remark': remark },
+      { $set: { 'hoyoUsers.$.cookieExpiredNotifiedAt': null } },
+    );
+  }
+
+  /** Daily check-in for one game account. Returns the API body. */
+  async dailySign(
+    game: THoyoGame,
+    cookie: string,
+  ): Promise<{ retcode: number; message: string }> {
+    const target = HoYoLABConstants.REDEEM_TARGET[game];
+    const res = await this.httpService.post(
+      HoYoLABConstants.DAILY_CLAIM_API(game),
+      { act_id: target.actId },
+      {
+        headers: {
+          cookie,
+          referer: 'https://act.hoyolab.com/',
+          ...(target.signGame ? { 'x-rpc-signgame': target.signGame } : {}),
+        },
+      },
+    );
+    const body = res.data ?? {};
+    if (isCookieExpiredRetcode(body.retcode))
+      throw new HoyolabCookieExpiredError(body.retcode);
+    return { retcode: body.retcode ?? -1, message: body.message ?? '' };
   }
 
   async getAllOtherUsers(
     userIdToExclude: string,
   ): Promise<Array<HoyolabDocument>> {
-    return await this.hoyolabModel
+    const docs = (await this.hoyolabModel
       .find({ userId: { $ne: userIdToExclude } })
-      .lean();
+      .lean()) as HoyolabDocument[];
+    return docs.map((d) => this.decryptDoc(d));
   }
 
   async deleteAccount(
@@ -114,6 +251,7 @@ export class HoyolabService {
     gameAccount: IHoYoLABGameAccount,
     cookie: string,
   ): Promise<any> {
+    if (!cookie) throw new HoyolabCookieExpiredError(-100);
     const headers = {
       Accept: 'application/json, text/plain, */*',
       'Content-Type': 'application/json',
@@ -140,8 +278,15 @@ export class HoyolabService {
 
     try {
       const response = await this.httpService.get(url, { headers });
-      return response;
+      const body = response.data ?? {};
+      if (isCookieExpiredRetcode(body.retcode))
+        throw new HoyolabCookieExpiredError(body.retcode);
+      if (body.retcode !== 0 || !body.data)
+        throw new Error(`Note API retcode ${body.retcode}: ${body.message}`);
+      // Callers read `res.data` as the note itself.
+      return { data: body.data };
     } catch (e) {
+      if (e instanceof HoyolabCookieExpiredError) throw e;
       this.logger.error(`Error fetching note for ${gameAccount.nickname}:`, e);
       throw e;
     }
@@ -160,6 +305,8 @@ export class HoyolabService {
       throw new Error('❌ Account data not found.');
     const result: Array<IRedeemResult> = [];
 
+    // Callers like the redeem gateway pass raw Mongo docs: decrypt here too.
+    user = this.decryptDoc(user);
     for (const hoyoUser of user.hoyoUsers) {
       const redeemAccounts: Array<IHoYoLABGameAccount> =
         hoyoUser.gameAccounts.filter((account: any) => account.game === target);
@@ -185,10 +332,23 @@ export class HoyolabService {
         let resultMessage = 'HTTP Error';
 
         try {
-          const res = await this.httpService.get(
-            `${HoYoLABConstants.REDEEM_CODE_API[target]}?${param}`,
-            { headers: { cookie: hoyoUser.cookieString } },
-          );
+          const res =
+            target === 'zzz'
+              ? await this.httpService.post(
+                  HoYoLABConstants.REDEEM_CODE_API[target],
+                  Object.fromEntries(new URLSearchParams(param)),
+                  {
+                    headers: {
+                      cookie: hoyoUser.cookieString,
+                      referer: 'https://zenless.hoyoverse.com/',
+                      origin: 'https://zenless.hoyoverse.com',
+                    },
+                  },
+                )
+              : await this.httpService.get(
+                  `${HoYoLABConstants.REDEEM_CODE_API[target]}?${param}`,
+                  { headers: { cookie: hoyoUser.cookieString } },
+                );
           resultCode = res.data?.retcode ?? -1;
           resultMessage = res.data?.message ?? 'Unknown';
         } catch {

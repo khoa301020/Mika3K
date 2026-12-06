@@ -3,9 +3,10 @@ import { Context, On } from 'necord';
 import type { ContextOf } from 'necord';
 import { ChannelType, Client, MessageFlags } from 'discord.js';
 import { AppHttpService } from '../../shared/http';
+import { allowsNsfw } from '../sns-embed/sns-embed.nsfw';
 import { PixivConstants } from './pixiv.constants';
 import { PixivIllustMessage } from './pixiv.embeds';
-import type { IPixivIllustResponse } from './types';
+import type { IPixivAjaxResponse, IPixivIllust, IPixivPage } from './types';
 
 @Injectable()
 export class PixivEvents {
@@ -16,55 +17,65 @@ export class PixivEvents {
     private readonly client: Client,
   ) {}
 
+  /** Illust + its pages, or null if pixiv refuses (deleted, login-only, ...). */
+  async fetchIllust(
+    id: string,
+  ): Promise<{ illust: IPixivIllust; pages: IPixivPage[] } | null> {
+    const get = async <T>(url: string) =>
+      (
+        await this.httpService.get<IPixivAjaxResponse<T>>(url, {
+          headers: PixivConstants.API_HEADERS,
+          timeout: 15_000,
+          validateStatus: (s) => s < 500,
+        })
+      ).data;
+    const res = await get<IPixivIllust>(PixivConstants.ILLUST_API(id));
+    if (!res || res.error || !res.body?.illustId) return null;
+    let pages: IPixivPage[] = [];
+    if (res.body.pageCount > 1) {
+      const p = await get<IPixivPage[]>(PixivConstants.PAGES_API(id)).catch(
+        () => null,
+      );
+      if (p && !p.error && Array.isArray(p.body)) pages = p.body;
+    }
+    return { illust: res.body, pages };
+  }
+
   @On('messageCreate')
   public async onPixivMessage(
     @Context() [message]: ContextOf<'messageCreate'>,
   ) {
     if (message.author.bot) return;
+    const type = message.channel.type;
     if (
-      message.channel.type !== ChannelType.GuildText &&
-      message.channel.type !== ChannelType.PublicThread
+      type !== ChannelType.GuildText &&
+      type !== ChannelType.PublicThread &&
+      type !== ChannelType.PrivateThread
     )
       return;
 
-    const match = message.content.match(PixivConstants.PIXIV_ILLUST_URL_REGEX);
-    if (!match) return;
-
-    const illustId = match[1];
+    const illustId = message.content.match(
+      PixivConstants.PIXIV_ILLUST_URL_REGEX,
+    )?.[1];
     if (!illustId) return;
 
     try {
-      if ('sendTyping' in message.channel) await message.channel.sendTyping();
+      if ('sendTyping' in message.channel)
+        await message.channel.sendTyping().catch(() => {});
 
-      const response = await this.httpService.get(
-        PixivConstants.HIBIAPI_ILLUST_API(illustId),
-      );
+      const result = await this.fetchIllust(illustId);
+      if (!result) return;
 
-      const illustRes: IPixivIllustResponse =
-        response.data as IPixivIllustResponse;
-      if (!illustRes || !illustRes.illust) return;
-
-      // NSFW check
-      if (
-        message.channel.type === ChannelType.GuildText &&
-        !message.channel.nsfw &&
-        illustRes.illust.x_restrict !== PixivConstants.PIXIV_SAFE_VALUE
-      ) {
-        const reply = await message.reply({
-          content:
-            '❌ This illust is NSFW, preview is only available in NSFW channels.',
-          allowedMentions: { repliedUser: false },
-        });
-        setTimeout(() => {
-          void reply.delete().catch(() => {});
-        }, 5000);
-        return;
-      }
+      const hideMedia =
+        result.illust.xRestrict !== PixivConstants.PIXIV_SAFE_VALUE &&
+        !allowsNsfw(message.channel);
 
       await message.suppressEmbeds(true).catch(() => {});
-
       await message.reply({
-        components: PixivIllustMessage(illustRes.illust, this.client),
+        components: PixivIllustMessage(result.illust, result.pages, {
+          client: this.client,
+          hideMedia,
+        }),
         flags: MessageFlags.IsComponentsV2,
         allowedMentions: { repliedUser: false },
       });

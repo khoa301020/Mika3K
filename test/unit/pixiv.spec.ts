@@ -1,0 +1,77 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { PixivConstants } from '../../src/features/pixiv/pixiv.constants';
+import {
+  PixivIllustMessage,
+  pixivImageUrls,
+} from '../../src/features/pixiv/pixiv.embeds';
+import { PixivEvents } from '../../src/features/pixiv/pixiv.events';
+
+const load = (n: string) =>
+  JSON.parse(readFileSync(join(__dirname, '../fixtures/pixiv', n), 'utf8'));
+const illustRes = load('illust.json'); // pixiv ajax, illust 152804742 (3 pages)
+const pagesRes = load('pages.json');
+const json = (c: any[]) => JSON.stringify(c.map((x) => x.toJSON()));
+
+describe('pixiv (ajax API)', () => {
+  it('matches artwork links in the usual shapes', () => {
+    for (const url of [
+      'https://www.pixiv.net/artworks/152804742',
+      'https://www.pixiv.net/en/artworks/152804742',
+      'pixiv.net/i/152804742',
+      'https://www.pixiv.net/member_illust.php?mode=medium&illust_id=152804742',
+    ])
+      expect(url.match(PixivConstants.PIXIV_ILLUST_URL_REGEX)?.[1]).toBe(
+        '152804742',
+      );
+  });
+
+  it('fetches pages for multi-page works', async () => {
+    const get = jest.fn((url: string) =>
+      Promise.resolve({
+        data: url.includes('/pages') ? pagesRes : illustRes,
+      }),
+    );
+    const events = new PixivEvents({ get } as any, {} as any);
+    const result = await events.fetchIllust('152804742');
+    expect(get.mock.calls.map((c) => c[0])).toEqual([
+      PixivConstants.ILLUST_API('152804742'),
+      PixivConstants.PAGES_API('152804742'),
+    ]);
+    expect(result!.pages).toHaveLength(3);
+    expect(pixivImageUrls(result!.illust, result!.pages)).toEqual(
+      pagesRes.body.map((p: any) =>
+        p.urls.regular.replace('i.pximg.net', PixivConstants.PROXY_IMG_DOMAIN),
+      ),
+    );
+  });
+
+  it('returns null when pixiv answers with an error', async () => {
+    const events = new PixivEvents(
+      {
+        get: () =>
+          Promise.resolve({ data: { error: true, message: '', body: [] } }),
+      } as any,
+      {} as any,
+    );
+    expect(await events.fetchIllust('1')).toBeNull();
+  });
+
+  it('renders title, author and every page', () => {
+    const out = json(PixivIllustMessage(illustRes.body, pagesRes.body));
+    expect(out).toContain('非公式ファンアート');
+    expect(out).toContain('色素');
+    expect(out).toContain('#Stage 1 Ascension');
+    expect(out.match(/pximg\.jackli\.dev/g)).toHaveLength(3);
+  });
+
+  it('R-18 work: hides images when asked and says why', () => {
+    const r18 = { ...illustRes.body, xRestrict: 1 };
+    const out = json(
+      PixivIllustMessage(r18, pagesRes.body, { hideMedia: true }),
+    );
+    expect(out).not.toContain('pximg');
+    expect(out).toContain('NSFW');
+    expect(json(PixivIllustMessage(r18, pagesRes.body))).toContain('R-18');
+  });
+});

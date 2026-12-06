@@ -6,5 +6,6 @@ import { AppHttpModule } from '../../shared/http';
 @Module({
   imports: [AppHttpModule],
   providers: [SnsEmbedEvents, SnsEmbedService],
+  exports: [SnsEmbedService],
 })
 export class SnsEmbedModule {}

@@ -1,61 +1,41 @@
-export interface IPixivIllustResponse {
-  illust: IPixivIllust;
+/** www.pixiv.net/ajax/illust/:id (public, no login for all-ages works). */
+export interface IPixivAjaxResponse<T> {
+  error: boolean;
+  message: string;
+  body: T;
+}
+
+export interface IPixivUrls {
+  mini?: string | null;
+  thumb?: string | null;
+  small?: string | null;
+  regular?: string | null;
+  original?: string | null;
 }
 
 export interface IPixivIllust {
-  id: number;
-  title: string;
-  type: string;
-  image_urls: ImageUrls;
-  caption: string;
-  restrict: number;
-  user: IPixivUser;
-  tags: IPixivTag[];
-  tools: string[];
-  create_date: Date;
-  page_count: number;
+  illustId: string;
+  illustTitle: string;
+  illustComment: string;
+  illustType: number;
+  createDate: string;
+  /** 0 = all ages, 1 = R-18, 2 = R-18G. */
+  xRestrict: number;
+  aiType?: number;
+  urls: IPixivUrls;
+  tags: { tags: Array<{ tag: string; translation?: { en?: string } }> };
+  userId: string;
+  userName: string;
+  userAccount: string;
+  pageCount: number;
+  bookmarkCount: number;
+  likeCount: number;
+  commentCount: number;
+  viewCount: number;
+}
+
+export interface IPixivPage {
+  urls: IPixivUrls & { thumb_mini?: string };
   width: number;
   height: number;
-  sanity_level: number;
-  x_restrict: number;
-  series: null;
-  meta_single_page: MetaSinglePage;
-  meta_pages: MetaPage[];
-  total_view: number;
-  total_bookmarks: number;
-  is_bookmarked: boolean;
-  visible: boolean;
-  is_muted: boolean;
-  total_comments: number;
-  illust_ai_type: number;
-  illust_book_style: number;
-  comment_access_control: number;
-}
-
-export interface ImageUrls {
-  square_medium: string;
-  medium: string;
-  large: string;
-  original?: string;
-}
-
-export interface MetaPage {
-  image_urls: ImageUrls;
-}
-
-export interface MetaSinglePage {
-  original_image_url: string;
-}
-
-export interface IPixivTag {
-  name: string;
-  translated_name: null | string;
-}
-
-export interface IPixivUser {
-  id: number;
-  name: string;
-  account: string;
-  profile_image_urls: { medium: string };
-  is_followed: boolean;
 }

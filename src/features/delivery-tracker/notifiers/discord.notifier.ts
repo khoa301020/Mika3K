@@ -58,7 +58,7 @@ export class DiscordTrackingNotifier implements TrackingNotifier {
   }
 
   /** `/delivery silent` settings: @silent messages still arrive, no ping. */
-  private buildPayload(event: TrackingEvent, silent = false): any {
+  buildPayload(event: TrackingEvent, silent = false): any {
     const flags = silent ? MessageFlags.SuppressNotifications : undefined;
     switch (event.kind) {
       case 'update': {

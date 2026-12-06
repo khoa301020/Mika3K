@@ -59,19 +59,26 @@ export class SilentCommands {
         ? await this.quiet.set(key, patch)
         : await this.quiet.get(key);
       const where = forDm ? 'your DMs' : `<#${interaction.channelId}>`;
-      const pad = (n: number) => String(n).padStart(2, '0');
-      const night = `${pad(QUIET_NIGHT_HOURS.start)}:00–${pad(QUIET_NIGHT_HOURS.end)}:00`;
-      await interaction.editReply(
-        [
-          `${changing ? '✅ Saved. ' : ''}Tracking updates in ${where}:`,
-          `${settings.quietTransit ? '🔕' : '🔔'} In transit: **${settings.quietTransit ? 'silent' : 'ping'}** (out for delivery, delivered, failed, returned always ping)`,
-          `${settings.quietNight ? '🌙' : '☀️'} Night ${night} (Vietnam time): **${settings.quietNight ? 'everything silent' : 'normal'}**`,
-          '-# Silent messages still arrive, they just do not ping.',
-        ].join('\n'),
-      );
+      await interaction.editReply(silentPanelText(settings, where, changing));
     } catch (error) {
       this.logger.error('Error in /delivery silent:', error);
       await interaction.editReply('❌ An error occurred.');
     }
   }
+}
+
+/** Reply of `/delivery silent`. */
+export function silentPanelText(
+  settings: QuietSettings,
+  where: string,
+  changing = false,
+): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const night = `${pad(QUIET_NIGHT_HOURS.start)}:00–${pad(QUIET_NIGHT_HOURS.end)}:00`;
+  return [
+    `${changing ? '✅ Saved. ' : ''}Tracking updates in ${where}:`,
+    `${settings.quietTransit ? '🔕' : '🔔'} In transit: **${settings.quietTransit ? 'silent' : 'ping'}** (out for delivery, delivered, failed, returned always ping)`,
+    `${settings.quietNight ? '🌙' : '☀️'} Night ${night} (Vietnam time): **${settings.quietNight ? 'everything silent' : 'normal'}**`,
+    '-# Silent messages still arrive, they just do not ping.',
+  ].join('\n');
 }

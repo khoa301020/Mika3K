@@ -34,3 +34,10 @@ export const MANGA_CHARACTERS = (id: string) =>
   `${JIKAN_API}/${JIKAN_VERSION}/manga/${id}/characters`;
 export const MANGA_STATISTICS = (id: string) =>
   `${JIKAN_API}/${JIKAN_VERSION}/manga/${id}/statistics`;
+export const RELATIONS = (kind: 'anime' | 'manga', id: string) =>
+  `${JIKAN_API}/${JIKAN_VERSION}/${kind}/${id}/relations`;
+export const RECOMMENDATIONS = (kind: 'anime' | 'manga', id: string) =>
+  `${JIKAN_API}/${JIKAN_VERSION}/${kind}/${id}/recommendations`;
+export const ANIME_STREAMING = (id: string) =>
+  `${JIKAN_API}/${JIKAN_VERSION}/anime/${id}/streaming`;
+export const SEASONS = `${JIKAN_API}/${JIKAN_VERSION}/seasons`;

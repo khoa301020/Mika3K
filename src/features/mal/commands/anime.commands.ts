@@ -13,7 +13,12 @@ import { Button, Context, Options, Subcommand } from 'necord';
 import { ChartService } from '../../../shared/chart';
 import { PaginationService } from '../../../shared/pagination';
 import { sortArray, splitToChunks } from '../../../shared/utils';
-import { AnimeSearchDto, GenresDto } from '../dto';
+import { AnimeSearchDto, GenresDto, SeasonDto } from '../dto';
+import {
+  recommendationsEmbed,
+  relationsEmbed,
+  streamingEmbed,
+} from '../mal.links';
 import * as C from '../mal.constants';
 import { MalEmbeds } from '../mal.embeds';
 import { MalService } from '../mal.service';
@@ -57,6 +62,41 @@ function animeRow(malId: number, isDisable = false, hasManyEpisode = false) {
       .setCustomId(`animeStaff/${malId}`)
       .setDisabled(isDisable),
   );
+}
+
+/** Second row: Discord allows 5 buttons per row. */
+function animeLinksRow(malId: number, isDisable = false) {
+  return new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+    new ButtonBuilder()
+      .setLabel('🔗 Relations')
+      .setStyle(ButtonStyle.Secondary)
+      .setCustomId(`animeRelations/${malId}`)
+      .setDisabled(isDisable),
+    new ButtonBuilder()
+      .setLabel('📡 Streaming')
+      .setStyle(ButtonStyle.Secondary)
+      .setCustomId(`animeStreaming/${malId}`)
+      .setDisabled(isDisable),
+    new ButtonBuilder()
+      .setLabel('💡 Recommendations')
+      .setStyle(ButtonStyle.Secondary)
+      .setCustomId(`animeRecommendations/${malId}`)
+      .setDisabled(isDisable),
+  );
+}
+
+function animePages(
+  embeds: MalEmbeds,
+  list: IAnime[],
+  user: ButtonInteraction['user'],
+) {
+  return list.map((anime, i) => ({
+    embeds: [embeds.anime(anime, user, i + 1, list.length)],
+    components: [
+      animeRow(anime.mal_id, !anime.approved, anime.episodes > 1),
+      animeLinksRow(anime.mal_id, !anime.approved),
+    ],
+  }));
 }
 
 @Injectable()
@@ -110,14 +150,7 @@ export class AnimeCommands {
       if (!res.data || res.data.length === 0) {
         return interaction.editReply({ content: '❌ No anime found.' });
       }
-      const pages = res.data.map((anime: IAnime, i: number) => ({
-        embeds: [
-          this.malEmbeds.anime(anime, interaction.user, i + 1, res.data.length),
-        ],
-        components: [
-          animeRow(anime.mal_id, !anime.approved, anime.episodes > 1),
-        ],
-      }));
+      const pages = animePages(this.malEmbeds, res.data, interaction.user);
       return this.paginationService.paginate(interaction, pages, {
         layout: 'v2',
         ephemeral: !dto.display,
@@ -157,7 +190,106 @@ export class AnimeCommands {
     }
   }
 
+  @Subcommand({
+    name: 'season',
+    description: 'Anime theo mùa (mặc định: mùa hiện tại)',
+  })
+  async animeSeason(
+    @Context() [interaction]: SlashCommandContext,
+    @Options() dto: SeasonDto,
+  ) {
+    await interaction.deferReply({
+      flags: !dto.display ? [MessageFlags.Ephemeral] : [],
+    });
+    const season = dto.season ?? 'now';
+    let path: string;
+    if (season === 'now' || season === 'upcoming') {
+      path = season;
+    } else {
+      const now = new Date();
+      path = `${dto.year ?? now.getUTCFullYear()}/${season}`;
+    }
+    const params: Record<string, string> = { sfw: 'true', limit: '25' };
+    if (dto.type) params.filter = dto.type;
+    try {
+      const res = await this.malService.season(
+        path,
+        new URLSearchParams(params).toString(),
+      );
+      if (!res.data || res.data.length === 0) {
+        return interaction.editReply({ content: '❌ Không có anime nào.' });
+      }
+      // Tenrai already sorts by members; keep it stable if that changes.
+      const list = (res.data as IAnime[])
+        .slice()
+        .sort((a, b) => (b.members ?? 0) - (a.members ?? 0));
+      const pages = animePages(this.malEmbeds, list, interaction.user);
+      return this.paginationService.paginate(interaction, pages, {
+        layout: 'v2',
+        ephemeral: !dto.display,
+      });
+    } catch (err: any) {
+      return interaction.editReply({ content: `❌ ${err.message}` });
+    }
+  }
+
   // --- Anime Button Handlers ---
+
+  @Button('animeRelations{/:id}')
+  async animeRelationsBtn(@Context() [interaction]: [ButtonInteraction]) {
+    const { malId } = await this.extractEntityIdFromEmbed(interaction);
+    if (!malId) return;
+    try {
+      const res = await this.malService.relations('anime', malId);
+      if (!res.data?.length)
+        return interaction.editReply({ content: '❌ No relations.' });
+      return interaction.editReply(
+        toV2({
+          embeds: [relationsEmbed(res.data, 'anime', malId, interaction.user)],
+        }),
+      );
+    } catch (err: any) {
+      return interaction.editReply({ content: `❌ ${err.message}` });
+    }
+  }
+
+  @Button('animeStreaming{/:id}')
+  async animeStreamingBtn(@Context() [interaction]: [ButtonInteraction]) {
+    const { malId } = await this.extractEntityIdFromEmbed(interaction);
+    if (!malId) return;
+    try {
+      const res = await this.malService.animeStreaming(malId);
+      if (!res.data?.length)
+        return interaction.editReply({
+          content: '❌ MAL chưa có link xem cho anime này.',
+        });
+      return interaction.editReply(
+        toV2({ embeds: [streamingEmbed(res.data, malId, interaction.user)] }),
+      );
+    } catch (err: any) {
+      return interaction.editReply({ content: `❌ ${err.message}` });
+    }
+  }
+
+  @Button('animeRecommendations{/:id}')
+  async animeRecommendationsBtn(@Context() [interaction]: [ButtonInteraction]) {
+    const { malId } = await this.extractEntityIdFromEmbed(interaction);
+    if (!malId) return;
+    try {
+      const res = await this.malService.recommendations('anime', malId);
+      if (!res.data?.length)
+        return interaction.editReply({ content: '❌ No recommendations.' });
+      return interaction.editReply(
+        toV2({
+          embeds: [
+            recommendationsEmbed(res.data, 'anime', malId, interaction.user),
+          ],
+        }),
+      );
+    } catch (err: any) {
+      return interaction.editReply({ content: `❌ ${err.message}` });
+    }
+  }
 
   @Button('animeCharacters{/:id}')
   async animeCharactersBtn(@Context() [interaction]: [ButtonInteraction]) {

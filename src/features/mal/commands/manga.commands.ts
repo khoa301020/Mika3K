@@ -19,6 +19,7 @@ import { MalEmbeds } from '../mal.embeds';
 import { MalService } from '../mal.service';
 import type { IGenre, IManga } from '../mal.types';
 import { toV2 } from '../../../shared/components-v2';
+import { recommendationsEmbed, relationsEmbed } from '../mal.links';
 
 // The entity ID travels in the customId (`name/<id>`) so the buttons
 // also work on components-v2 messages, which have no embed to parse.
@@ -33,6 +34,14 @@ function mangaRow(malId: number) {
       .setLabel('📊 Statistics')
       .setStyle(ButtonStyle.Primary)
       .setCustomId(`mangaStatistics/${malId}`),
+    new ButtonBuilder()
+      .setLabel('🔗 Relations')
+      .setStyle(ButtonStyle.Secondary)
+      .setCustomId(`mangaRelations/${malId}`),
+    new ButtonBuilder()
+      .setLabel('💡 Recommendations')
+      .setStyle(ButtonStyle.Secondary)
+      .setCustomId(`mangaRecommendations/${malId}`),
   );
 }
 
@@ -129,6 +138,44 @@ export class MangaCommands {
   }
 
   // --- Manga Button Handlers ---
+
+  @Button('mangaRelations{/:id}')
+  async mangaRelationsBtn(@Context() [interaction]: [ButtonInteraction]) {
+    const { malId } = await this.extractEntityIdFromEmbed(interaction);
+    if (!malId) return;
+    try {
+      const res = await this.malService.relations('manga', malId);
+      if (!res.data?.length)
+        return interaction.editReply({ content: '❌ No relations.' });
+      return interaction.editReply(
+        toV2({
+          embeds: [relationsEmbed(res.data, 'manga', malId, interaction.user)],
+        }),
+      );
+    } catch (err: any) {
+      return interaction.editReply({ content: `❌ ${err.message}` });
+    }
+  }
+
+  @Button('mangaRecommendations{/:id}')
+  async mangaRecommendationsBtn(@Context() [interaction]: [ButtonInteraction]) {
+    const { malId } = await this.extractEntityIdFromEmbed(interaction);
+    if (!malId) return;
+    try {
+      const res = await this.malService.recommendations('manga', malId);
+      if (!res.data?.length)
+        return interaction.editReply({ content: '❌ No recommendations.' });
+      return interaction.editReply(
+        toV2({
+          embeds: [
+            recommendationsEmbed(res.data, 'manga', malId, interaction.user),
+          ],
+        }),
+      );
+    } catch (err: any) {
+      return interaction.editReply({ content: `❌ ${err.message}` });
+    }
+  }
 
   @Button('mangaCharacters{/:id}')
   async mangaCharactersBtn(@Context() [interaction]: [ButtonInteraction]) {

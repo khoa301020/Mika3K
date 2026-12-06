@@ -1,3 +1,4 @@
+import { ProviderHealthService } from './provider-health.service';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AppCacheModule } from '../../shared/cache';
@@ -77,9 +78,10 @@ import {
     JntProvider,
     GhnProvider,
     LexProvider,
+    ProviderHealthService,
     // Registers dashboard scenarios only when the admin dashboard is on.
     DeliveryPreviewScenarios,
   ],
-  exports: [DeliveryTrackerService],
+  exports: [DeliveryTrackerService, ProviderHealthService],
 })
 export class DeliveryTrackerModule {}

@@ -318,14 +318,18 @@ export class DeliveryTrackerCron {
     record: ITrackingRecord,
   ): Promise<TrackingPhoto[]> {
     const photos: TrackingPhoto[] = [];
-    const urls = record.photoUrls ?? [];
+    const urls = (record.photoUrls ?? []).slice(
+      0,
+      DeliveryTrackerConstants.PHOTO_MAX_COUNT,
+    );
     for (let i = 0; i < urls.length; i++) {
       const url = urls[i];
       if (!url?.startsWith('http')) continue;
       try {
-        const res = await this.httpService.get(url, {
-          responseType: 'arraybuffer',
-        });
+        const res = await this.httpService.get(
+          url,
+          DeliveryTrackerConstants.PHOTO_REQUEST,
+        );
         let extension = url.split('.').pop()?.split('?')[0];
         if (!extension || extension.length > 5) extension = 'jpg';
         photos.push({

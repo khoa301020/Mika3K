@@ -136,6 +136,47 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
     expect(short.data).not.toBeNull();
   });
 
+  it('TikTok photo carousel: images, no video', async () => {
+    const { data } = await resolve(
+      'https://www.tiktok.com/@bootygangster690/photo/7335753580093164833',
+      {
+        'https://tnktok.com/@bootygangster690/photo/7335753580093164833':
+          'tnktok-photo.html',
+      },
+    );
+    expect(data!.images).toEqual(
+      [0, 1, 2].map(
+        (i) =>
+          `https://tnktok.com/generate/image/7335753580093164833?index=${i}`,
+      ),
+    );
+    expect(data!.videos).toEqual([]);
+  });
+
+  it('TikTok carousel over 4 images fetches the next pages', async () => {
+    const page = (from: number, to: number) =>
+      '<html><head>' +
+      '<meta property="og:title" content="a (@a)"/>' +
+      Array.from(
+        { length: to - from },
+        (_, k) =>
+          `<meta property="og:image" content="https://tnktok.com/generate/image/1?index=${from + k}"/>`,
+      ).join('') +
+      '</head></html>';
+    const pages: Record<string, string> = {
+      'https://tnktok.com/@a/photo/1': page(0, 4),
+      'https://tnktok.com/@a/photo/1?page=2': page(4, 8),
+      'https://tnktok.com/@a/photo/1?page=3': page(8, 10),
+    };
+    const [link] = findSnsLinks('https://www.tiktok.com/@a/photo/1');
+    const data = await link.provider.resolve(link.url, {
+      json: () => Promise.reject(new Error('unused')),
+      html: (u) => Promise.resolve(pages[u] ?? page(8, 10)),
+    });
+    expect(data!.images).toHaveLength(10);
+    expect(data!.images![9]).toContain('index=9');
+  });
+
   it('Reddit via vxReddit', async () => {
     const { data } = await resolve(
       'https://old.reddit.com/r/pics/comments/92dd8/test_post_please_ignore/',
@@ -234,6 +275,19 @@ describe('NSFW guard', () => {
     expect(check).not.toHaveBeenCalled();
     expect(json(reply)).not.toContain('a.jpg');
     expect(json(reply)).toContain(SnsEmbedConstants.NSFW_NOTICE);
+  });
+
+  it('oversized video is linked instead of uploaded', async () => {
+    jest.spyOn(service, 'checkVideoSize').mockResolvedValue(500 * 1024 * 1024);
+    const reply = await service.buildReply(
+      { ...data, nsfw: false },
+      { nsfwAllowed: false },
+    );
+    expect(reply.files).toEqual([]);
+    expect(json(reply)).toContain(
+      '[▶️ Video 1](https://video.twimg.com/a.mp4)',
+    );
+    expect(json(reply)).toContain('a.jpg');
   });
 
   it('keeps media in NSFW channels', async () => {

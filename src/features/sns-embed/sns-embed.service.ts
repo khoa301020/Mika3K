@@ -79,10 +79,13 @@ export class SnsEmbedService implements SnsFetcher {
         ),
       );
       files = checked.filter((v): v is AttachmentBuilder => v !== null);
-      const skipped = checked.length - files.length;
-      if (skipped > 0)
+      // Too big (or size unknown): link the video so it can still be watched.
+      const tooBig = data.videos.filter((_, i) => checked[i] === null);
+      if (tooBig.length)
         warnings.push(
-          `⚠️ ${skipped} video(s) were not included due to size limits.`,
+          `⚠️ Video too large to upload here: ${tooBig
+            .map((v, i) => `[▶️ Video ${i + 1}](${v})`)
+            .join(' · ')}`,
         );
     }
 

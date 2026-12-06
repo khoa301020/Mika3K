@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import * as qs from 'qs';
 import { AppHttpService } from '../../shared/http';
 import {
   MATHJS_API,
@@ -44,7 +43,10 @@ export class MiscService {
       'CURRENCY_CONVERTER_API_KEY',
     )!;
     const latestQuery = { base: 'EUR', symbols: `${query.from},${query.to}` };
-    const url = CURRENCY_CONVERTER_API(apiKey, qs.stringify(latestQuery));
+    const url = CURRENCY_CONVERTER_API(
+      apiKey,
+      new URLSearchParams(latestQuery).toString(),
+    );
 
     const { data: res } = await this.httpService.get(url);
     const rate = (1 / res.rates[query.from]) * res.rates[query.to];
@@ -72,7 +74,9 @@ export class MiscService {
     };
 
     const { data } = await this.httpService.get(
-      `${SAUCENAO_API}?${qs.stringify(request)}`,
+      `${SAUCENAO_API}?${new URLSearchParams(
+        Object.entries(request).map(([k, v]) => [k, String(v)]),
+      ).toString()}`,
     );
     return data as ISaucenaoSearchResponse;
   }

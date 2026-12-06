@@ -12,6 +12,14 @@ export class TelegramChatSettings {
   /** Reply with a QR image to every message containing an SPX code */
   @Prop({ type: Boolean, default: false })
   qrEnabled: boolean;
+
+  /** Send in-transit updates silently; milestones still ring */
+  @Prop({ type: Boolean, default: false })
+  quietTransit: boolean;
+
+  /** Send every update silently during the night (see QUIET_NIGHT_HOURS) */
+  @Prop({ type: Boolean, default: false })
+  quietNight: boolean;
 }
 
 export const TelegramChatSettingsSchema =

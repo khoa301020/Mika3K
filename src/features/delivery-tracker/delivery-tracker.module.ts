@@ -1,9 +1,11 @@
+import { ProviderHealthService } from './provider-health.service';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AppCacheModule } from '../../shared/cache';
 import { EmbedModule } from '../../shared/embed';
 import { AppHttpModule } from '../../shared/http';
 import { PaginationModule } from '../../shared/pagination';
+import { DeliveryPreviewScenarios } from './admin-preview/delivery-preview.scenarios';
 import { DeliveryTrackerCommandProviders } from './commands';
 import { DeliveryTrackerConstants } from './delivery-tracker.constants';
 import { DeliveryTrackerCron } from './delivery-tracker.cron';
@@ -28,6 +30,7 @@ import { AccountLink, AccountLinkSchema } from './linking/account-link.schema';
 import { AccountLinkService } from './linking/account-link.service';
 import { CrossPlatformTrackService } from './linking/cross-platform-track.service';
 import { TelegramQrHandler } from './telegram/telegram-qr.handler';
+import { TelegramNotifySettingsService } from './telegram/telegram-notify-settings.service';
 import { TelegramTrackerUiService } from './telegram/telegram-tracker-ui.service';
 import {
   TelegramChatSettings,
@@ -70,11 +73,15 @@ import {
     TelegramTrackCommands,
     TelegramTrackerUiService,
     TelegramQrHandler,
+    TelegramNotifySettingsService,
     SpxProvider,
     JntProvider,
     GhnProvider,
     LexProvider,
+    ProviderHealthService,
+    // Registers dashboard scenarios only when the admin dashboard is on.
+    DeliveryPreviewScenarios,
   ],
-  exports: [DeliveryTrackerService],
+  exports: [DeliveryTrackerService, ProviderHealthService],
 })
 export class DeliveryTrackerModule {}

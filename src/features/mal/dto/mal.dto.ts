@@ -1,4 +1,9 @@
-import { StringOption, BooleanOption, NumberOption } from 'necord';
+import {
+  StringOption,
+  BooleanOption,
+  NumberOption,
+  IntegerOption,
+} from 'necord';
 
 export class AnimeSearchDto {
   @BooleanOption({
@@ -254,4 +259,51 @@ export class GenresDto {
     ],
   })
   filter?: string;
+}
+
+export class SeasonDto {
+  @BooleanOption({
+    name: 'display',
+    description: 'Public display?',
+    required: true,
+  })
+  display: boolean;
+
+  @StringOption({
+    name: 'season',
+    description: 'Mùa (mặc định: hiện tại)',
+    required: false,
+    choices: [
+      { name: 'Hiện tại', value: 'now' },
+      { name: 'Sắp chiếu', value: 'upcoming' },
+      { name: 'Winter', value: 'winter' },
+      { name: 'Spring', value: 'spring' },
+      { name: 'Summer', value: 'summer' },
+      { name: 'Fall', value: 'fall' },
+    ],
+  })
+  season?: string;
+
+  @IntegerOption({
+    name: 'year',
+    description: 'Năm (dùng với winter/spring/summer/fall)',
+    required: false,
+    min_value: 1917,
+    max_value: 2100,
+  })
+  year?: number;
+
+  @StringOption({
+    name: 'type',
+    description: 'Loại',
+    required: false,
+    choices: [
+      { name: 'TV', value: 'tv' },
+      { name: 'Movie', value: 'movie' },
+      { name: 'OVA', value: 'ova' },
+      { name: 'ONA', value: 'ona' },
+      { name: 'Special', value: 'special' },
+    ],
+  })
+  type?: string;
 }

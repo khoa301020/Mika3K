@@ -1,0 +1,326 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { ChannelType } from 'discord.js';
+import {
+  findSnsLinks,
+  parseOgMeta,
+  SNS_PROVIDERS,
+} from '../../src/features/sns-embed/providers';
+import { allowsNsfw } from '../../src/features/sns-embed/sns-embed.nsfw';
+import { SnsEmbedService } from '../../src/features/sns-embed/sns-embed.service';
+import { SnsEmbedConstants } from '../../src/features/sns-embed/sns-embed.constants';
+import { SnsFetcher } from '../../src/features/sns-embed/types';
+
+const fixture = (name: string) =>
+  readFileSync(join(__dirname, '../fixtures/sns-embed', name), 'utf8');
+
+/** Serves a fixture for the expected backend URL, fails on anything else. */
+const fakeFetcher = (
+  routes: Record<string, string>,
+): SnsFetcher & { calls: string[] } => {
+  const calls: string[] = [];
+  const get = (url: string) => {
+    calls.push(url);
+    const hit = routes[url];
+    if (!hit) throw new Error(`unexpected fetch ${url}`);
+    return fixture(hit);
+  };
+  return {
+    calls,
+    json: (url) => Promise.resolve(JSON.parse(get(url))),
+    html: (url) => Promise.resolve(get(url)),
+  };
+};
+
+const resolve = async (url: string, routes: Record<string, string>) => {
+  const [link] = findSnsLinks(url);
+  expect(link).toBeDefined();
+  const fetcher = fakeFetcher(routes);
+  const data = await link.provider.resolve(link.url, fetcher);
+  return { link, data, fetcher };
+};
+
+describe('findSnsLinks', () => {
+  it('finds each platform in message order and skips <suppressed> links', () => {
+    const links = findSnsLinks(
+      'a https://bsky.app/profile/bsky.app/post/3lgu4lg6j2k2v b ' +
+        '<https://x.com/jack/status/20> https://x.com/jack/status/20 ' +
+        'https://www.reddit.com/r/pics/comments/92dd8/test_post_please_ignore/',
+    );
+    expect(links.map((l) => l.provider.name)).toEqual([
+      'Bluesky',
+      'Twitter',
+      'Reddit',
+    ]);
+  });
+
+  it('ignores lookalike hosts and non-post pages', () => {
+    expect(
+      findSnsLinks('https://dropbox.com/s/x https://x.com/home').map(
+        (l) => l.url,
+      ),
+    ).toEqual(['https://x.com/home']); // resolved to null by the provider
+    expect(findSnsLinks('https://notreddit.com/r/a/comments/b')).toHaveLength(
+      0,
+    );
+    expect(findSnsLinks('https://www.instagram.com/p/abc/')).toHaveLength(0);
+  });
+
+  it('every provider regex is non-global (global ones break .match groups)', () => {
+    for (const p of SNS_PROVIDERS) expect(p.regex.flags).not.toContain('g');
+  });
+});
+
+describe('providers (fixtures from live responses, 2026-12-06)', () => {
+  it('Twitter tweet with a photo (fxtwitter)', async () => {
+    const { data } = await resolve(
+      'https://x.com/BarackObama/status/896523232098078720',
+      {
+        'https://api.fxtwitter.com/BarackObama/status/896523232098078720':
+          'fxtwitter-photo.json',
+      },
+    );
+    expect(data).toMatchObject({
+      source: 'twitter',
+      url: 'https://x.com/BarackObama/status/896523232098078720',
+      images: ['https://pbs.twimg.com/media/DHEXH7RV0AAUwKj.jpg?name=orig'],
+      videos: [],
+      nsfw: false,
+    });
+    expect(data!.author.name).toBe('Barack Obama (@BarackObama) ✅');
+  });
+
+  it('Twitter text tweet, profile, and a reserved path', async () => {
+    const tweet = await resolve('https://twitter.com/jack/status/20', {
+      'https://api.fxtwitter.com/jack/status/20': 'fxtwitter-text.json',
+    });
+    expect(tweet.data!.description).toBe('just setting up my twttr');
+    const user = await resolve('https://x.com/jack', {
+      'https://api.fxtwitter.com/jack': 'fxtwitter-user.json',
+    });
+    expect(user.data!.author.name).toContain('@jack');
+    expect(user.data!.fields?.find((f) => f.name === 'Followers')?.value).toBe(
+      '12425126',
+    );
+    const home = await resolve('https://x.com/home', {});
+    expect(home.data).toBeNull();
+  });
+
+  it('Twitter possibly_sensitive marks the post NSFW', async () => {
+    const [link] = findSnsLinks('https://x.com/a/status/1');
+    const raw = JSON.parse(fixture('fxtwitter-photo.json'));
+    raw.tweet.possibly_sensitive = true;
+    const data = await link.provider.resolve(link.url, {
+      json: () => Promise.resolve(raw),
+      html: () => Promise.resolve(''),
+    });
+    expect(data!.nsfw).toBe(true);
+  });
+
+  it('TikTok via tnktok, including short links', async () => {
+    const { data } = await resolve(
+      'https://www.tiktok.com/@scout2015/video/6718335390845095173',
+      {
+        'https://tnktok.com/@scout2015/video/6718335390845095173':
+          'tnktok.html',
+      },
+    );
+    expect(data).toMatchObject({
+      author: { name: 'Scout, Suki & Stella (@scout2015)' },
+      videos: ['https://tnktok.com/generate/video/6718335390845095173.mp4'],
+      themeColor: 0xff0050,
+    });
+    const short = await resolve('https://vm.tiktok.com/ZMabc123/', {
+      'https://tnktok.com/t/ZMabc123': 'tnktok.html',
+    });
+    expect(short.data).not.toBeNull();
+  });
+
+  it('TikTok photo carousel: images, no video', async () => {
+    const { data } = await resolve(
+      'https://www.tiktok.com/@bootygangster690/photo/7335753580093164833',
+      {
+        'https://tnktok.com/@bootygangster690/photo/7335753580093164833':
+          'tnktok-photo.html',
+      },
+    );
+    expect(data!.images).toEqual(
+      [0, 1, 2].map(
+        (i) =>
+          `https://tnktok.com/generate/image/7335753580093164833?index=${i}`,
+      ),
+    );
+    expect(data!.videos).toEqual([]);
+  });
+
+  it('TikTok carousel over 4 images fetches the next pages', async () => {
+    const page = (from: number, to: number) =>
+      '<html><head>' +
+      '<meta property="og:title" content="a (@a)"/>' +
+      Array.from(
+        { length: to - from },
+        (_, k) =>
+          `<meta property="og:image" content="https://tnktok.com/generate/image/1?index=${from + k}"/>`,
+      ).join('') +
+      '</head></html>';
+    const pages: Record<string, string> = {
+      'https://tnktok.com/@a/photo/1': page(0, 4),
+      'https://tnktok.com/@a/photo/1?page=2': page(4, 8),
+      'https://tnktok.com/@a/photo/1?page=3': page(8, 10),
+    };
+    const [link] = findSnsLinks('https://www.tiktok.com/@a/photo/1');
+    const data = await link.provider.resolve(link.url, {
+      json: () => Promise.reject(new Error('unused')),
+      html: (u) => Promise.resolve(pages[u] ?? page(8, 10)),
+    });
+    expect(data!.images).toHaveLength(10);
+    expect(data!.images![9]).toContain('index=9');
+  });
+
+  it('Reddit via vxReddit', async () => {
+    const { data } = await resolve(
+      'https://old.reddit.com/r/pics/comments/92dd8/test_post_please_ignore/',
+      {
+        'https://vxreddit.com/r/pics/comments/92dd8/test_post_please_ignore/':
+          'vxreddit.html',
+      },
+    );
+    expect(data).toMatchObject({
+      author: { name: 'u/qgyh2 on r/pics' },
+      title: '⬆️ 21873 | 💬 2134',
+      description: 'test post please ignore',
+      url: 'https://www.reddit.com/comments/92dd8',
+    });
+  });
+
+  it('Bluesky via FxEmbed (fxbsky.app)', async () => {
+    const { data } = await resolve(
+      'https://bsky.app/profile/bsky.app/post/3lgu4lg6j2k2v',
+      {
+        'https://fxbsky.app/profile/bsky.app/post/3lgu4lg6j2k2v': 'fxbsky.html',
+      },
+    );
+    expect(data).toMatchObject({
+      author: { name: 'Bluesky (@bsky.app)' },
+      description: 'this is how it feels to reach 30 MILLION users!!!',
+      themeColor: 0x6363ff,
+    });
+  });
+
+  it('Bilibili via fxbilibili keeps the user link, not the fixer one', async () => {
+    const url = 'https://www.bilibili.com/video/BV1xx411c7mD';
+    const { data } = await resolve(url, {
+      'https://fxbilibili.seria.moe/video/BV1xx411c7mD': 'fxbilibili.html',
+    });
+    expect(data).toMatchObject({
+      url,
+      author: { name: '碧诗' },
+      title: '字幕君交流场所',
+      images: [], // transparent.png placeholder dropped
+      videos: ['https://fxbilibili.seria.moe/clip/BV1xx411c7mD/62131.mp4'],
+    });
+  });
+
+  it('Threads via FixThreads', async () => {
+    const { data } = await resolve(
+      'https://www.threads.com/@zuck/post/C2QBoRaRmR1',
+      {
+        'https://fixthreads.seria.moe/@zuck/post/C2QBoRaRmR1':
+          'fixthreads.html',
+      },
+    );
+    expect(data!.author.name).toBe('@zuck on Threads');
+    expect(data!.description).toBe('Some updates on our AI efforts');
+    expect(data!.videos).toHaveLength(1);
+    expect(data!.images).toHaveLength(1);
+  });
+
+  it('HoYoLAB via fxhoyo', async () => {
+    const { data } = await resolve('https://www.hoyolab.com/article/35036093', {
+      'https://hoyo.studiobutter.io.vn/article/35036093': 'fxhoyo.html',
+    });
+    expect(data).toMatchObject({
+      author: { name: 'HoYoLAB · Honkai: Star Rail' },
+      title: "THE DADDY'S HOME",
+      url: 'https://www.hoyolab.com/article/35036093',
+    });
+    expect(data!.images).toHaveLength(2);
+  });
+
+  it('a page without OpenGraph data resolves to null', () => {
+    expect(parseOgMeta('<html></html>').images).toEqual([]);
+  });
+});
+
+describe('NSFW guard', () => {
+  const service = new SnsEmbedService({} as any, { user: null } as any);
+  const data = {
+    source: 'twitter',
+    url: 'https://x.com/a/status/1',
+    title: 't',
+    description: 'd',
+    themeColor: 1,
+    author: { name: 'a', url: 'https://x.com/a' },
+    images: ['https://pbs.twimg.com/media/a.jpg'],
+    videos: ['https://video.twimg.com/a.mp4'],
+    nsfw: true,
+  };
+  const json = (r: any) =>
+    JSON.stringify(r.components.map((c: any) => c.toJSON()));
+
+  it('drops media and warns in SFW channels', async () => {
+    const check = jest.spyOn(service, 'checkVideoSize');
+    const reply = await service.buildReply(data, { nsfwAllowed: false });
+    expect(reply.files).toEqual([]);
+    expect(check).not.toHaveBeenCalled();
+    expect(json(reply)).not.toContain('a.jpg');
+    expect(json(reply)).toContain(SnsEmbedConstants.NSFW_NOTICE);
+  });
+
+  it('oversized video is linked instead of uploaded', async () => {
+    jest.spyOn(service, 'checkVideoSize').mockResolvedValue(500 * 1024 * 1024);
+    const reply = await service.buildReply(
+      { ...data, nsfw: false },
+      { nsfwAllowed: false },
+    );
+    expect(reply.files).toEqual([]);
+    expect(json(reply)).toContain(
+      '[▶️ Video 1](https://video.twimg.com/a.mp4)',
+    );
+    expect(json(reply)).toContain('a.jpg');
+  });
+
+  it('keeps media in NSFW channels', async () => {
+    jest.spyOn(service, 'checkVideoSize').mockResolvedValue(1000);
+    const reply = await service.buildReply(data, { nsfwAllowed: true });
+    expect(reply.files).toHaveLength(1);
+    expect(json(reply)).toContain('a.jpg');
+  });
+
+  it('allowsNsfw: nsfw channel, thread of one, DM; not a plain channel', () => {
+    const thread = (parentNsfw: boolean) =>
+      ({
+        type: ChannelType.PublicThread,
+        isThread: () => true,
+        parent: { nsfw: parentNsfw },
+      }) as any;
+    expect(
+      allowsNsfw({
+        type: ChannelType.GuildText,
+        nsfw: true,
+        isThread: () => false,
+      } as any),
+    ).toBe(true);
+    expect(
+      allowsNsfw({
+        type: ChannelType.GuildText,
+        nsfw: false,
+        isThread: () => false,
+      } as any),
+    ).toBe(false);
+    expect(allowsNsfw(thread(true))).toBe(true);
+    expect(allowsNsfw(thread(false))).toBe(false);
+    expect(allowsNsfw({ type: ChannelType.DM } as any)).toBe(true);
+    expect(allowsNsfw(null)).toBe(false);
+  });
+});

@@ -11,7 +11,9 @@ export interface IFxEmbed {
   images?: string[];
   videos?: string[];
   fields?: EmbedField[];
-  icon: string;
+  icon?: string;
+  /** Post flagged NSFW by its platform: media is hidden outside NSFW channels. */
+  nsfw?: boolean;
 }
 
 export interface IFxAuthor {
@@ -21,3 +23,21 @@ export interface IFxAuthor {
 }
 
 export type TEmbedType = 'tweet' | 'user';
+
+/** What a provider needs from the outside world (injected, so tests can fake it). */
+export interface SnsFetcher {
+  json<T = any>(url: string): Promise<T>;
+  /** GET as Discordbot so fixer sites answer with their OpenGraph page. */
+  html(url: string): Promise<string>;
+}
+
+/**
+ * One platform. Adding a platform = one file exporting this + an entry in
+ * providers/index.ts.
+ */
+export interface SnsProvider {
+  name: string;
+  /** Matches the platform's links; must not be global (no `g` flag). */
+  regex: RegExp;
+  resolve(url: string, fetcher: SnsFetcher): Promise<IFxEmbed | null>;
+}

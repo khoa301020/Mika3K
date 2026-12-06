@@ -1,20 +1,35 @@
 name: Render keep-alive
 
 # Render free web services spin down after 15 min without inbound HTTP,
-# which would disconnect the Discord gateway. Ping every 10 minutes.
-# GitHub delays/drops scheduled runs under load, so this is only a backup:
-# the primary pinger is an external cron (cron-job.org / UptimeRobot).
+# which would disconnect the Discord gateway / Telegram polling of MikaTest.
+# GitHub delays or drops `schedule` runs (often hours apart), so one run is a
+# long-lived loop: it pings every 5 minutes for ~5h50m. The hourly trigger only
+# has to land once in that window to keep the chain going. The repo is public,
+# so Actions minutes are free.
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '7 * * * *'
   workflow_dispatch:
 
 permissions: {}
 
+# One loop at a time; a newer trigger waits (pending) until the current loop ends.
+concurrency:
+  group: render-keepalive
+  cancel-in-progress: false
+
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 355
     steps:
-      - name: Ping Render service
-        run: curl -fsS -o /dev/null -w '%{http_code}\n' --retry 6 --retry-delay 30 --retry-all-errors --max-time 120 "https://mika3k-bot.onrender.com/api/health/live"
+      - name: Ping Render service every 5 minutes
+        env:
+          URL: https://mika3k-bot.onrender.com/api/health/live
+        run: |
+          end=$(( $(date +%s) + 350*60 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --retry 6 --retry-delay 30 --retry-all-errors --max-time 120 "$URL" || echo fail)
+            echo "$(date -u +%H:%M:%S) $code"
+            sleep 300
+          done

@@ -44,6 +44,18 @@ describe('TelegramTrackFormatter', () => {
       expect(lines[1]).toBe('└ Đơn hàng đang được vận chuyển');
     });
 
+    it('shows only the time for events from today', () => {
+      const now = Math.floor(Date.now() / 1000);
+      const out = f.update(
+        makeTracker(),
+        makeRecord({ timestamp: now }),
+        status,
+      );
+      expect(out).toMatch(
+        /<tg-time unix="\d+" format="t">\d\d:\d\d<\/tg-time>/,
+      );
+    });
+
     it('falls back to the code (display code first) when there is no remark', () => {
       const out = f.update(makeTracker({ remark: '' }), makeRecord(), status);
       expect(out.split('\n')[0]).toMatch(/<b>SPXVN123<\/b><\/a>$/);

@@ -76,8 +76,8 @@ export class TelegramQrHandler implements OnModuleInit {
 
   /**
    * SPX codes in a message with the text that belongs to each: what follows
-   * it up to the next code. With a single code, text before it counts too
-   * ("Tai nghe SPXVN…").
+   * it up to the next code. With a single code, the rest of the message
+   * (before and after it) is the remark.
    */
   findCodes(text: string): FoundCode[] {
     const matches = [...text.matchAll(this.codeRegex)].filter(
@@ -91,10 +91,15 @@ export class TelegramQrHandler implements OnModuleInit {
       seen.add(code);
       const end = m.index + m[0].length;
       const nextStart = matches[i + 1]?.index ?? text.length;
-      let remark = this.cleanRemark(text.slice(end, nextStart));
-      if (!remark && matches.length === 1) {
-        remark = this.cleanRemark(text.slice(0, m.index));
-      }
+      // One code: everything else in the message is the remark, wherever it
+      // is ("SPXVN… Tai nghe", "Tai nghe SPXVN…", "Tai nghe SPXVN… đỏ").
+      // Several codes: each takes the text up to the next code.
+      const remark =
+        matches.length === 1
+          ? this.cleanRemark(
+              `${this.cleanRemark(text.slice(0, m.index)) ?? ''} ${text.slice(end)}`,
+            )
+          : this.cleanRemark(text.slice(end, nextStart));
       found.push({ code, remark });
     });
     return found.slice(0, MAX_CODES_PER_MESSAGE);

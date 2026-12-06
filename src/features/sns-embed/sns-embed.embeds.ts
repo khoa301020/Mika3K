@@ -47,7 +47,9 @@ export const FxSnsMessage = (
       SnsEmbedConstants.EMBED_DESCRIPTION_LIMIT,
     ),
     timestamp: new Date().toISOString(),
-    footer: { text: `${client?.user?.displayName || 'Mika3K'}` },
+    footer: {
+      text: `${client?.user?.displayName || 'Mika3K'}・${snsEmbedData.source}`,
+    },
     fields:
       snsEmbedData.fields?.map((field) => ({
         name: field.name.slice(0, SnsEmbedConstants.EMBED_FIELD_NAME_LIMIT),

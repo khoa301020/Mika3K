@@ -1,13 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import QuickChart from 'quickchart-js';
 
+/** Builds a QuickChart image URL (https://quickchart.io/documentation/). */
 @Injectable()
 export class ChartService {
   create(config: any, width = 800, height = 400): string {
-    return new QuickChart()
-      .setConfig(config)
-      .setWidth(width)
-      .setHeight(height)
-      .getUrl();
+    const params = new URLSearchParams({
+      c: JSON.stringify(config),
+      w: String(width),
+      h: String(height),
+      bkg: 'transparent',
+      f: 'png',
+    });
+    return `https://quickchart.io/chart?${params.toString()}`;
   }
 }

@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Mika Preview</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --card: #fff;
+        --fg: #1d2330;
+        --muted: #6b7280;
+        --line: #e3e6eb;
+        --accent: #5865f2;
+        --danger: #d92d20;
+        --ok: #12805c;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161b;
+          --card: #1d2027;
+          --fg: #e7e9ee;
+          --muted: #9aa1ad;
+          --line: #2d313a;
+          --accent: #7b86ff;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--line);
+        background: var(--card);
+      }
+      header h1 {
+        font-size: 16px;
+        margin: 0;
+        flex: 1;
+      }
+      .banner {
+        padding: 10px 16px;
+        font-weight: 700;
+        color: #fff;
+        background: var(--danger);
+        text-align: center;
+        letter-spacing: 0.5px;
+      }
+      .banner.test {
+        background: var(--ok);
+      }
+      main {
+        display: grid;
+        grid-template-columns: 260px minmax(0, 1fr) minmax(0, 1fr);
+        gap: 16px;
+        padding: 16px;
+      }
+      @media (max-width: 1000px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px;
+        min-width: 0;
+      }
+      .card h2 {
+        font-size: 14px;
+        margin: 0 0 10px;
+      }
+      .scn {
+        display: block;
+        width: 100%;
+        text-align: left;
+        border: 0;
+        background: none;
+        color: inherit;
+        padding: 7px 8px;
+        border-radius: 6px;
+        cursor: pointer;
+        font: inherit;
+      }
+      .scn:hover {
+        background: var(--bg);
+      }
+      .scn.on {
+        background: var(--accent);
+        color: #fff;
+      }
+      .mod {
+        font-size: 12px;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin: 10px 0 4px;
+      }
+      label {
+        display: block;
+        margin: 8px 0 3px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .help {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 2px;
+      }
+      input[type='text'],
+      input[type='number'],
+      input[type='password'],
+      select,
+      textarea {
+        width: 100%;
+        padding: 7px 8px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--bg);
+        color: inherit;
+        font: inherit;
+      }
+      textarea {
+        min-height: 70px;
+        font-family: ui-monospace, monospace;
+        font-size: 12px;
+      }
+      textarea.json {
+        min-height: 200px;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-top: 12px;
+      }
+      button.btn {
+        padding: 8px 14px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 600;
+      }
+      button.primary {
+        background: var(--accent);
+        color: #fff;
+        border-color: var(--accent);
+      }
+      button.danger {
+        background: var(--danger);
+        color: #fff;
+        border-color: var(--danger);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      pre {
+        white-space: pre-wrap;
+        word-break: break-word;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 10px;
+        font-size: 12px;
+        max-height: 420px;
+        overflow: auto;
+      }
+      .tg {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .tg blockquote {
+        margin: 6px 0;
+        padding-left: 8px;
+        border-left: 3px solid var(--accent);
+      }
+      .kb {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-top: 6px;
+      }
+      .kb span {
+        flex: 1 1 auto;
+        text-align: center;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 4px 6px;
+        font-size: 12px;
+      }
+      .msg {
+        margin-top: 10px;
+        font-weight: 600;
+      }
+      .msg.err {
+        color: var(--danger);
+      }
+      .msg.ok {
+        color: var(--ok);
+      }
+      .center {
+        max-width: 380px;
+        margin: 60px auto;
+      }
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="banner" class="banner hidden"></div>
+    <header>
+      <h1>Mika Preview</h1>
+      <span id="who" class="help"></span
+      ><button id="logout" class="btn hidden">Đăng xuất</button>
+    </header>
+
+    <section id="login" class="card center hidden">
+      <h2>Chỉ dành cho owner của bot</h2>
+      <p class="help">Bước 1: đăng nhập Discord (phải là OWNER_ID).</p>
+      <a href="/api/admin/auth/login"
+        ><button class="btn primary">Đăng nhập bằng Discord</button></a
+      >
+      <div id="loginErr" class="msg err"></div>
+    </section>
+
+    <section id="token" class="card center hidden">
+      <h2>Bước 2: token dashboard</h2>
+      <form id="tokenForm">
+        <input
+          id="tokenInput"
+          type="password"
+          autocomplete="current-password"
+          placeholder="ADMIN_DASHBOARD_TOKEN"
+        />
+        <div class="row"><button class="btn primary">Vào</button></div>
+      </form>
+      <div id="tokenErr" class="msg err"></div>
+    </section>
+
+    <main id="app" class="hidden">
+      <nav class="card">
+        <h2>Kịch bản</h2>
+        <div id="list"></div>
+      </nav>
+      <section class="card">
+        <h2 id="title"></h2>
+        <div id="desc" class="help"></div>
+        <form id="form"></form>
+        <div class="row">
+          <button id="reseed" class="btn" type="button">Nạp mẫu</button>
+          <button id="render" class="btn" type="button">
+            Xem trước (dry-run)
+          </button>
+        </div>
+        <div class="row" id="platforms"></div>
+        <div class="row">
+          <input
+            id="confirm"
+            type="text"
+            class="hidden"
+            placeholder="Gõ PROD để gửi"
+            style="max-width: 160px"
+          />
+          <button id="send" class="btn primary" type="button">
+            Gửi cho tôi
+          </button>
+        </div>
+        <div id="msg" class="msg"></div>
+      </section>
+      <section class="card">
+        <h2>Kết quả</h2>
+        <div id="out" class="help">Bấm "Xem trước" để render mà không gửi.</div>
+      </section>
+    </main>
+    <script src="/api/admin/app.js"></script>
+  </body>
+</html>

@@ -517,13 +517,18 @@ export class TrackCommands {
       const attachments: AttachmentBuilder[] = [];
       const latestRecord = tempTracker.records[0];
       if (latestRecord?.photoUrls?.length) {
-        for (let i = 0; i < latestRecord.photoUrls.length; i++) {
-          const url = latestRecord.photoUrls[i];
+        const urls = latestRecord.photoUrls.slice(
+          0,
+          DeliveryTrackerConstants.PHOTO_MAX_COUNT,
+        );
+        for (let i = 0; i < urls.length; i++) {
+          const url = urls[i];
           if (!url?.startsWith('http')) continue;
           try {
-            const res = await this.httpService.get(url, {
-              responseType: 'arraybuffer',
-            });
+            const res = await this.httpService.get(
+              url,
+              DeliveryTrackerConstants.PHOTO_REQUEST,
+            );
             const buffer = Buffer.from(res.data);
             let ext = url.split('.').pop()?.split('?')[0];
             if (!ext || ext.length > 5) ext = 'jpg';

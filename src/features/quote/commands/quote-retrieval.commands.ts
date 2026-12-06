@@ -13,15 +13,16 @@ import {
   Button,
   Context,
   Options,
-  SlashCommand,
+  Subcommand,
   TextCommand,
 } from 'necord';
 import { PaginationService } from '../../../shared/pagination';
-import { splitToChunks, GUILD_ONLY } from '../../../shared/utils';
+import { splitToChunks } from '../../../shared/utils';
 import { GetQuoteDto, ListQuotesDto } from '../dto';
 import { QuoteEmbeds } from '../quote.embeds';
 import type { QuoteSort } from '../quote.service';
 import { QuoteService } from '../quote.service';
+import { QuoteCommandDecorator } from './decorators';
 import { toV2 } from '../../../shared/components-v2';
 
 const QUOTES_PER_PAGE = 10;
@@ -38,6 +39,7 @@ const quoteRow = () =>
   );
 
 @Injectable()
+@QuoteCommandDecorator()
 export class QuoteRetrievalCommands {
   constructor(
     private readonly quoteService: QuoteService,
@@ -47,11 +49,7 @@ export class QuoteRetrievalCommands {
 
   // --- Get Quote ---
 
-  @SlashCommand({
-    name: 'quote-get',
-    contexts: GUILD_ONLY,
-    description: 'Get a quote by keyword or ID',
-  })
+  @Subcommand({ name: 'get', description: 'Get a quote by keyword or ID' })
   async getQuote(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: GetQuoteDto,
@@ -118,11 +116,7 @@ export class QuoteRetrievalCommands {
 
   // --- List Quotes ---
 
-  @SlashCommand({
-    name: 'quote-list',
-    description: 'List server quotes',
-    contexts: GUILD_ONLY,
-  })
+  @Subcommand({ name: 'list', description: 'List server quotes' })
   async listQuotes(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: ListQuotesDto,
@@ -198,11 +192,7 @@ export class QuoteRetrievalCommands {
 
   // --- My Quotes ---
 
-  @SlashCommand({
-    name: 'quote-mine',
-    description: 'List your quotes',
-    contexts: GUILD_ONLY,
-  })
+  @Subcommand({ name: 'mine', description: 'List your quotes' })
   async myQuotes(@Context() [interaction]: SlashCommandContext) {
     const quotes = await this.quoteService.getUserQuotes(
       interaction.user.id,

@@ -19,16 +19,18 @@ import {
   MessageCommand,
   Modal,
   Options,
-  SlashCommand,
+  Subcommand,
   TextCommand,
 } from 'necord';
 import { AppCacheService } from '../../../shared/cache';
 import { CreateQuoteDto, EditQuoteDto, QuoteIdDto } from '../dto';
 import { QuoteService } from '../quote.service';
+import { QuoteCommandDecorator } from './decorators';
 import { GUILD_ONLY } from '../../../shared/utils';
 import { v2PlainText } from '../../../shared/components-v2';
 
 @Injectable()
+@QuoteCommandDecorator()
 export class QuoteManagementCommands {
   constructor(
     private readonly quoteService: QuoteService,
@@ -37,11 +39,7 @@ export class QuoteManagementCommands {
 
   // --- Create ---
 
-  @SlashCommand({
-    name: 'quote-create',
-    description: 'Create a new quote',
-    contexts: GUILD_ONLY,
-  })
+  @Subcommand({ name: 'create', description: 'Create a new quote' })
   async createQuote(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: CreateQuoteDto,
@@ -109,11 +107,7 @@ export class QuoteManagementCommands {
 
   // --- Edit ---
 
-  @SlashCommand({
-    name: 'quote-edit',
-    description: 'Edit a quote',
-    contexts: GUILD_ONLY,
-  })
+  @Subcommand({ name: 'edit', description: 'Edit a quote' })
   async editQuote(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: EditQuoteDto,
@@ -166,11 +160,7 @@ export class QuoteManagementCommands {
 
   // --- Delete ---
 
-  @SlashCommand({
-    name: 'quote-delete',
-    description: 'Delete a quote',
-    contexts: GUILD_ONLY,
-  })
+  @Subcommand({ name: 'delete', description: 'Delete a quote' })
   async deleteQuote(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: QuoteIdDto,
@@ -208,11 +198,7 @@ export class QuoteManagementCommands {
 
   // --- Publish ---
 
-  @SlashCommand({
-    name: 'quote-publish',
-    description: 'Publish your quote',
-    contexts: GUILD_ONLY,
-  })
+  @Subcommand({ name: 'publish', description: 'Publish your quote' })
   async publishQuote(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: QuoteIdDto,
@@ -250,11 +236,7 @@ export class QuoteManagementCommands {
 
   // --- Private ---
 
-  @SlashCommand({
-    name: 'quote-private',
-    contexts: GUILD_ONLY,
-    description: 'Make your quote private',
-  })
+  @Subcommand({ name: 'private', description: 'Make your quote private' })
   async privateQuote(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: QuoteIdDto,

@@ -7,7 +7,10 @@ export interface IHoYoLAB {
 
 export interface IHoYoLABUser {
   remark?: string | null;
+  /** Encrypted at rest (`enc:v1:`); service methods hand out plain text. */
   cookieString: string;
+  /** Set once we DM'd that this cookie expired; cleared on save. */
+  cookieExpiredNotifiedAt?: Date | null;
   gameAccounts: Array<IHoYoLABGameAccount>;
 }
 
@@ -23,7 +26,7 @@ export class IHoYoLABGameAccount {
   is_official: boolean;
 }
 
-export type THoyoGame = 'genshin' | 'hsr' | 'hi3';
+export type THoyoGame = 'genshin' | 'hsr' | 'hi3' | 'zzz';
 
 export class IRedeemResult {
   remark: string;

@@ -141,7 +141,7 @@ export class TelegramTrackFormatter {
     // timezone) balances the short title line against the long event line.
     // The title opens the carrier's tracking page.
     const lines = [
-      `${emoji} ${this.time(record.timestamp, 'dt', this.shortTime(record.timestamp))} ${this.titleLink(tracker, title)}`,
+      `${emoji} ${this.eventTime(record.timestamp)} ${this.titleLink(tracker, title)}`,
       `└ ${event}${this.whereSuffix(record.location, record.description)}`,
     ];
     if (record.reason) {
@@ -163,6 +163,19 @@ export class TelegramTrackFormatter {
     if (name && description?.toLowerCase().includes(name)) return '';
     const text = this.escape(this.truncate(location.replace(/^→\s*/, ''), 30));
     return location.startsWith('→') ? ` <i>→ ${text}</i>` : ` <i>@ ${text}</i>`;
+  }
+
+  /**
+   * Time only (`05:38`) for today's events, which is nearly every update;
+   * older ones also get the date. Kept short so the remark is not pushed
+   * to the next line.
+   */
+  private eventTime(unixSeconds: number): string {
+    const day = (t: number) =>
+      getTime(new Date(t * 1000), DeliveryTrackerConstants.TIMEZONE, 'DD/MM');
+    return day(unixSeconds) === day(Date.now() / 1000)
+      ? this.time(unixSeconds, 't', this.shortTime(unixSeconds).slice(0, 5))
+      : this.time(unixSeconds, 'dt', this.shortTime(unixSeconds));
   }
 
   /** `18:07 05/12` */

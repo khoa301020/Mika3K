@@ -8,6 +8,7 @@ import {
   ITrackingRecord,
 } from '../delivery-tracker.types';
 import { DeliveryTrackerDocument } from '../schemas/delivery-tracker.schema';
+import { MILESTONE_STATUSES } from './telegram-notify-settings.service';
 
 const STATUS_VI: Record<DeliveryStatus, string> = {
   [DeliveryStatus.PENDING]: 'Chờ lấy hàng',
@@ -142,7 +143,8 @@ export class TelegramTrackFormatter {
     // The title opens the carrier's tracking page.
     const lines = [
       `${emoji} ${this.eventTime(record.timestamp)} ${this.titleLink(tracker, title)}`,
-      `└ ${event}${this.whereSuffix(record.location, record.description)}`,
+      // Milestones (out for delivery, delivered, failed…) stand out in bold.
+      `└ ${MILESTONE_STATUSES.has(status) ? `<b>${event}</b>` : event}${this.whereSuffix(record.location, record.description)}`,
     ];
     if (record.reason) {
       lines.push(

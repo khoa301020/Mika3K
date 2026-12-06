@@ -37,6 +37,7 @@ const HELP = [
   '👥 Trong nhóm, đơn thuộc về cả nhóm: ai cũng sửa, làm mới, bỏ theo dõi được.',
   '🔗 /link — liên kết Discord · /unlink — hủy liên kết',
   '🔳 /qr <code>on|off</code> — tự tạo mã QR khi có mã SPX trong chat',
+  '🔕 /silent — im lặng cập nhật trung chuyển hoặc ban đêm',
 ].join('\n');
 
 @Injectable()
@@ -87,6 +88,10 @@ export class TelegramTrackCommands implements OnModuleInit {
         { command: 'untrack', description: 'Bỏ theo dõi: MÃ' },
         { command: 'share', description: 'Mời người khác cùng theo dõi: MÃ' },
         { command: 'qr', description: 'Bật/tắt tạo QR cho mã SPX: on|off' },
+        {
+          command: 'silent',
+          description: 'Âm báo: im lặng trung chuyển / ban đêm',
+        },
         { command: 'link', description: 'Liên kết tài khoản Discord' },
         { command: 'help', description: 'Hướng dẫn' },
       ])

@@ -4,6 +4,7 @@ import { AppCacheModule } from '../../shared/cache';
 import { EmbedModule } from '../../shared/embed';
 import { AppHttpModule } from '../../shared/http';
 import { PaginationModule } from '../../shared/pagination';
+import { DeliveryPreviewScenarios } from './admin-preview/delivery-preview.scenarios';
 import { DeliveryTrackerCommandProviders } from './commands';
 import { DeliveryTrackerConstants } from './delivery-tracker.constants';
 import { DeliveryTrackerCron } from './delivery-tracker.cron';
@@ -76,6 +77,8 @@ import {
     JntProvider,
     GhnProvider,
     LexProvider,
+    // Registers dashboard scenarios only when the admin dashboard is on.
+    DeliveryPreviewScenarios,
   ],
   exports: [DeliveryTrackerService],
 })

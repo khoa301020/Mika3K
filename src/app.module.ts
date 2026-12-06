@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ApiModule } from './api/api.module';
+import { AdminPreviewModule } from './features/admin-preview/admin-preview.module';
 import { BotModule } from './core/bot';
 import { AppConfigModule } from './core/config';
 import { DatabaseModule } from './core/database';
@@ -55,6 +56,8 @@ import { AppSchedulerModule } from './shared/scheduler';
 
     // API
     ApiModule,
+    // Owner-only preview dashboard (off unless ADMIN_DASHBOARD_ENABLED=true)
+    AdminPreviewModule.register(),
   ],
 })
 export class AppModule {}

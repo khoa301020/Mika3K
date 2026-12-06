@@ -102,7 +102,8 @@ export class TelegramNotifySettingsService implements OnModuleInit {
     return false;
   }
 
-  private text(s: QuietSettings): string {
+  /** The /silent panel text. */
+  panelText(s: QuietSettings): string {
     const pad = (n: number) => String(n).padStart(2, '0');
     const night = `${pad(QUIET_NIGHT_HOURS.start)}:00–${pad(QUIET_NIGHT_HOURS.end)}:00`;
     return [
@@ -116,7 +117,7 @@ export class TelegramNotifySettingsService implements OnModuleInit {
     ].join('\n');
   }
 
-  private keyboard(s: QuietSettings): InlineKeyboard {
+  panelKeyboard(s: QuietSettings): InlineKeyboard {
     return new InlineKeyboard()
       .text(
         s.quietTransit ? '🔔 Bật âm trung chuyển' : '🔕 Im lặng trung chuyển',
@@ -131,9 +132,9 @@ export class TelegramNotifySettingsService implements OnModuleInit {
 
   private async show(ctx: Context): Promise<void> {
     const s = await this.get(String(ctx.chat!.id));
-    await ctx.reply(this.text(s), {
+    await ctx.reply(this.panelText(s), {
       parse_mode: 'HTML',
-      reply_markup: this.keyboard(s),
+      reply_markup: this.panelKeyboard(s),
     });
   }
 
@@ -156,9 +157,9 @@ export class TelegramNotifySettingsService implements OnModuleInit {
     const next = await this.set(chatId, { [key]: !current[key] });
     await ctx.answerCallbackQuery({ text: 'Đã lưu' });
     await ctx
-      .editMessageText(this.text(next), {
+      .editMessageText(this.panelText(next), {
         parse_mode: 'HTML',
-        reply_markup: this.keyboard(next),
+        reply_markup: this.panelKeyboard(next),
       })
       .catch((err) => this.logger.warn(`Could not refresh /silent: ${err}`));
   }

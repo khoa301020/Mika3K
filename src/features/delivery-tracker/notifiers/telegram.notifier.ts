@@ -13,6 +13,22 @@ import {
   TrackingNotifier,
 } from './tracking-notifier';
 
+/** Callback data of preview buttons: answered by the admin preview, nothing else. */
+export const PREVIEW_NOOP_CALLBACK = 'ap:noop';
+
+/** Same buttons, but callback ones do nothing (links and copy stay). */
+export function neutralizeKeyboard(kb: InlineKeyboard): InlineKeyboard {
+  return new InlineKeyboard(
+    kb.inline_keyboard.map((row) =>
+      row.map((b) =>
+        'callback_data' in b
+          ? { ...b, callback_data: PREVIEW_NOOP_CALLBACK }
+          : b,
+      ),
+    ),
+  );
+}
+
 /** Telegram allows at most 1024 caption characters. */
 const CAPTION_LIMIT = 1024;
 
@@ -81,15 +97,40 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
     }
   }
 
-  private async send(chatId: string, event: TrackingEvent): Promise<void> {
-    const api = this.telegram.bot?.api;
-    if (!api) return;
-    const text = this.render(event);
+  /**
+   * Admin preview: the real send path, minus the chat-error handling that
+   * edits trackers, with every callback button replaced by a no-op.
+   */
+  async sendPreview(chatId: string, event: TrackingEvent): Promise<void> {
+    await this.send(chatId, event, true);
+  }
+
+  /** Text and buttons this notifier sends for an event. */
+  describe(event: TrackingEvent): {
+    text: string;
+    keyboard?: InlineKeyboard;
+  } {
     // Updates stay button-free to keep busy groups compact (details: /list).
-    const keyboard: InlineKeyboard | undefined =
+    const keyboard =
       event.kind === 'stale'
         ? this.formatter.trackerKeyboard(event.doc)
         : undefined;
+    return { text: this.render(event), keyboard };
+  }
+
+  private async send(
+    chatId: string,
+    event: TrackingEvent,
+    preview = false,
+  ): Promise<void> {
+    const api = this.telegram.bot?.api;
+    if (!api) return;
+    const described = this.describe(event);
+    const text = described.text;
+    const keyboard =
+      preview && described.keyboard
+        ? neutralizeKeyboard(described.keyboard)
+        : described.keyboard;
     // Per-chat /silent settings: no sound, the message still arrives.
     const disable_notification = await this.notifySettings
       .isSilent(chatId, event)

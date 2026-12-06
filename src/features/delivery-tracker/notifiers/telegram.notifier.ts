@@ -4,6 +4,7 @@ import { InputMediaPhoto } from 'grammy/types';
 import { TelegramService } from '../../../core/telegram';
 import { DeliveryTrackerService } from '../delivery-tracker.service';
 import type { IBroadcastTarget } from '../delivery-tracker.types';
+import { TelegramNotifySettingsService } from '../telegram/telegram-notify-settings.service';
 import { TelegramTrackFormatter } from '../telegram/telegram-track.formatter';
 import {
   isTelegramOwner,
@@ -23,6 +24,7 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
     private readonly telegram: TelegramService,
     private readonly formatter: TelegramTrackFormatter,
     private readonly trackerService: DeliveryTrackerService,
+    private readonly notifySettings: TelegramNotifySettingsService,
   ) {}
 
   supportsTarget(target: IBroadcastTarget): boolean {
@@ -88,10 +90,15 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
       event.kind === 'stale'
         ? this.formatter.trackerKeyboard(event.doc)
         : undefined;
+    // Per-chat /silent settings: no sound, the message still arrives.
+    const disable_notification = await this.notifySettings
+      .isSilent(chatId, event)
+      .catch(() => false);
     const textOptions = {
       parse_mode: 'HTML' as const,
       link_preview_options: { is_disabled: true },
       reply_markup: keyboard,
+      disable_notification,
     };
 
     if (event.kind !== 'update' || !event.photos.length) {
@@ -106,7 +113,12 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
       await api.sendPhoto(
         chatId,
         new InputFile(photos[0].buffer, photos[0].filename),
-        { caption: text, parse_mode: 'HTML', reply_markup: keyboard },
+        {
+          caption: text,
+          parse_mode: 'HTML',
+          reply_markup: keyboard,
+          disable_notification,
+        },
       );
       return;
     }
@@ -115,9 +127,9 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
       media: new InputFile(p.buffer, p.filename),
     }));
     if (media.length === 1) {
-      await api.sendPhoto(chatId, media[0].media);
+      await api.sendPhoto(chatId, media[0].media, { disable_notification });
     } else {
-      await api.sendMediaGroup(chatId, media);
+      await api.sendMediaGroup(chatId, media, { disable_notification });
     }
     await api.sendMessage(chatId, text, textOptions);
   }

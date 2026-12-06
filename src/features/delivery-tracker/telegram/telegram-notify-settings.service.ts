@@ -24,8 +24,17 @@ export const MILESTONE_STATUSES = new Set<DeliveryStatus>([
   DeliveryStatus.CANCELLED,
 ]);
 
-type QuietKey = 'quietTransit' | 'quietNight';
-type QuietSettings = Record<QuietKey, boolean>;
+export type QuietKey = 'quietTransit' | 'quietNight';
+export type QuietSettings = Record<QuietKey, boolean>;
+
+/**
+ * Settings keys for Discord destinations, stored in the same collection
+ * (their `chatId` never collides with a numeric Telegram chat id).
+ */
+export const discordQuietKey = {
+  channel: (channelId: string) => `dc:ch:${channelId}`,
+  dm: (userId: string) => `dc:dm:${userId}`,
+};
 
 const CB_TOGGLE = 'n:';
 const KEYS: Record<string, QuietKey> = { t: 'quietTransit', n: 'quietNight' };
@@ -61,6 +70,20 @@ export class TelegramNotifySettingsService implements OnModuleInit {
     };
     this.cache.set(chatId, settings);
     return settings;
+  }
+
+  async set(
+    chatId: string,
+    patch: Partial<QuietSettings>,
+  ): Promise<QuietSettings> {
+    const next = { ...(await this.get(chatId)), ...patch };
+    await this.settingsModel.updateOne(
+      { chatId },
+      { $set: patch },
+      { upsert: true },
+    );
+    this.cache.set(chatId, next);
+    return next;
   }
 
   /** Whether this event should be sent without sound in this chat. */
@@ -130,13 +153,7 @@ export class TelegramNotifySettingsService implements OnModuleInit {
     }
     const chatId = String(chat.id);
     const current = await this.get(chatId);
-    const next = { ...current, [key]: !current[key] };
-    await this.settingsModel.updateOne(
-      { chatId },
-      { $set: { [key]: next[key] } },
-      { upsert: true },
-    );
-    this.cache.set(chatId, next);
+    const next = await this.set(chatId, { [key]: !current[key] });
     await ctx.answerCallbackQuery({ text: 'Đã lưu' });
     await ctx
       .editMessageText(this.text(next), {

@@ -1,4 +1,4 @@
-import { StringOption, UserOption } from 'necord';
+import { BooleanOption, StringOption, UserOption } from 'necord';
 
 export enum TrackEditAction {
   ADD = 'add',
@@ -50,6 +50,29 @@ export class LinkDto {
     required: true,
   })
   code: string;
+}
+
+export class SilentDto {
+  @BooleanOption({
+    name: 'transit',
+    description: 'Silence in-transit updates (milestones still ping)',
+    required: false,
+  })
+  transit?: boolean;
+
+  @BooleanOption({
+    name: 'night',
+    description: 'Silence everything 22:00-07:00 (Vietnam time)',
+    required: false,
+  })
+  night?: boolean;
+
+  @BooleanOption({
+    name: 'dm',
+    description: 'Apply to your DMs instead of this channel',
+    required: false,
+  })
+  dm?: boolean;
 }
 
 export class UntrackDto {

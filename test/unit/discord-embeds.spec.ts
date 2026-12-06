@@ -1,3 +1,4 @@
+import { MessageFlags } from 'discord.js';
 import { DeliveryTrackerConstants as C } from '../../src/features/delivery-tracker/delivery-tracker.constants';
 import { DeliveryTrackerEmbeds } from '../../src/features/delivery-tracker/delivery-tracker.embeds';
 import {
@@ -226,10 +227,34 @@ describe('DiscordTrackingNotifier', () => {
     channels: { fetch: jest.fn().mockResolvedValue({ send }) },
   } as any;
   const embeds = new DeliveryTrackerEmbeds(fakeClient(), new EmbedService());
-  const notifier = new DiscordTrackingNotifier(client, embeds);
+  const quiet = { isSilent: jest.fn().mockResolvedValue(false) };
+  const notifier = new DiscordTrackingNotifier(client, embeds, quiet as any);
   const doc = makeTracker();
 
   beforeEach(() => jest.clearAllMocks());
+
+  it('sends silently (SuppressNotifications) when /delivery silent says so', async () => {
+    quiet.isSilent.mockResolvedValueOnce(true);
+    await notifier.sendToTarget(
+      { type: 'channel', channelId: 'c9', userId: 'u1', status: 'approved' },
+      { kind: 'stale', doc },
+    );
+    expect(quiet.isSilent).toHaveBeenCalledWith('dc:ch:c9', expect.anything());
+    expect(
+      send.mock.calls[0][0].flags & MessageFlags.SuppressNotifications,
+    ).toBeTruthy();
+
+    await notifier.sendToOwner('u2', {
+      kind: 'autoFailed',
+      doc,
+      days: 60,
+    });
+    expect(quiet.isSilent).toHaveBeenLastCalledWith(
+      'dc:dm:u2',
+      expect.anything(),
+    );
+    expect(send.mock.calls[1][0].flags).toBeUndefined();
+  });
 
   it('routes targets and owners', () => {
     expect(

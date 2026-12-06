@@ -1,5 +1,5 @@
 import type { THoyoGame } from '../types/hoyolab';
-import { StringOption } from 'necord';
+import { BooleanOption, IntegerOption, StringOption } from 'necord';
 
 export class HoyolabSaveTokenDto {
   @StringOption({
@@ -26,6 +26,7 @@ export class HoyolabNoteDto {
     choices: [
       { name: 'Genshin Impact', value: 'genshin' },
       { name: 'Honkai Star Rail', value: 'hsr' },
+      { name: 'Zenless Zone Zero', value: 'zzz' },
     ],
   })
   target: Exclude<THoyoGame, 'hi3'>;
@@ -39,6 +40,7 @@ export class HoyolabRedeemDto {
     choices: [
       { name: 'Genshin Impact', value: 'genshin' },
       { name: 'Honkai Star Rail', value: 'hsr' },
+      { name: 'Zenless Zone Zero', value: 'zzz' },
     ],
   })
   target: THoyoGame;
@@ -122,4 +124,69 @@ export class HoyolabDeleteRemarkDto {
     required: true,
   })
   remark: string;
+}
+
+export class HoyolabReminderDto {
+  @BooleanOption({
+    name: 'enabled',
+    description: 'Bật/tắt nhắc nhở stamina, expedition (DM)',
+    required: false,
+  })
+  enabled?: boolean;
+
+  @StringOption({
+    name: 'game',
+    description: 'Game để đặt ngưỡng stamina',
+    required: false,
+    choices: [
+      { name: 'Genshin Impact (Resin)', value: 'genshin' },
+      { name: 'Honkai Star Rail (Trailblaze Power)', value: 'hsr' },
+      { name: 'Zenless Zone Zero (Battery)', value: 'zzz' },
+    ],
+  })
+  game?: 'genshin' | 'hsr' | 'zzz';
+
+  @IntegerOption({
+    name: 'threshold',
+    description: 'Ngưỡng stamina để nhắc (0 = mặc định: max - 10)',
+    required: false,
+    min_value: 0,
+    max_value: 999,
+  })
+  threshold?: number;
+
+  @BooleanOption({
+    name: 'expeditions',
+    description: 'Nhắc khi expedition / assignment xong',
+    required: false,
+  })
+  expeditions?: boolean;
+
+  @BooleanOption({
+    name: 'realm_currency',
+    description: 'Nhắc khi Realm Currency (Genshin) đầy',
+    required: false,
+  })
+  realmCurrency?: boolean;
+}
+
+export class HoyolabNotifyDto {
+  @StringOption({
+    name: 'via',
+    description: 'Nhận nhắc nhở qua đâu',
+    required: true,
+    choices: [
+      { name: 'Discord DM', value: 'discord' },
+      { name: 'Telegram', value: 'telegram' },
+      { name: 'Cả hai', value: 'both' },
+    ],
+  })
+  via: 'discord' | 'telegram' | 'both';
+
+  @BooleanOption({
+    name: 'relink',
+    description: 'Tạo mã mới để liên kết lại Telegram',
+    required: false,
+  })
+  relink?: boolean;
 }

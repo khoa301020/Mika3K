@@ -45,6 +45,8 @@ export const envValidationSchema = Joi.object({
   // API
   PORT: Joi.number().default(3000),
   JWT_SECRET: Joi.string().required(),
+  // Encrypts stored HoYoLAB cookies; falls back to JWT_SECRET when empty.
+  HOYOLAB_COOKIE_KEY: Joi.string().optional().allow(''),
   JWT_REFRESH_SECRET: Joi.string().optional().default(''),
   DISCORD_CLIENT_SECRET: Joi.string().optional().default(''),
   DISCORD_CALLBACK_URL: Joi.string()

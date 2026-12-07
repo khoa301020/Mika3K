@@ -29,6 +29,10 @@ export function albumBatches<T>(items: T[], size = TG_MEDIA_GROUP_MAX): T[][] {
 /** Every platform the Discord side handles, pixiv included. */
 const TELEGRAM_PROVIDERS = [...SNS_PROVIDERS, PixivProvider];
 
+const ALBUM_ATTEMPTS = 3;
+const ALBUM_RETRY_DELAY_S = 3;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 /** "Xem album" callback: which link of the original message (0-based). */
 const CB_ALBUM = 'sns:album:';
 
@@ -137,6 +141,39 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
   }
 
   /**
+   * One album, retried: Telegram fetches each URL itself and gives up on a
+   * slow host (phixiv renders uncached pages on demand), and a burst of
+   * albums can hit 429. Waits retry_after, or a few seconds, then tries
+   * again.
+   */
+  async sendBatch(
+    ctx: Context,
+    batch: any[],
+    replyTo: number,
+    attempts = ALBUM_ATTEMPTS,
+  ): Promise<boolean> {
+    for (let i = 1; i <= attempts; i++) {
+      try {
+        await ctx.replyWithMediaGroup(batch, {
+          reply_parameters: {
+            message_id: replyTo,
+            allow_sending_without_reply: true,
+          },
+        });
+        return true;
+      } catch (err: any) {
+        const retryAfter = Number(err?.parameters?.retry_after) || 0;
+        this.logger.warn(
+          `Telegram album (${batch.length}) attempt ${i}/${attempts} failed: ${err?.description ?? String(err)}`,
+        );
+        if (i < attempts)
+          await sleep((retryAfter || ALBUM_RETRY_DELAY_S * i) * 1000);
+      }
+    }
+    return false;
+  }
+
+  /**
    * "Xem album": resolve the post again from the message the card replied
    * to and send every media item, nothing else. The button goes away after.
    */
@@ -163,16 +200,12 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
         : InputMediaBuilder.photo(m.url, { has_spoiler: spoiler }),
     );
     if (items.length < 2) return;
-    // Every item, in order, in albums of up to 10.
-    try {
-      for (const batch of albumBatches(items))
-        await ctx.replyWithMediaGroup(batch, {
-          reply_parameters: { message_id: card.message_id },
-        });
-    } catch (err) {
-      this.logger.warn(`Telegram album send failed: ${String(err)}`);
-      return;
-    }
+    // Every item, in order, in albums of up to 10. One failed album does
+    // not stop the rest; the button stays if anything failed (retry).
+    let failed = 0;
+    for (const batch of albumBatches(items))
+      if (!(await this.sendBatch(ctx, batch, card.message_id))) failed++;
+    if (failed) return;
     // Drop the album button; keep the others.
     const rows = (card.reply_markup?.inline_keyboard ?? [])
       .map((row: any[]) =>

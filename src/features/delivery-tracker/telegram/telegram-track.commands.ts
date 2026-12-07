@@ -92,6 +92,7 @@ export class TelegramTrackCommands implements OnModuleInit {
           command: 'silent',
           description: 'Âm báo: im lặng trung chuyển / ban đêm',
         },
+        { command: 'nsfw', description: 'Che ảnh NSFW trong embed: on|off' },
         { command: 'link', description: 'Liên kết tài khoản Discord' },
         { command: 'help', description: 'Hướng dẫn' },
       ])

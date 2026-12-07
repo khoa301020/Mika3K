@@ -24,6 +24,19 @@ export function pixivImageUrls(
   return urls.filter((u): u is string => Boolean(u)).map(toPixivProxy);
 }
 
+/** pixiv captions are HTML (<br />, links, entities): plain text. */
+export function captionText(html?: string): string {
+  return (html ?? '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .trim();
+}
+
 /** Illust in the shared SNS card shape (same layout as tweets). */
 export function pixivCard(illust: IPixivIllust): IFxEmbed {
   const restrict =
@@ -32,9 +45,7 @@ export function pixivCard(illust: IPixivIllust): IFxEmbed {
       : illust.xRestrict === 1
         ? '🔞 R-18'
         : '';
-  const tags = illust.tags.tags
-    .map((t) => `#${t.translation?.en ?? t.tag}`)
-    .join('　');
+  const tags = illust.tags.tags.map((t) => t.translation?.en ?? t.tag);
   return {
     source: 'pixiv',
     platform: 'Pixiv',
@@ -46,7 +57,8 @@ export function pixivCard(illust: IPixivIllust): IFxEmbed {
       url: PixivConstants.PIXIV_USER_URL + illust.userId,
     },
     title: illust.illustTitle.slice(0, PixivConstants.EMBED_TITLE_LIMIT),
-    description: [restrict, tags]
+    tags,
+    description: [restrict, captionText(illust.illustComment)]
       .filter(Boolean)
       .join('\n')
       .slice(0, PixivConstants.EMBED_DESCRIPTION_LIMIT),

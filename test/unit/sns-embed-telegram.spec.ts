@@ -313,6 +313,28 @@ describe('album retry', () => {
 });
 
 describe('videos over 20 MB', () => {
+  it('cover replaces a big video; the video becomes a button', async () => {
+    const handler = new SnsEmbedTelegramHandler(
+      {} as any,
+      { checkVideoSize: () => Promise.resolve(400e6) } as any,
+      {} as any,
+    );
+    const v = await handler.fitVideos({
+      text: 't',
+      media: [
+        { type: 'video', url: 'https://v/big.mp4', thumb: 'https://t/c.jpg' },
+      ],
+      spoiler: false,
+      url: 'https://post',
+      keyboard: [[{ text: 'Mở trên X', url: 'https://post' }]],
+    });
+    expect(v.media).toEqual([{ type: 'photo', url: 'https://t/c.jpg' }]);
+    expect(v.keyboard[0][1]).toEqual({
+      text: '▶️ Video',
+      url: 'https://v/big.mp4',
+    });
+  });
+
   it('leave the media and become a "▶️ Video" button', async () => {
     const sns = {
       checkVideoSize: jest.fn((u: string) =>

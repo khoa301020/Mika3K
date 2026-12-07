@@ -93,6 +93,9 @@ export function vxTweetToEmbed(data: any): IFxEmbed {
     videos: media
       .filter((m) => m.type === 'video' || m.type === 'gif')
       .map((m) => m.url),
+    videoThumbs: media
+      .filter((m) => m.type === 'video' || m.type === 'gif')
+      .map((m) => m.thumbnail_url ?? ''),
     themeColor: TWITTER_COLOR,
     icon: TWITTER_LOGO,
     nsfw: data.possibly_sensitive === true,
@@ -141,6 +144,9 @@ export function tweetToEmbed(data: any): IFxEmbed {
     videos: all
       .filter((m) => m.type === 'video' || m.type === 'gif')
       .map((m) => m.url),
+    videoThumbs: all
+      .filter((m) => m.type === 'video' || m.type === 'gif')
+      .map((m) => m.thumbnail_url ?? ''),
     themeColor: TWITTER_COLOR,
     icon: TWITTER_LOGO,
     nsfw: data.possibly_sensitive === true,

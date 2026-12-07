@@ -29,6 +29,8 @@ function plainText(md: string): string {
 export interface SnsTelegramMedia {
   type: 'photo' | 'video';
   url: string;
+  /** Video cover, shown instead when the video is too big to send. */
+  thumb?: string;
 }
 
 /** A button under the card; matches grammY's InlineKeyboardButton shapes we use. */
@@ -108,7 +110,11 @@ export function snsTelegramView(
   const stats = data.stats && !statsInText ? data.stats.split(' · ') : [];
 
   const media: SnsTelegramMedia[] = [
-    ...(data.videos ?? []).map((url) => ({ type: 'video' as const, url })),
+    ...(data.videos ?? []).map((url, i) => ({
+      type: 'video' as const,
+      url,
+      ...(data.videoThumbs?.[i] ? { thumb: data.videoThumbs[i] } : {}),
+    })),
     ...(data.images ?? []).map((url) => ({ type: 'photo' as const, url })),
   ];
 

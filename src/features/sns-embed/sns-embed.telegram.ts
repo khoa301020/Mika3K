@@ -90,8 +90,8 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
 
   /**
    * Telegram fetches a video URL only up to 20 MB, and hangs a long time on
-   * bigger ones before failing. Videos over that (or of unknown size) leave
-   * the media and get a "▶️ Video" link button instead.
+   * bigger ones before failing. Videos over that (or of unknown size) are
+   * replaced by their cover (if known) and get a "▶️ Video" link button instead.
    */
   async fitVideos(view: SnsTelegramView): Promise<SnsTelegramView> {
     const videos = view.media.filter((m) => m.type === 'video');
@@ -103,7 +103,14 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
     if (!tooBig.length) return view;
     return {
       ...view,
-      media: view.media.filter((m) => !tooBig.includes(m)),
+      // The cover takes the video's place when there is one.
+      media: view.media.flatMap((m) =>
+        !tooBig.includes(m)
+          ? [m]
+          : m.thumb
+            ? [{ type: 'photo' as const, url: m.thumb }]
+            : [],
+      ),
       keyboard: [
         ...view.keyboard.slice(0, -1),
         [

@@ -7,6 +7,8 @@ export interface IFxEmbed {
   themeColor: number;
   author: IFxAuthor;
   description: string;
+  /** Cover image per video (same order as videos; '' when unknown). */
+  videoThumbs?: string[];
   /** Tags without '#' (pixiv), shown apart from the text. */
   tags?: string[];
   thumbnail?: string;

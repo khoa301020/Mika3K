@@ -22,11 +22,25 @@ function setup() {
       return Promise.resolve(doc ?? null);
     },
   };
+  const groups = new Map<string, any>();
+  const groupModel = {
+    findOne: ({ chatId }: any) => ({
+      lean: () => Promise.resolve(groups.get(chatId) ?? null),
+    }),
+    updateOne: ({ chatId }: any, { $set }: any) => {
+      groups.set(chatId, { ...(groups.get(chatId) ?? {}), ...$set });
+      return Promise.resolve();
+    },
+  };
   const config = {
     get: (k: string) =>
       ({ TELEGRAM_BOT_API: '123:abc', TELEGRAM_OWNER_ID: OWNER })[k],
   };
-  const service = new TelegramService(config as any, userModel as any);
+  const service = new TelegramService(
+    config as any,
+    userModel as any,
+    groupModel as any,
+  );
   const bot = service.bot!;
   bot.botInfo = {
     id: 9,
@@ -56,6 +70,15 @@ function setup() {
         message_id: id,
         date: 0,
         text,
+        entities: text.startsWith('/')
+          ? [
+              {
+                type: 'bot_command',
+                offset: 0,
+                length: text.split(' ')[0].length,
+              },
+            ]
+          : undefined,
         from: { id: from, is_bot: false, first_name: 'Bố' },
         chat:
           chatId < 0
@@ -78,9 +101,20 @@ function setup() {
         },
       },
     } as any);
+  const botJoins = (by: number, status = 'member') =>
+    bot.handleUpdate({
+      update_id: ++id,
+      my_chat_member: {
+        chat: { id: GROUP, type: 'supergroup', title: 'Nhà' },
+        from: { id: by, is_bot: false, first_name: 'X' },
+        date: 0,
+        old_chat_member: { status: 'left', user: bot.botInfo },
+        new_chat_member: { status, user: bot.botInfo },
+      },
+    } as any);
   const sent = () =>
     calls.filter((c) => c.method === 'sendMessage').map((c) => c.payload);
-  return { users, handled, message, approve, sent };
+  return { users, groups, handled, message, approve, botJoins, sent };
 }
 
 describe('TelegramService group approval', () => {
@@ -115,6 +149,39 @@ describe('TelegramService group approval', () => {
     // Approved: handled directly from now on.
     await t.message('SPXVN11111111111C');
     expect(t.handled).toHaveLength(3);
+  });
+
+  it('lets everyone use the bot in a group the owner added it to', async () => {
+    const t = setup();
+    await t.botJoins(Number(OWNER));
+    expect(t.groups.get(String(GROUP)).trusted).toBe(true);
+    await t.message('SPXVN06181848520C Mật ong');
+    expect(t.handled).toEqual(['SPXVN06181848520C Mật ong']);
+    expect(t.users.size).toBe(0); // no approval request
+    // Still needs approval in private.
+    await t.message('hi', DAD, DAD);
+    expect(t.handled).toHaveLength(1);
+  });
+
+  it('does not trust a group someone else added it to, and drops trust on removal', async () => {
+    const t = setup();
+    await t.botJoins(DAD);
+    expect(t.groups.get(String(GROUP)).trusted).toBe(false);
+    await t.message('SPXVN06181848520C');
+    expect(t.handled).toEqual([]);
+
+    await t.botJoins(Number(OWNER));
+    expect(t.groups.get(String(GROUP)).trusted).toBe(true);
+    await t.botJoins(Number(OWNER), 'left');
+    expect(t.groups.get(String(GROUP)).trusted).toBe(false);
+  });
+
+  it('owner can /trust an existing group', async () => {
+    const t = setup();
+    await t.message('/trust', Number(OWNER));
+    expect(t.groups.get(String(GROUP)).trusted).toBe(true);
+    await t.message('xin chào SPXVN06181848520C');
+    expect(t.handled).toContain('xin chào SPXVN06181848520C');
   });
 
   it('still asks in private as before', async () => {

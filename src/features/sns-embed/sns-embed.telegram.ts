@@ -12,6 +12,20 @@ import {
   TG_MEDIA_GROUP_MAX,
 } from './sns-embed.telegram.view';
 
+/**
+ * Split into albums of at most 10, in order. An album needs 2+ items, so a
+ * lone last item borrows one from the batch before (11 → 9 + 2).
+ */
+export function albumBatches<T>(items: T[], size = TG_MEDIA_GROUP_MAX): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size)
+    out.push(items.slice(i, i + size));
+  const last = out[out.length - 1];
+  if (out.length > 1 && last.length === 1)
+    last.unshift(out[out.length - 2].pop()!);
+  return out;
+}
+
 /** Every platform the Discord side handles, pixiv included. */
 const TELEGRAM_PROVIDERS = [...SNS_PROVIDERS, PixivProvider];
 
@@ -73,7 +87,7 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
     const rows = view.keyboard.map((row) => [...row]) as any[][];
     if (view.media.length > 1)
       rows[rows.length - 1].push({
-        text: `🖼️ Xem album (${Math.min(view.media.length, TG_MEDIA_GROUP_MAX)})`,
+        text: `🖼️ Xem album (${view.media.length})`,
         callback_data: `${CB_ALBUM}${linkIndex}`,
       });
     return { inline_keyboard: rows };
@@ -143,18 +157,18 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
     const view = snsTelegramView(data);
     const spoiler =
       view.spoiler && (await this.settings.nsfwBlur(String(card.chat.id)));
-    const items = view.media
-      .slice(0, TG_MEDIA_GROUP_MAX)
-      .map((m) =>
-        m.type === 'video'
-          ? InputMediaBuilder.video(m.url, { has_spoiler: spoiler })
-          : InputMediaBuilder.photo(m.url, { has_spoiler: spoiler }),
-      );
+    const items = view.media.map((m) =>
+      m.type === 'video'
+        ? InputMediaBuilder.video(m.url, { has_spoiler: spoiler })
+        : InputMediaBuilder.photo(m.url, { has_spoiler: spoiler }),
+    );
     if (items.length < 2) return;
+    // Every item, in order, in albums of up to 10.
     try {
-      await ctx.replyWithMediaGroup(items, {
-        reply_parameters: { message_id: card.message_id },
-      });
+      for (const batch of albumBatches(items))
+        await ctx.replyWithMediaGroup(batch, {
+          reply_parameters: { message_id: card.message_id },
+        });
     } catch (err) {
       this.logger.warn(`Telegram album send failed: ${String(err)}`);
       return;

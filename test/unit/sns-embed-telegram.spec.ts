@@ -1,7 +1,10 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { tweetToEmbed } from '../../src/features/sns-embed/providers/twitter.provider';
-import { SnsEmbedTelegramHandler } from '../../src/features/sns-embed/sns-embed.telegram';
+import {
+  albumBatches,
+  SnsEmbedTelegramHandler,
+} from '../../src/features/sns-embed/sns-embed.telegram';
 import {
   platformLabel,
   snsTelegramView,
@@ -266,5 +269,18 @@ describe('SnsEmbedTelegramHandler', () => {
         inline_keyboard: [[{ text: 'Mở trên Reddit', url: 'https://post' }]],
       },
     });
+  });
+});
+
+describe('albumBatches', () => {
+  const n = (k: number) => Array.from({ length: k }, (_, i) => i);
+  it('17 → 10 + 7, in order', () => {
+    expect(albumBatches(n(17)).map((b) => b.length)).toEqual([10, 7]);
+    expect(albumBatches(n(17)).flat()).toEqual(n(17));
+  });
+  it('a lone last item borrows one (11 → 9 + 2, 21 → 10 + 9 + 2)', () => {
+    expect(albumBatches(n(11)).map((b) => b.length)).toEqual([9, 2]);
+    expect(albumBatches(n(21)).map((b) => b.length)).toEqual([10, 9, 2]);
+    expect(albumBatches(n(21)).flat()).toEqual(n(21));
   });
 });

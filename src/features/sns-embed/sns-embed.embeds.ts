@@ -1,12 +1,22 @@
-import { APIEmbed, Client, TextDisplayBuilder } from 'discord.js';
 import {
-  embedToContainer,
+  Client,
+  ContainerBuilder,
+  SectionBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  TextDisplayBuilder,
+  ThumbnailBuilder,
+} from 'discord.js';
+import {
+  chunk,
   MEDIA_GALLERY_MAX_ITEMS,
+  mediaGallery,
+  renderFields,
   TextBudget,
   V2TopLevelComponent,
 } from '../../shared/components-v2';
-import { IFxEmbed } from './types';
 import { SnsEmbedConstants } from './sns-embed.constants';
+import { IFxEmbed } from './types';
 
 /** At most 4 galleries of 10 items keeps the message well under 40 components. */
 const MAX_MEDIA_ITEMS = MEDIA_GALLERY_MAX_ITEMS * 4;
@@ -18,61 +28,104 @@ export interface FxSnsMessageOptions {
   warning?: string;
 }
 
+/** Escape text that goes inside markdown (keeps names like `*_*` literal). */
+const esc = (s: string) => s.replace(/([\\*_~`|[\]<>#])/g, '\\$1');
+
 /**
- * Builds a components-v2 card for a tweet/TikTok/profile: one container
- * with author, title, text and fields, plus every photo and uploaded video
- * in media galleries (instead of one embed per image).
+ * Masked links only render when their text is plain: Discord shows the raw
+ * `[text](url)` if the text holds a timestamp, mention or markdown link.
+ */
+const maskedLink = (text: string, url?: string) =>
+  url && !/[<>[\]]/.test(text) ? `[${text}](${url})` : text;
+
+/** "**Name** ✅ ([@handle](url))", like the client's own tweet embeds. */
+export function authorLine({ author }: IFxEmbed): string {
+  const name = `**${esc(author.name)}**${author.verified ? ' ✅' : ''}`;
+  if (author.handle)
+    return `${name} (${maskedLink(`@${author.handle}`, author.url)})`;
+  return author.url ? `[${name}](${author.url})` : name;
+}
+
+export function footerLine(data: IFxEmbed): string {
+  return `-# ${[
+    data.platform ?? data.source,
+    data.timestamp ? `<t:${data.timestamp}:R>` : '',
+    `[Link](${data.url})`,
+  ]
+    .filter(Boolean)
+    .join(' · ')}`;
+}
+
+/**
+ * Card for one post: author and text beside the avatar, media gallery,
+ * engagement stats, then platform · time · link. Built directly (not via
+ * embedToContainer) so no text with timestamps ends up inside a link.
  */
 export const FxSnsMessage = (
-  snsEmbedData: IFxEmbed,
-  client?: Client,
+  data: IFxEmbed,
+  _client?: Client,
   { attachmentNames = [], warning }: FxSnsMessageOptions = {},
 ): V2TopLevelComponent[] => {
-  const embed: APIEmbed = {
-    color: snsEmbedData.themeColor,
-    url: snsEmbedData.url,
-    author: {
-      name: snsEmbedData.author.name.slice(
-        0,
-        SnsEmbedConstants.EMBED_AUTHOR_NAME_LIMIT,
-      ),
-      url: snsEmbedData.author.url,
-    },
-    thumbnail: snsEmbedData.thumbnail
-      ? { url: snsEmbedData.thumbnail }
-      : undefined,
-    title: snsEmbedData.title.slice(0, SnsEmbedConstants.EMBED_TITLE_LIMIT),
-    description: snsEmbedData.description.slice(
-      0,
-      SnsEmbedConstants.EMBED_DESCRIPTION_LIMIT,
-    ),
-    timestamp: new Date().toISOString(),
-    footer: {
-      text: `${client?.user?.displayName || 'Mika3K'}・${snsEmbedData.source}`,
-    },
-    fields:
-      snsEmbedData.fields?.map((field) => ({
-        name: field.name.slice(0, SnsEmbedConstants.EMBED_FIELD_NAME_LIMIT),
-        value: field.value.slice(0, SnsEmbedConstants.EMBED_FIELD_VALUE_LIMIT),
-        inline: field.inline,
-      })) || [],
-  };
+  const budget = new TextBudget();
+  const components: V2TopLevelComponent[] = [];
+  if (warning)
+    components.push(new TextDisplayBuilder().setContent(budget.take(warning)));
+
+  const footer = footerLine(data);
+  const stats = data.stats ? `-# ${data.stats}` : '';
+  const reserve = footer.length + stats.length + 2;
+
+  const title = data.title
+    ? `### ${maskedLink(data.title.slice(0, SnsEmbedConstants.EMBED_TITLE_LIMIT), data.url)}`
+    : '';
+  const head = budget.take(
+    [authorLine(data), title, data.description.trim()]
+      .filter(Boolean)
+      .join('\n'),
+    reserve,
+  );
+
+  const container = new ContainerBuilder().setAccentColor(data.themeColor);
+  if (data.thumbnail) {
+    container.addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(head))
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(data.thumbnail)),
+    );
+  } else {
+    container.addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(head),
+    );
+  }
+
+  if (data.fields?.length) {
+    const fields = budget.take(renderFields(data.fields), reserve);
+    if (fields)
+      container
+        .addSeparatorComponents(
+          new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small),
+        )
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(fields));
+  }
 
   const media = [
     ...attachmentNames.map((name) => `attachment://${name}`),
-    ...(snsEmbedData.images ?? []),
+    ...(data.images ?? []),
   ];
   const shown = media.slice(0, MAX_MEDIA_ITEMS);
+  for (const group of chunk(shown, MEDIA_GALLERY_MAX_ITEMS))
+    container.addMediaGalleryComponents(mediaGallery(group));
   const hidden = media.length - shown.length;
-  if (hidden > 0 && embed.footer) {
-    embed.footer.text += ` · +${hidden} more`;
-  }
 
-  const budget = new TextBudget();
-  const components: V2TopLevelComponent[] = [];
-  if (warning) {
-    components.push(new TextDisplayBuilder().setContent(budget.take(warning)));
-  }
-  components.push(embedToContainer(embed, { budget, images: shown }));
+  const tail = [
+    stats,
+    hidden > 0 ? `-# +${hidden} more` : '',
+    budget.take(footer),
+  ]
+    .filter(Boolean)
+    .join('\n');
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(tail));
+
+  components.push(container);
   return components;
 };

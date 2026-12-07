@@ -5,7 +5,10 @@ import { ChannelType, Client, MessageFlags } from 'discord.js';
 import { AppHttpService } from '../../shared/http';
 import { allowsNsfw } from '../sns-embed/sns-embed.nsfw';
 import { PixivConstants } from './pixiv.constants';
-import { PixivIllustMessage } from './pixiv.embeds';
+import { phixivCard, PixivIllustMessage } from './pixiv.embeds';
+import { FxSnsMessage } from '../sns-embed/sns-embed.embeds';
+import { SnsEmbedConstants } from '../sns-embed/sns-embed.constants';
+import type { IFxEmbed } from '../sns-embed/types';
 import type { IPixivAjaxResponse, IPixivIllust, IPixivPage } from './types';
 
 @Injectable()
@@ -41,6 +44,23 @@ export class PixivEvents {
     return { illust: res.body, pages };
   }
 
+  /** Backup source: phixiv's artwork page (see phixivCard). */
+  async fetchPhixiv(id: string): Promise<IFxEmbed | null> {
+    try {
+      const res = await this.httpService.get<string>(
+        PixivConstants.PHIXIV_PAGE(id),
+        {
+          headers: { 'User-Agent': SnsEmbedConstants.BOT_USER_AGENT },
+          responseType: 'text',
+          timeout: 15_000,
+        },
+      );
+      return phixivCard(res.data, id);
+    } catch {
+      return null;
+    }
+  }
+
   @On('messageCreate')
   public async onPixivMessage(
     @Context() [message]: ContextOf<'messageCreate'>,
@@ -63,8 +83,25 @@ export class PixivEvents {
       if ('sendTyping' in message.channel)
         await message.channel.sendTyping().catch(() => {});
 
-      const result = await this.fetchIllust(illustId);
-      if (!result) return;
+      const result = await this.fetchIllust(illustId).catch(() => null);
+      if (!result) {
+        const card = await this.fetchPhixiv(illustId);
+        if (!card) return;
+        const nsfwAllowed = allowsNsfw(message.channel);
+        await message.suppressEmbeds(true).catch(() => {});
+        await message.reply({
+          components: FxSnsMessage(
+            nsfwAllowed ? card : { ...card, images: [] },
+            this.client,
+            {
+              warning: nsfwAllowed ? undefined : SnsEmbedConstants.NSFW_NOTICE,
+            },
+          ),
+          flags: MessageFlags.IsComponentsV2,
+          allowedMentions: { repliedUser: false },
+        });
+        return;
+      }
 
       const hideMedia =
         result.illust.xRestrict !== PixivConstants.PIXIV_SAFE_VALUE &&

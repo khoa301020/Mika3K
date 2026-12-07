@@ -15,6 +15,9 @@ export class PixivConstants {
     `https://www.pixiv.net/ajax/illust/${id}?lang=en`;
   public static readonly PAGES_API = (id: string) =>
     `https://www.pixiv.net/ajax/illust/${id}/pages?lang=en`;
+  /** phixiv still serves artwork pages (its /api/info is gone). */
+  public static readonly PHIXIV_PAGE = (id: string) =>
+    `https://www.phixiv.net/artworks/${id}`;
   public static readonly API_HEADERS = {
     Referer: 'https://www.pixiv.net/',
     'User-Agent':

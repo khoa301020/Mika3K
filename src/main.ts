@@ -107,6 +107,14 @@ async function bootstrap() {
       );
       return Promise.resolve(token ?? '');
     };
+    // Show where the login stalls (gateway URL fetch, identify, ready).
+    client.on('debug', (msg) => {
+      if (!/heartbeat/i.test(msg)) mark(`discord: ${msg.slice(0, 300)}`);
+    });
+    client.rest.on('response', (req, res) => {
+      if (res.status >= 400)
+        mark(`discord REST ${req.method} ${req.path} → ${res.status}`);
+    });
     mark('test env: Discord login runs in the background');
   }
   await app.init();

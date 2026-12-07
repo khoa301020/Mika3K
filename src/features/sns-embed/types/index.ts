@@ -28,6 +28,8 @@ export interface IFxAuthor {
   /** Handle without "@", shown as a link after the name. */
   handle?: string;
   verified?: boolean;
+  /** Where it was posted, shown as "<name> on <context>" (e.g. a subreddit). */
+  context?: { text: string; url?: string };
   icon_url?: string;
 }
 
@@ -35,7 +37,7 @@ export type TEmbedType = 'tweet' | 'user';
 
 /** What a provider needs from the outside world (injected, so tests can fake it). */
 export interface SnsFetcher {
-  json<T = any>(url: string): Promise<T>;
+  json<T = any>(url: string, headers?: Record<string, string>): Promise<T>;
   /** GET as Discordbot so fixer sites answer with their OpenGraph page. */
   html(url: string): Promise<string>;
 }

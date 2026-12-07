@@ -20,8 +20,12 @@ export class SnsEmbedService implements SnsFetcher {
     private readonly client: Client,
   ) {}
 
-  async json<T = any>(url: string): Promise<T> {
+  async json<T = any>(
+    url: string,
+    headers?: Record<string, string>,
+  ): Promise<T> {
     const res = await this.httpService.get<T>(url, {
+      headers,
       timeout: SnsEmbedConstants.FETCH_TIMEOUT_MS,
       validateStatus: (s) => s < 500, // fxtwitter answers 404 with JSON
     });

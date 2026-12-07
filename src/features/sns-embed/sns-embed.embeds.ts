@@ -43,7 +43,10 @@ export function authorLine({ author }: IFxEmbed): string {
   const name = `**${esc(author.name)}**${author.verified ? ' ✅' : ''}`;
   if (author.handle)
     return `${name} (${maskedLink(`@${author.handle}`, author.url)})`;
-  return author.url ? `[${name}](${author.url})` : name;
+  const linked = author.url ? `[${name}](${author.url})` : name;
+  return author.context
+    ? `${linked} on ${maskedLink(author.context.text, author.context.url)}`
+    : linked;
 }
 
 export function footerLine(data: IFxEmbed): string {

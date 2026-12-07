@@ -311,3 +311,35 @@ describe('album retry', () => {
     ).toBe(false);
   });
 });
+
+describe('videos over 20 MB', () => {
+  it('leave the media and become a "▶️ Video" button', async () => {
+    const sns = {
+      checkVideoSize: jest.fn((u: string) =>
+        Promise.resolve(u.includes('big') ? 400e6 : 5e6),
+      ),
+    };
+    const handler = new SnsEmbedTelegramHandler(
+      {} as any,
+      sns as any,
+      {} as any,
+    );
+    const v = await handler.fitVideos({
+      text: 't',
+      media: [
+        { type: 'video', url: 'https://v/big.mp4' },
+        { type: 'photo', url: 'https://i/1.jpg' },
+      ],
+      spoiler: false,
+      url: 'https://post',
+      keyboard: [[{ text: 'Mở trên X', url: 'https://post' }]],
+    });
+    expect(v.media).toEqual([{ type: 'photo', url: 'https://i/1.jpg' }]);
+    expect(v.keyboard).toEqual([
+      [
+        { text: 'Mở trên X', url: 'https://post' },
+        { text: '▶️ Video', url: 'https://v/big.mp4' },
+      ],
+    ]);
+  });
+});

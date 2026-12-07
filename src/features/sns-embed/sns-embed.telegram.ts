@@ -29,6 +29,8 @@ export function albumBatches<T>(items: T[], size = TG_MEDIA_GROUP_MAX): T[][] {
 /** Every platform the Discord side handles, pixiv included. */
 const TELEGRAM_PROVIDERS = [...SNS_PROVIDERS, PixivProvider];
 
+/** Bot API cap for media sent by URL. */
+const TG_URL_VIDEO_MAX_BYTES = 20 * 1024 * 1024;
 const ALBUM_ATTEMPTS = 3;
 const ALBUM_RETRY_DELAY_S = 3;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -68,7 +70,7 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
       for (const [i, link] of links.entries()) {
         const data = await this.sns.resolve(link);
         if (!data) continue;
-        const view = snsTelegramView(data);
+        const view = await this.fitVideos(snsTelegramView(data));
         if (!blur) view.spoiler = false;
         await this.send(ctx, ctx.message.message_id, view, i);
       }
@@ -84,6 +86,35 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
       0,
       SnsEmbedConstants.MAX_LINKS_PER_MESSAGE,
     );
+  }
+
+  /**
+   * Telegram fetches a video URL only up to 20 MB, and hangs a long time on
+   * bigger ones before failing. Videos over that (or of unknown size) leave
+   * the media and get a "▶️ Video" link button instead.
+   */
+  async fitVideos(view: SnsTelegramView): Promise<SnsTelegramView> {
+    const videos = view.media.filter((m) => m.type === 'video');
+    if (!videos.length) return view;
+    const sizes = await Promise.all(
+      videos.map((v) => this.sns.checkVideoSize(v.url)),
+    );
+    const tooBig = videos.filter((_, i) => sizes[i] > TG_URL_VIDEO_MAX_BYTES);
+    if (!tooBig.length) return view;
+    return {
+      ...view,
+      media: view.media.filter((m) => !tooBig.includes(m)),
+      keyboard: [
+        ...view.keyboard.slice(0, -1),
+        [
+          ...view.keyboard[view.keyboard.length - 1],
+          ...tooBig.slice(0, 2).map((v, i) => ({
+            text: tooBig.length > 1 ? `▶️ Video ${i + 1}` : '▶️ Video',
+            url: v.url,
+          })),
+        ],
+      ],
+    };
   }
 
   /** Buttons under the card; "Xem album" sits next to "Mở trên …". */
@@ -191,7 +222,7 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
     await ctx.answerCallbackQuery().catch(() => undefined);
     const data = await this.sns.resolve(link);
     if (!data) return;
-    const view = snsTelegramView(data);
+    const view = await this.fitVideos(snsTelegramView(data));
     const spoiler =
       view.spoiler && (await this.settings.nsfwBlur(String(card.chat.id)));
     const items = view.media.map((m) =>

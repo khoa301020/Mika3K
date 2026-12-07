@@ -1,6 +1,11 @@
 import type { SnsProvider } from '../sns-embed/types';
 import { PixivConstants } from './pixiv.constants';
-import { phixivCard, pixivCard, pixivImageUrls } from './pixiv.embeds';
+import {
+  phixivCard,
+  phixivPageUrls,
+  pixivCard,
+  pixivImageUrls,
+} from './pixiv.embeds';
 import type { IPixivAjaxResponse, IPixivIllust, IPixivPage } from './types';
 
 /**
@@ -29,10 +34,14 @@ export const PixivProvider: SnsProvider = {
             .catch(() => null);
           if (p && !p.error && Array.isArray(p.body)) pages = p.body;
         }
-        return {
-          ...pixivCard(res.body),
-          images: pixivImageUrls(res.body, pages),
-        };
+        let images = pixivImageUrls(res.body, pages);
+        // Login-only (R-18) works: the API hides the images, phixiv has them.
+        if (!images.length)
+          images = phixivPageUrls(
+            await fetcher.html(PixivConstants.PHIXIV_PAGE(id)).catch(() => ''),
+            res.body.pageCount,
+          );
+        return { ...pixivCard(res.body), images };
       }
     } catch {
       // fall through to phixiv

@@ -24,6 +24,20 @@ export function pixivImageUrls(
   return urls.filter((u): u is string => Boolean(u)).map(toPixivProxy);
 }
 
+/**
+ * Every page of a work from its phixiv page: og:image is page 1
+ * (`..._p0_master1200.jpg`); the others differ only in the page number.
+ * Used for login-only (R-18) works, whose image URLs pixiv's API hides.
+ */
+export function phixivPageUrls(html: string, pageCount: number): string[] {
+  const [first] = parseOgMeta(html).images;
+  if (!first) return [];
+  if (!first.includes('_p0_')) return [first];
+  return Array.from({ length: Math.max(1, pageCount) }, (_, i) =>
+    first.replace('_p0_', `_p${i}_`),
+  );
+}
+
 /** pixiv captions are HTML (<br />, links, entities): plain text. */
 export function captionText(html?: string): string {
   return (html ?? '')
@@ -83,12 +97,19 @@ export function pixivCard(illust: IPixivIllust): IFxEmbed {
 export const PixivIllustMessage = (
   illust: IPixivIllust,
   pages: IPixivPage[],
-  { client, hideMedia = false }: { client?: Client; hideMedia?: boolean } = {},
+  {
+    client,
+    hideMedia = false,
+    images: given,
+  }: { client?: Client; hideMedia?: boolean; images?: string[] } = {},
 ): V2TopLevelComponent[] => {
   const card = pixivCard(illust);
   const images = hideMedia
     ? []
-    : pixivImageUrls(illust, pages).slice(0, MEDIA_GALLERY_MAX_ITEMS);
+    : (given ?? pixivImageUrls(illust, pages)).slice(
+        0,
+        MEDIA_GALLERY_MAX_ITEMS,
+      );
   return FxSnsMessage({ ...card, images }, client, {
     warning: hideMedia
       ? '🔞 NSFW work: images are only shown in NSFW channels.'

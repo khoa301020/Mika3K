@@ -133,13 +133,20 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
       {
         'https://tnktok.com/@scout2015/video/6718335390845095173':
           'tnktok.html',
+        'https://tnktok.com/api/v1/statuses/6718335390845095173':
+          'tnktok-status.json',
       },
     );
     expect(data).toMatchObject({
       author: { name: 'Scout, Suki & Stella', handle: 'scout2015' },
       videos: ['https://tnktok.com/generate/video/6718335390845095173.mp4'],
       themeColor: 0xff0050,
+      // from the Mastodon-style status API
+      stats: '❤️ 35.3K · 💬 5.7K · 🔁 1.5K',
+      timestamp: 1564234358,
+      thumbnail: 'https://tnktok.com/generate/pfp/53279706535428096',
     });
+    expect(data!.author.verified).toBe(true); // "☑️" in display_name
     const short = await resolve('https://vm.tiktok.com/ZMabc123/', {
       'https://tnktok.com/t/ZMabc123': 'tnktok.html',
     });
@@ -208,13 +215,31 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
       'https://bsky.app/profile/bsky.app/post/3lgu4lg6j2k2v',
       {
         'https://fxbsky.app/profile/bsky.app/post/3lgu4lg6j2k2v': 'fxbsky.html',
+        'https://fxbsky.app/api/v1/statuses/66086667665511062056110658095410542166686607666766011810246900151566':
+          'fxbsky-status.json',
       },
     );
     expect(data).toMatchObject({
       author: { name: 'Bluesky', handle: 'bsky.app' },
       description: 'this is how it feels to reach 30 MILLION users!!!',
       themeColor: 0x6363ff,
+      stats: '💬 4.0K · 🔁 15.9K · ❤️ 210.6K',
+      timestamp: 1738124455,
     });
+    // The page has no og:image; the API supplies the post's picture.
+    expect(data!.images).toHaveLength(1);
+    expect(data!.thumbnail).toContain('cdn.bsky.app/img/avatar');
+  });
+
+  it('Bluesky falls back to oEmbed stats when the API fails', async () => {
+    const [link] = findSnsLinks(
+      'https://bsky.app/profile/bsky.app/post/3lgu4lg6j2k2v',
+    );
+    const data = await link.provider.resolve(link.url, {
+      json: () => Promise.reject(new Error('down')),
+      html: () => Promise.resolve(fixture('fxbsky.html')),
+    });
+    expect(data!.stats).toBe('💬 4.0K · 🔁 15.9K · ❤️ 210.6K');
   });
 
   it('Bilibili via fxbilibili keeps the user link, not the fixer one', async () => {
@@ -251,7 +276,10 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
       'https://hoyo.studiobutter.io.vn/article/35036093': 'fxhoyo.html',
     });
     expect(data).toMatchObject({
-      author: { name: 'Honkai: Star Rail' },
+      author: {
+        name: 'TAGLIATELLE <3',
+        url: 'https://www.hoyolab.com/accountCenter/postList?id=378663803',
+      },
       platform: 'HoYoLAB · Honkai: Star Rail',
       timestamp: 1731997551,
       title: "THE DADDY'S HOME",

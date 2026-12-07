@@ -15,7 +15,11 @@ export const HoyolabProvider = ogProvider({
   map: (og, embed) => ({
     ...embed,
     platform: og.siteName ?? 'HoYoLAB',
-    author: { name: og.siteName?.split(' · ')[1] ?? 'HoYoLAB', url: embed.url },
+    // The oEmbed link names the real poster; site_name only has the game.
+    author: {
+      name: og.oembed.author_name ?? og.siteName?.split(' · ')[1] ?? 'HoYoLAB',
+      url: og.oembed.author_url ?? embed.url,
+    },
     timestamp: og.pubDate ? dayjs(og.pubDate).unix() : undefined,
   }),
 });

@@ -65,6 +65,16 @@ describe('pixiv (ajax API)', () => {
     expect(out.match(/pximg\.jackli\.dev/g)).toHaveLength(3);
   });
 
+  it('stats and footer use the shared card, not embed fields', () => {
+    const out = json(PixivIllustMessage(illustRes.body, pagesRes.body));
+    expect(out).toContain('-# 👁️ 30.6K · ❤️ 4.4K · 🔖 5.4K · 💬 22 · 🖼️ 3');
+    expect(out).toContain('([@iro2019](https://www.pixiv.net/users/19517828))');
+    expect(out).toContain(
+      '-# Pixiv · <t:1796310000:R> · [Link](https://www.pixiv.net/artworks/152804742)',
+    );
+    expect(out).not.toContain('Views');
+  });
+
   it('R-18 work: hides images when asked and says why', () => {
     const r18 = { ...illustRes.body, xRestrict: 1 };
     const out = json(

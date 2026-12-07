@@ -20,6 +20,7 @@ const base = ogProvider({
   regex:
     /https?:\/\/(?:(?:www\.|m\.)?tiktok\.com\/(?:@[\w.-]+\/(?:video|photo)\/\d+|t\/\w+)|(?:vm|vt)\.tiktok\.com\/\w+)/i,
   toFixUrl: toTnktokUrl,
+  mastodonApi: true,
   map: (og, embed) => ({
     ...embed,
     author: {

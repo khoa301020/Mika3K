@@ -1,4 +1,5 @@
-import { SnsProvider } from '../types';
+import { IFxEmbed, SnsProvider } from '../types';
+import { formatNumber } from './twitter.provider';
 import { ogProvider, parseOgMeta, splitNameHandle } from './og';
 import { embedezProvider, firstOf } from './fallback';
 
@@ -60,9 +61,54 @@ const Tnktok: SnsProvider = {
   },
 };
 
-/** fxTikTok (tnktok), then EmbedEZ (tiktokez). */
+/**
+ * TikWM (tikwm.com) JSON API: fetches from TikTok's Asian region, so it
+ * also gets videos fxTikTok reports as unavailable (region-restricted).
+ */
+export function tikwmToEmbed(d: any, url: string): IFxEmbed {
+  const images: string[] = d.images ?? [];
+  return {
+    source: 'tiktok',
+    platform: 'TikTok',
+    url,
+    title: '',
+    description: d.title ?? '',
+    themeColor: 0xff0050,
+    author: {
+      name: d.author?.nickname || d.author?.unique_id || 'TikTok',
+      handle: d.author?.unique_id,
+      url: d.author?.unique_id
+        ? `https://www.tiktok.com/@${d.author.unique_id}`
+        : url,
+    },
+    thumbnail: d.author?.avatar,
+    stats: [
+      `❤️ ${formatNumber(d.digg_count ?? 0)}`,
+      `💬 ${formatNumber(d.comment_count ?? 0)}`,
+      `🔁 ${formatNumber(d.share_count ?? 0)}`,
+    ].join(' · '),
+    timestamp: d.create_time,
+    images,
+    videos: !images.length && d.play ? [d.play] : [],
+    videoThumbs: !images.length && d.play ? [d.cover ?? ''] : [],
+  };
+}
+
+export const TikWm: SnsProvider = {
+  name: 'TikTok',
+  regex: base.regex,
+  async resolve(url, fetcher) {
+    const res = await fetcher.json(
+      `https://www.tikwm.com/api/?url=${encodeURIComponent(url)}`,
+    );
+    return res?.code === 0 && res.data?.id ? tikwmToEmbed(res.data, url) : null;
+  },
+};
+
+/** fxTikTok (tnktok), then TikWM, then EmbedEZ (tiktokez). */
 export const TiktokProvider = firstOf(
   Tnktok,
+  TikWm,
   embedezProvider(
     'TikTok',
     0xff0050,

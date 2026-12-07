@@ -7,6 +7,10 @@ import {
   SNS_PROVIDERS,
 } from '../../src/features/sns-embed/providers';
 import { firstOf } from '../../src/features/sns-embed/providers/fallback';
+import {
+  tikwmToEmbed,
+  TiktokProvider,
+} from '../../src/features/sns-embed/providers/tiktok.provider';
 import { allowsNsfw } from '../../src/features/sns-embed/sns-embed.nsfw';
 import { SnsEmbedService } from '../../src/features/sns-embed/sns-embed.service';
 import { SnsEmbedConstants } from '../../src/features/sns-embed/sns-embed.constants';
@@ -567,5 +571,51 @@ describe('NSFW guard', () => {
     expect(allowsNsfw(thread(false))).toBe(false);
     expect(allowsNsfw({ type: ChannelType.DM } as any)).toBe(true);
     expect(allowsNsfw(null)).toBe(false);
+  });
+});
+
+describe('TikWM (TikTok backup for region-restricted videos)', () => {
+  const load = (n: string) =>
+    JSON.parse(
+      readFileSync(join(__dirname, '../fixtures/sns-embed', n), 'utf8'),
+    ).data;
+
+  it('video: author, text, stats, video with cover', () => {
+    const e = tikwmToEmbed(
+      load('tikwm-video.json'),
+      'https://www.tiktok.com/@bevietnamese1/video/7716114232126835988',
+    );
+    expect(e.author).toMatchObject({
+      name: 'Be Vietnamese',
+      handle: 'bevietnamese1',
+    });
+    expect(e.description).toContain('Lần tới đi du lịch');
+    expect(e.stats).toMatch(/^❤️ [\d.]+K · 💬 [\d.]+K · 🔁 [\d.]+K$/);
+    expect(e.videos).toHaveLength(1);
+    expect(e.videoThumbs![0]).toContain('tiktokcdn');
+    expect(e.images).toEqual([]);
+  });
+
+  it('photo carousel: every image, no video', () => {
+    const e = tikwmToEmbed(
+      load('tikwm-photo.json'),
+      'https://www.tiktok.com/@bootygangster690/photo/7335753580093164833',
+    );
+    expect(e.images!.length).toBeGreaterThan(1);
+    expect(e.videos).toEqual([]);
+  });
+
+  it('chain: fxTikTok fails → TikWM answers', async () => {
+    const data = await TiktokProvider.resolve(
+      'https://www.tiktok.com/@bevietnamese1/video/7716114232126835988',
+      {
+        html: () => Promise.reject(new Error('404')),
+        json: (u: string) =>
+          u.includes('tikwm')
+            ? Promise.resolve({ code: 0, data: load('tikwm-video.json') })
+            : Promise.reject(new Error('404')),
+      } as any,
+    );
+    expect(data?.author.handle).toBe('bevietnamese1');
   });
 });

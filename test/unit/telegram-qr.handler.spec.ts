@@ -1,3 +1,4 @@
+import { stripCodes } from '../../src/features/delivery-tracker/delivery-tracker.service';
 import { DeliveryProvider } from '../../src/features/delivery-tracker/delivery-tracker.types';
 import { TelegramQrHandler } from '../../src/features/delivery-tracker/telegram/telegram-qr.handler';
 
@@ -32,5 +33,16 @@ describe('TelegramQrHandler.findCodes', () => {
       { code, remark: 'Áo' },
       { code: other, remark: 'Quần' },
     ]);
+  });
+});
+
+describe('stripCodes', () => {
+  it('removes the tracker code from a remark', () => {
+    expect(
+      stripCodes('SPXVN06143202535C 2kg đường', ['SPXVN06143202535C']),
+    ).toBe('2kg đường');
+    expect(stripCodes('Mật ong - spxvn061 ', ['SPXVN061'])).toBe('Mật ong');
+    expect(stripCodes('VN999', ['SPXVN1', 'VN999'])).toBe('');
+    expect(stripCodes('Áo khoác', ['SPXVN1', undefined])).toBe('Áo khoác');
   });
 });

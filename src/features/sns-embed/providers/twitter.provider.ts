@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { IFxEmbed, SnsProvider } from '../types';
+import { firstOf } from './fallback';
 
 export const TWITTER_LOGO =
   'https://abs.twimg.com/responsive-web/client-web/icon-ios.77d25eba.png';
@@ -29,10 +30,8 @@ export function formatNumber(num: number): string {
   return num.toString();
 }
 
-const relative = (unix: number) => `<t:${unix}:R>`;
-
 /** FxEmbed JSON API (api.fxtwitter.com): tweets and profiles. */
-export const TwitterProvider: SnsProvider = {
+const FxTwitter: SnsProvider = {
   name: 'Twitter',
   regex:
     /https?:\/\/(?:www\.|mobile\.)?(?:twitter|x|fxtwitter|vxtwitter|fixupx|fixvx)\.com\/(\w{1,15})(?:\/status\/(\d+))?/i,
@@ -46,6 +45,59 @@ export const TwitterProvider: SnsProvider = {
     return res?.user ? userToEmbed(res.user) : null;
   },
 };
+
+/** BetterTwitFix JSON API (api.vxtwitter.com): tweets only. */
+const VxTwitter: SnsProvider = {
+  name: 'Twitter',
+  regex: FxTwitter.regex,
+  async resolve(url, fetcher) {
+    const [, user, tweetId] = url.match(this.regex) ?? [];
+    if (!user || !tweetId) return null;
+    const res = await fetcher.json(
+      `https://api.vxtwitter.com/${user}/status/${tweetId}`,
+    );
+    return res?.tweetID ? vxTweetToEmbed(res) : null;
+  },
+};
+
+/** FxEmbed first (richer, has profiles), then BetterTwitFix. */
+export const TwitterProvider = firstOf(FxTwitter, VxTwitter);
+
+export function vxTweetToEmbed(data: any): IFxEmbed {
+  const media: any[] = data.media_extended ?? [];
+  const profile = `https://x.com/${data.user_screen_name}`;
+  let description = data.text ?? '';
+  if (data.qrtURL)
+    description += `
+
+> **[Quoting](${data.qrtURL})**`;
+  return {
+    source: 'twitter',
+    platform: '𝕏',
+    url: (data.tweetURL ?? '').replace('://twitter.com', '://x.com'),
+    title: '',
+    description,
+    author: {
+      name: data.user_name,
+      handle: data.user_screen_name,
+      url: profile,
+    },
+    thumbnail: data.user_profile_image_url || TWITTER_LOGO,
+    stats: [
+      `💬 ${formatNumber(data.replies ?? 0)}`,
+      `🔁 ${formatNumber(data.retweets ?? 0)}`,
+      `❤️ ${formatNumber(data.likes ?? 0)}`,
+    ].join(' · '),
+    timestamp: data.date_epoch,
+    images: media.filter((m) => m.type === 'image').map((m) => m.url),
+    videos: media
+      .filter((m) => m.type === 'video' || m.type === 'gif')
+      .map((m) => m.url),
+    themeColor: TWITTER_COLOR,
+    icon: TWITTER_LOGO,
+    nsfw: data.possibly_sensitive === true,
+  };
+}
 
 export function tweetToEmbed(data: any): IFxEmbed {
   let description = '';
@@ -66,18 +118,22 @@ export function tweetToEmbed(data: any): IFxEmbed {
   return {
     source: 'twitter',
     url: data.url,
-    title: [
+    title: '',
+    stats: [
       `💬 ${formatNumber(data.replies ?? 0)}`,
       `🔁 ${formatNumber(data.retweets ?? 0)}`,
       `❤️ ${formatNumber(data.likes ?? 0)}`,
       data.views ? `👁️ ${formatNumber(data.views)}` : '',
-      `🕑 ${relative(data.created_timestamp)}`,
     ]
       .filter(Boolean)
-      .join('   '),
+      .join(' · '),
+    timestamp: data.created_timestamp,
+    platform: '𝕏',
     author: {
-      name: `${data.author.name} (@${data.author.screen_name})${data.author.verification?.verified ? ' ✅' : ''}`,
+      name: data.author.name,
+      handle: data.author.screen_name,
       url: data.author.url,
+      verified: Boolean(data.author.verification?.verified),
     },
     thumbnail: data.author.avatar_url || TWITTER_LOGO,
     description,
@@ -95,12 +151,16 @@ export function userToEmbed(data: any): IFxEmbed {
   return {
     source: 'twitter',
     url: data.url,
-    title: `${data.name}   🕑 ${relative(dayjs(data.joined).unix())}`,
+    title: '',
+    platform: '𝕏',
+    stats: `📅 Joined <t:${dayjs(data.joined).unix()}:D>`,
     thumbnail: data.avatar_url || TWITTER_LOGO,
     images: data.banner_url ? [data.banner_url] : [],
     author: {
-      name: `@${data.screen_name}${data.verification?.verified ? ' ✅' : ''}${data.protected ? ' 🔒' : ''}`,
+      name: `${data.name}${data.protected ? ' 🔒' : ''}`,
+      handle: data.screen_name,
       url: data.url,
+      verified: Boolean(data.verification?.verified),
     },
     description:
       (data.description ?? '') +

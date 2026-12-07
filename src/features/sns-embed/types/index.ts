@@ -12,6 +12,12 @@ export interface IFxEmbed {
   videos?: string[];
   fields?: EmbedField[];
   icon?: string;
+  /** Engagement line under the media, e.g. "💬 4 · 🔁 481 · ❤️ 759". */
+  stats?: string;
+  /** When the post was made (unix seconds). */
+  timestamp?: number;
+  /** Platform label in the footer, e.g. "𝕏". Defaults to the source. */
+  platform?: string;
   /** Post flagged NSFW by its platform: media is hidden outside NSFW channels. */
   nsfw?: boolean;
 }
@@ -19,6 +25,11 @@ export interface IFxEmbed {
 export interface IFxAuthor {
   name: string;
   url: string;
+  /** Handle without "@", shown as a link after the name. */
+  handle?: string;
+  verified?: boolean;
+  /** Where it was posted, shown as "<name> on <context>" (e.g. a subreddit). */
+  context?: { text: string; url?: string };
   icon_url?: string;
 }
 
@@ -26,7 +37,7 @@ export type TEmbedType = 'tweet' | 'user';
 
 /** What a provider needs from the outside world (injected, so tests can fake it). */
 export interface SnsFetcher {
-  json<T = any>(url: string): Promise<T>;
+  json<T = any>(url: string, headers?: Record<string, string>): Promise<T>;
   /** GET as Discordbot so fixer sites answer with their OpenGraph page. */
   html(url: string): Promise<string>;
 }

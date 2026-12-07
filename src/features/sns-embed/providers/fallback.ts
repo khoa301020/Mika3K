@@ -1,0 +1,57 @@
+import { Logger } from '@nestjs/common';
+import { SnsProvider } from '../types';
+import { ogProvider, splitNameHandle, swapHost } from './og';
+
+const logger = new Logger('SnsFallback');
+
+/**
+ * Try each backend in order; the first non-null result wins. A backend that
+ * throws or finds nothing hands over to the next one. Name and regex come
+ * from the first (primary) backend.
+ */
+export function firstOf(...backends: SnsProvider[]): SnsProvider {
+  const [primary] = backends;
+  return {
+    name: primary.name,
+    regex: primary.regex,
+    async resolve(url, fetcher) {
+      for (const [i, backend] of backends.entries()) {
+        try {
+          const data = await backend.resolve(url, fetcher);
+          if (data) return data;
+        } catch (err) {
+          logger.debug(
+            `${primary.name} backend #${i + 1} failed: ${(err as Error).message}`,
+          );
+        }
+      }
+      return null;
+    },
+  };
+}
+
+/**
+ * EmbedEZ (embedez.com family: tiktokez, redditez, bilibiliez, ...): one
+ * service for many platforms, used as the last resort. og:title is
+ * "Name (@handle)" and og:url points at embedez, so keep the user's link.
+ */
+export const embedezProvider = (
+  name: string,
+  color: number,
+  regex: RegExp,
+  from: RegExp,
+  host: string,
+) =>
+  ogProvider({
+    name,
+    color,
+    regex,
+    toFixUrl: swapHost(from, host),
+    map: (og, embed, url) => ({
+      ...embed,
+      url,
+      author: { ...splitNameHandle(og.title ?? name), url },
+      title: '',
+      themeColor: color,
+    }),
+  });

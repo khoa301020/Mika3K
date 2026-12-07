@@ -72,6 +72,8 @@ export class TelegramQrHandler implements OnModuleInit {
       this.onMessage(ctx, next),
     );
     this.telegram.use(c);
+    // Strangers' SPX codes in groups wait for owner approval, then get handled.
+    this.telegram.addTrigger((text) => this.findCodes(text).length > 0);
   }
 
   /**

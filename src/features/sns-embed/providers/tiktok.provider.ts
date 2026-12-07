@@ -1,5 +1,6 @@
 import { SnsProvider } from '../types';
-import { ogProvider, parseOgMeta } from './og';
+import { ogProvider, parseOgMeta, splitNameHandle } from './og';
+import { embedezProvider, firstOf } from './fallback';
 
 /** fxTikTok puts at most this many slideshow images on one page (?page=n). */
 export const TNKTOK_IMAGES_PER_PAGE = 4;
@@ -20,9 +21,13 @@ const base = ogProvider({
   regex:
     /https?:\/\/(?:(?:www\.|m\.)?tiktok\.com\/(?:@[\w.-]+\/(?:video|photo)\/\d+|t\/\w+)|(?:vm|vt)\.tiktok\.com\/\w+)/i,
   toFixUrl: toTnktokUrl,
+  mastodonApi: true,
   map: (og, embed) => ({
     ...embed,
-    author: { ...embed.author, name: og.title ?? 'TikTok' },
+    author: {
+      ...embed.author,
+      ...splitNameHandle(og.title ?? 'TikTok'),
+    },
     title: '',
   }),
 });
@@ -32,7 +37,7 @@ const base = ogProvider({
  * a JS challenge, so this reads the OpenGraph page it serves to Discordbot.
  * Photo carousels come 4 images per page, so later pages are fetched too.
  */
-export const TiktokProvider: SnsProvider = {
+const Tnktok: SnsProvider = {
   ...base,
   async resolve(url, fetcher) {
     const embed = await base.resolve(url, fetcher);
@@ -54,3 +59,15 @@ export const TiktokProvider: SnsProvider = {
     return embed;
   },
 };
+
+/** fxTikTok (tnktok), then EmbedEZ (tiktokez). */
+export const TiktokProvider = firstOf(
+  Tnktok,
+  embedezProvider(
+    'TikTok',
+    0xff0050,
+    base.regex,
+    /(?:www\.|m\.|vm\.|vt\.)?tiktok\.com/i,
+    'tiktokez.com',
+  ),
+);

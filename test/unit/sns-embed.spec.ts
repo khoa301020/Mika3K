@@ -6,10 +6,15 @@ import {
   parseOgMeta,
   SNS_PROVIDERS,
 } from '../../src/features/sns-embed/providers';
+import { firstOf } from '../../src/features/sns-embed/providers/fallback';
 import { allowsNsfw } from '../../src/features/sns-embed/sns-embed.nsfw';
 import { SnsEmbedService } from '../../src/features/sns-embed/sns-embed.service';
 import { SnsEmbedConstants } from '../../src/features/sns-embed/sns-embed.constants';
 import { SnsFetcher } from '../../src/features/sns-embed/types';
+import {
+  authorLine,
+  FxSnsMessage,
+} from '../../src/features/sns-embed/sns-embed.embeds';
 
 const fixture = (name: string) =>
   readFileSync(join(__dirname, '../fixtures/sns-embed', name), 'utf8');
@@ -87,7 +92,13 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
       videos: [],
       nsfw: false,
     });
-    expect(data!.author.name).toBe('Barack Obama (@BarackObama) ✅');
+    expect(data!.author).toMatchObject({
+      name: 'Barack Obama',
+      handle: 'BarackObama',
+      verified: true,
+    });
+    expect(data!.stats).toBe('💬 58.1K · 🔁 1.2M · ❤️ 3.4M');
+    expect(data!.timestamp).toBe(1502582769);
   });
 
   it('Twitter text tweet, profile, and a reserved path', async () => {
@@ -98,7 +109,7 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
     const user = await resolve('https://x.com/jack', {
       'https://api.fxtwitter.com/jack': 'fxtwitter-user.json',
     });
-    expect(user.data!.author.name).toContain('@jack');
+    expect(user.data!.author.handle).toBe('jack');
     expect(user.data!.fields?.find((f) => f.name === 'Followers')?.value).toBe(
       '12425126',
     );
@@ -123,13 +134,20 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
       {
         'https://tnktok.com/@scout2015/video/6718335390845095173':
           'tnktok.html',
+        'https://tnktok.com/api/v1/statuses/6718335390845095173':
+          'tnktok-status.json',
       },
     );
     expect(data).toMatchObject({
-      author: { name: 'Scout, Suki & Stella (@scout2015)' },
+      author: { name: 'Scout, Suki & Stella', handle: 'scout2015' },
       videos: ['https://tnktok.com/generate/video/6718335390845095173.mp4'],
       themeColor: 0xff0050,
+      // from the Mastodon-style status API
+      stats: '❤️ 35.3K · 💬 5.7K · 🔁 1.5K',
+      timestamp: 1564234358,
+      thumbnail: 'https://tnktok.com/generate/pfp/53279706535428096',
     });
+    expect(data!.author.verified).toBe(true); // "☑️" in display_name
     const short = await resolve('https://vm.tiktok.com/ZMabc123/', {
       'https://tnktok.com/t/ZMabc123': 'tnktok.html',
     });
@@ -177,7 +195,40 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
     expect(data!.images![9]).toContain('index=9');
   });
 
-  it('Reddit via vxReddit', async () => {
+  it('Reddit text post: title and body', async () => {
+    const { data } = await resolve(
+      'https://www.reddit.com/r/AskHistorians/comments/1yetk3v/x/',
+      {
+        'https://vxreddit.com/r/AskHistorians/comments/1yetk3v/x/':
+          'vxreddit-text.html',
+      },
+    );
+    expect(authorLine(data!)).toBe(
+      '[**u/Spam4119**](https://www.reddit.com/user/Spam4119) on [r/AskHistorians](https://www.reddit.com/r/AskHistorians)',
+    );
+    expect(data!.title).toMatch(
+      /^What is with the motif of an "Organ Grinder"\?/,
+    );
+    expect(data!.description).toMatch(/^What was this organ instrument/);
+    expect(data!.stats).toBe('⬆️ 26 · 💬 2');
+  });
+
+  it('Reddit image post: picture in the gallery', async () => {
+    const { data } = await resolve(
+      'https://www.reddit.com/r/pics/comments/1yeukna/x/',
+      {
+        'https://vxreddit.com/r/pics/comments/1yeukna/x/':
+          'vxreddit-image.html',
+      },
+    );
+    expect(data).toMatchObject({
+      title: 'Roof in nyc.',
+      description: '',
+      images: ['https://i.redd.it/yo9pokepk26i1.jpeg'],
+    });
+  });
+
+  it('Reddit via vxReddit (placeholder og:title)', async () => {
     const { data } = await resolve(
       'https://old.reddit.com/r/pics/comments/92dd8/test_post_please_ignore/',
       {
@@ -186,9 +237,13 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
       },
     );
     expect(data).toMatchObject({
-      author: { name: 'u/qgyh2 on r/pics' },
-      title: '⬆️ 21873 | 💬 2134',
-      description: 'test post please ignore',
+      author: {
+        name: 'u/qgyh2',
+        url: 'https://www.reddit.com/user/qgyh2',
+        context: { text: 'r/pics', url: 'https://www.reddit.com/r/pics' },
+      },
+      title: 'test post please ignore',
+      stats: '⬆️ 21864 · 💬 2134',
       url: 'https://www.reddit.com/comments/92dd8',
     });
   });
@@ -198,13 +253,31 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
       'https://bsky.app/profile/bsky.app/post/3lgu4lg6j2k2v',
       {
         'https://fxbsky.app/profile/bsky.app/post/3lgu4lg6j2k2v': 'fxbsky.html',
+        'https://fxbsky.app/api/v1/statuses/66086667665511062056110658095410542166686607666766011810246900151566':
+          'fxbsky-status.json',
       },
     );
     expect(data).toMatchObject({
-      author: { name: 'Bluesky (@bsky.app)' },
+      author: { name: 'Bluesky', handle: 'bsky.app' },
       description: 'this is how it feels to reach 30 MILLION users!!!',
       themeColor: 0x6363ff,
+      stats: '💬 4.0K · 🔁 15.9K · ❤️ 210.6K',
+      timestamp: 1738124455,
     });
+    // The page has no og:image; the API supplies the post's picture.
+    expect(data!.images).toHaveLength(1);
+    expect(data!.thumbnail).toContain('cdn.bsky.app/img/avatar');
+  });
+
+  it('Bluesky falls back to oEmbed stats when the API fails', async () => {
+    const [link] = findSnsLinks(
+      'https://bsky.app/profile/bsky.app/post/3lgu4lg6j2k2v',
+    );
+    const data = await link.provider.resolve(link.url, {
+      json: () => Promise.reject(new Error('down')),
+      html: () => Promise.resolve(fixture('fxbsky.html')),
+    });
+    expect(data!.stats).toBe('💬 4.0K · 🔁 15.9K · ❤️ 210.6K');
   });
 
   it('Bilibili via fxbilibili keeps the user link, not the fixer one', async () => {
@@ -221,7 +294,23 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
     });
   });
 
-  it('Threads via FixThreads', async () => {
+  it('Threads via fzthreads: real name, avatar, time, stats', async () => {
+    const { data } = await resolve(
+      'https://www.threads.net/@zuck/post/C2QBoRaRmR1',
+      { 'https://fzthreads.com/@zuck/post/C2QBoRaRmR1': 'fzthreads.html' },
+    );
+    expect(data).toMatchObject({
+      author: { name: 'Mark Zuckerberg', handle: 'zuck' },
+      description: 'Some updates on our AI efforts',
+      stats: '❤️ 12,294 · 💬 2,109 · 🔄 651 · ✈️ 0',
+      timestamp: 1705599813,
+    });
+    expect(data!.thumbnail).toContain('cdninstagram.com');
+    expect(data!.videos).toHaveLength(1);
+  });
+
+  // fzthreads has no route here, so this also covers the fallback.
+  it('Threads falls back to FixThreads', async () => {
     const { data } = await resolve(
       'https://www.threads.com/@zuck/post/C2QBoRaRmR1',
       {
@@ -229,8 +318,9 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
           'fixthreads.html',
       },
     );
-    expect(data!.author.name).toBe('@zuck on Threads');
+    expect(data!.author).toMatchObject({ name: 'zuck', handle: 'zuck' });
     expect(data!.description).toBe('Some updates on our AI efforts');
+    expect(data!.stats).toBe('❤️ 12,294 · 💬 2,109');
     expect(data!.videos).toHaveLength(1);
     expect(data!.images).toHaveLength(1);
   });
@@ -240,7 +330,12 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
       'https://hoyo.studiobutter.io.vn/article/35036093': 'fxhoyo.html',
     });
     expect(data).toMatchObject({
-      author: { name: 'HoYoLAB · Honkai: Star Rail' },
+      author: {
+        name: 'TAGLIATELLE <3',
+        url: 'https://www.hoyolab.com/accountCenter/postList?id=378663803',
+      },
+      platform: 'HoYoLAB · Honkai: Star Rail',
+      timestamp: 1731997551,
       title: "THE DADDY'S HOME",
       url: 'https://www.hoyolab.com/article/35036093',
     });
@@ -249,6 +344,139 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
 
   it('a page without OpenGraph data resolves to null', () => {
     expect(parseOgMeta('<html></html>').images).toEqual([]);
+  });
+});
+
+/**
+ * Backup backends: the primary has no route in the fake fetcher (so it
+ * throws, like a dead fixer) and the next backend's real response is used.
+ */
+describe('fallback backends (fixtures from live responses, 2026-12-07)', () => {
+  it('firstOf skips a backend that throws or finds nothing', async () => {
+    const throws = {
+      name: 'A',
+      regex: /a/,
+      resolve: () => Promise.reject(new Error('x')),
+    };
+    const empty = {
+      name: 'A',
+      regex: /a/,
+      resolve: () => Promise.resolve(null),
+    };
+    const ok = {
+      name: 'A',
+      regex: /a/,
+      resolve: () => Promise.resolve({ url: 'ok' } as any),
+    };
+    const chain = firstOf(throws, empty, ok);
+    expect(chain.name).toBe('A');
+    expect(await chain.resolve('a', {} as any)).toEqual({ url: 'ok' });
+    expect(await firstOf(throws, empty).resolve('a', {} as any)).toBeNull();
+  });
+
+  it('Twitter → vxtwitter', async () => {
+    const { data } = await resolve(
+      'https://x.com/BarackObama/status/896523232098078720',
+      {
+        'https://api.vxtwitter.com/BarackObama/status/896523232098078720':
+          'vxtwitter-photo.json',
+      },
+    );
+    expect(data).toMatchObject({
+      url: 'https://x.com/BarackObama/status/896523232098078720',
+      author: { name: 'Barack Obama', handle: 'BarackObama' },
+      stats: '💬 58.2K · 🔁 1.2M · ❤️ 3.4M',
+      timestamp: 1502582769,
+      images: ['https://pbs.twimg.com/media/DHEXH7RV0AAUwKj.jpg'],
+      nsfw: false,
+    });
+  });
+
+  it('TikTok → tiktokez (EmbedEZ) keeps the TikTok link', async () => {
+    const url = 'https://www.tiktok.com/@scout2015/video/6718335390845095173';
+    const { data } = await resolve(url, {
+      'https://tiktokez.com/@scout2015/video/6718335390845095173':
+        'tiktokez.html',
+    });
+    expect(data).toMatchObject({
+      url,
+      author: { name: 'Scout, Suki & Stella', handle: 'scout2015' },
+    });
+    expect(data!.videos).toHaveLength(1);
+  });
+
+  it('Reddit → redditez', async () => {
+    const url =
+      'https://www.reddit.com/r/pics/comments/92dd8/test_post_please_ignore/';
+    const { data } = await resolve(url, {
+      'https://redditez.com/r/pics/comments/92dd8/test_post_please_ignore/':
+        'redditez.html',
+    });
+    expect(data).toMatchObject({
+      url,
+      author: {
+        name: 'u/qgyh2',
+        url: 'https://www.reddit.com/user/qgyh2',
+        context: { text: 'r/pics', url: 'https://www.reddit.com/r/pics' },
+      },
+      title: 'test post please ignore',
+    });
+  });
+
+  it('Bluesky → VixBluesky', async () => {
+    const { data } = await resolve(
+      'https://bsky.app/profile/bsky.app/post/3lgu4lg6j2k2v',
+      { 'https://bskx.app/profile/bsky.app/post/3lgu4lg6j2k2v': 'bskx.html' },
+    );
+    expect(data).toMatchObject({
+      author: { name: 'Bluesky', handle: 'bsky.app' },
+      description: 'this is how it feels to reach 30 MILLION users!!!',
+      timestamp: 1738124455,
+    });
+  });
+
+  it('Bilibili → BiliFix → EmbedEZ', async () => {
+    const url = 'https://www.bilibili.com/video/BV1xx411c7mD';
+    const vx = await resolve(url, {
+      'https://vxbilibili.com/video/BV1xx411c7mD': 'vxbilibili.html',
+    });
+    expect(vx.data).toMatchObject({ url, title: '字幕君交流場所', images: [] });
+    expect(vx.data!.videos).toHaveLength(1);
+    const ez = await resolve(url, {
+      'https://bilibiliez.com/video/BV1xx411c7mD': 'bilibiliez.html',
+    });
+    expect(ez.data).toMatchObject({ url, author: { name: '碧诗' } });
+  });
+});
+
+describe('FxSnsMessage card', () => {
+  it('renders a tweet without raw markdown in links', async () => {
+    const [link] = findSnsLinks(
+      'https://x.com/BarackObama/status/896523232098078720',
+    );
+    const data = await link.provider.resolve(link.url, {
+      json: () => Promise.resolve(JSON.parse(fixture('fxtwitter-photo.json'))),
+      html: () => Promise.reject(new Error('unused')),
+    });
+    const [card] = FxSnsMessage(data!).map((c) => c.toJSON()) as any[];
+    const text = JSON.stringify(card);
+    expect(text).toContain(
+      '**Barack Obama** ✅ ([@BarackObama](https://x.com/BarackObama))',
+    );
+    expect(text).toContain('-# 💬 58.1K · 🔁 1.2M · ❤️ 3.4M');
+    expect(text).toContain(
+      '-# 𝕏 · <t:1502582769:R> · [Link](https://x.com/BarackObama/status/896523232098078720)',
+    );
+    // No masked link may wrap a timestamp (Discord then shows it raw).
+    expect(text).not.toMatch(/\[[^\]]*<t:/);
+  });
+
+  it('authorLine escapes markdown in names', () => {
+    expect(
+      authorLine({
+        author: { name: 'a_*b*_', url: 'https://x' },
+      } as any),
+    ).toBe('[**a\\_\\*b\\*\\_**](https://x)');
   });
 });
 

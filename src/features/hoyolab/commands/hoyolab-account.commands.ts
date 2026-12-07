@@ -64,19 +64,19 @@ export class HoyolabAccountCommands {
     await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
     const { remark } = dto;
     const check = normalizeHoyolabCookie(dto.cookie);
-    if (!check.ok) return interaction.editReply({ content: `❌ ${check.reason}` });
+    if (!check.ok)
+      return interaction.editReply({ content: `❌ ${check.reason}` });
     const { cookie } = check;
-    const ltokenWarning = check.hasLtoken
-      ? ''
-      : '\n⚠️ Không thấy `ltoken_v2`: điểm danh và redeem vẫn chạy, nhưng `/hoyolab note` và nhắc stamina sẽ không có dữ liệu.';
-
     try {
       const res: any = await this.httpService.get(
         HoYoLABConstants.HOYOLAB_GET_USER,
         { headers: { cookie } },
       );
       if (res.data?.retcode === -100 || res.retcode === -100)
-        return interaction.editReply({ content: '❌ Cookie expired.' });
+        return interaction.editReply({
+          content:
+            '❌ HoYoLAB báo cookie hết hạn. Đăng nhập lại hoyolab.com rồi copy cookie mới (xem `/hoyolab guide`).',
+        });
 
       await this.cacheService.set(`${interaction.user.id}-hoyolab`, {
         remark,
@@ -116,7 +116,7 @@ export class HoyolabAccountCommands {
         );
 
       return interaction.editReply({
-        content: `Select account for **${remark}** (multiple choices)${ltokenWarning}`,
+        content: `Select account for **${remark}** (multiple choices)`,
         components: [rowSelectAccount],
       });
     } catch (e) {
@@ -235,7 +235,10 @@ export class HoyolabAccountCommands {
     return interaction.editReply(toV2({ embeds }));
   }
 
-  @Subcommand({ name: 'guide', description: 'Cách lấy cookie HoYoLAB nhanh nhất' })
+  @Subcommand({
+    name: 'guide',
+    description: 'Cách lấy cookie HoYoLAB nhanh nhất',
+  })
   public async guide(@Context() [interaction]: SlashCommandContext) {
     return interaction.reply({
       flags: [MessageFlags.Ephemeral],
@@ -261,7 +264,9 @@ export class HoyolabAccountCommands {
 
     if (dto.via === 'discord') {
       await this.hoyolabService.setNotifyVia(userId, 'discord');
-      return interaction.editReply({ content: '✅ Nhắc nhở sẽ gửi qua Discord DM.' });
+      return interaction.editReply({
+        content: '✅ Nhắc nhở sẽ gửi qua Discord DM.',
+      });
     }
     if (!this.telegram.enabled)
       return interaction.editReply({
@@ -276,7 +281,11 @@ export class HoyolabAccountCommands {
     }
 
     const code = randomBytes(4).toString('hex').toUpperCase();
-    await this.cacheService.set(`${TG_LINK_PREFIX}${code}`, userId, TG_LINK_TTL_MS);
+    await this.cacheService.set(
+      `${TG_LINK_PREFIX}${code}`,
+      userId,
+      TG_LINK_TTL_MS,
+    );
     // Saved now; until linked, alerts keep falling back to Discord.
     await this.hoyolabService.setNotifyVia(userId, dto.via);
     const botName = this.telegram.bot?.botInfo?.username;

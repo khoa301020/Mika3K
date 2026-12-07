@@ -29,16 +29,15 @@ describe('hoyolab cookie input', () => {
     }
   });
 
-  it('keeps only HoYoLAB keys and flags a missing ltoken', () => {
-    const ok = normalizeHoyolabCookie(COOKIE);
-    expect(ok).toEqual({
+  it('keeps only HoYoLAB keys and requires both token pairs', () => {
+    expect(normalizeHoyolabCookie(COOKIE)).toEqual({
       ok: true,
       cookie: 'cookie_token_v2=ct; account_id_v2=1; ltoken_v2=lt; ltuid_v2=1',
-      hasLtoken: true,
     });
     const noL = normalizeHoyolabCookie('cookie_token_v2=ct; account_id_v2=1');
-    expect(noL).toMatchObject({ ok: true, hasLtoken: false });
-    expect(normalizeHoyolabCookie('ltoken_v2=lt').ok).toBe(false);
+    expect(noL.ok).toBe(false);
+    expect((noL as any).reason).toContain('ltoken_v2');
+    expect(normalizeHoyolabCookie('ltoken_v2=lt; ltuid_v2=1').ok).toBe(false);
   });
 });
 

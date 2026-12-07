@@ -241,6 +241,7 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
     );
     expect(data!.author).toMatchObject({ name: 'zuck', handle: 'zuck' });
     expect(data!.description).toBe('Some updates on our AI efforts');
+    expect(data!.stats).toBe('❤️ 12,294 · 💬 2,109');
     expect(data!.videos).toHaveLength(1);
     expect(data!.images).toHaveLength(1);
   });

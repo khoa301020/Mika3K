@@ -11,6 +11,18 @@ export interface OgMeta {
   video?: string;
   themeColor?: number;
   pubDate?: string;
+  /** `text` of the oEmbed link: several fixers put likes/replies there. */
+  oembedText?: string;
+}
+
+function oembedParam($: cheerio.CheerioAPI, key: string): string | undefined {
+  const href = $('link[type="application/json+oembed"]').attr('href');
+  if (!href) return undefined;
+  try {
+    return new URL(href).searchParams.get(key)?.trim() || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function parseOgMeta(html: string): OgMeta {
@@ -40,6 +52,7 @@ export function parseOgMeta(html: string): OgMeta {
       'twitter:player:stream',
     ),
     pubDate: one('og:pubdate', 'article:published_time'),
+    oembedText: oembedParam($, 'text'),
     themeColor: color?.startsWith('#')
       ? parseInt(color.slice(1), 16)
       : undefined,

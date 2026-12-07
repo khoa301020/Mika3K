@@ -49,6 +49,11 @@ export class TelegramQrPinService {
     }
   }
 
+  /** A group became a supergroup: its pins live under the new id. */
+  async migrateChat(from: string, to: string): Promise<void> {
+    await this.pinModel.updateMany({ chatId: from }, { $set: { chatId: to } });
+  }
+
   /** Unpin every QR of these codes (in one chat, or everywhere). */
   async unpinCodes(
     codes: (string | null | undefined)[],

@@ -5,7 +5,12 @@ import { ChannelType, Client, MessageFlags } from 'discord.js';
 import { AppHttpService } from '../../shared/http';
 import { allowsNsfw } from '../sns-embed/sns-embed.nsfw';
 import { PixivConstants } from './pixiv.constants';
-import { phixivCard, PixivIllustMessage } from './pixiv.embeds';
+import {
+  phixivCard,
+  phixivPageUrls,
+  PixivIllustMessage,
+  pixivImageUrls,
+} from './pixiv.embeds';
 import { FxSnsMessage } from '../sns-embed/sns-embed.embeds';
 import { SnsEmbedConstants } from '../sns-embed/sns-embed.constants';
 import type { IFxEmbed } from '../sns-embed/types';
@@ -21,9 +26,11 @@ export class PixivEvents {
   ) {}
 
   /** Illust + its pages, or null if pixiv refuses (deleted, login-only, ...). */
-  async fetchIllust(
-    id: string,
-  ): Promise<{ illust: IPixivIllust; pages: IPixivPage[] } | null> {
+  async fetchIllust(id: string): Promise<{
+    illust: IPixivIllust;
+    pages: IPixivPage[];
+    images: string[];
+  } | null> {
     const get = async <T>(url: string) =>
       (
         await this.httpService.get<IPixivAjaxResponse<T>>(url, {
@@ -41,7 +48,20 @@ export class PixivEvents {
       );
       if (p && !p.error && Array.isArray(p.body)) pages = p.body;
     }
-    return { illust: res.body, pages };
+    let images = pixivImageUrls(res.body, pages);
+    // Login-only (R-18) works: the API hides the images, phixiv has them.
+    if (!images.length) {
+      const html = await this.httpService
+        .get<string>(PixivConstants.PHIXIV_PAGE(id), {
+          headers: { 'User-Agent': SnsEmbedConstants.BOT_USER_AGENT },
+          responseType: 'text',
+          timeout: 15_000,
+        })
+        .then((r) => r.data)
+        .catch(() => '');
+      images = phixivPageUrls(html, res.body.pageCount);
+    }
+    return { illust: res.body, pages, images };
   }
 
   /** Backup source: phixiv's artwork page (see phixivCard). */
@@ -112,6 +132,7 @@ export class PixivEvents {
         components: PixivIllustMessage(result.illust, result.pages, {
           client: this.client,
           hideMedia,
+          images: result.images,
         }),
         flags: MessageFlags.IsComponentsV2,
         allowedMentions: { repliedUser: false },

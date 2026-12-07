@@ -24,6 +24,8 @@ const MAX_MEDIA_ITEMS = MEDIA_GALLERY_MAX_ITEMS * 4;
 export interface FxSnsMessageOptions {
   /** File names of uploaded attachments (videos), shown in the gallery. */
   attachmentNames?: string[];
+  /** Videos Discord streams from their URL (not uploaded). */
+  videoUrls?: string[];
   /** Warning shown above the card (e.g. videos skipped for size). */
   warning?: string;
 }
@@ -67,7 +69,7 @@ export function footerLine(data: IFxEmbed): string {
 export const FxSnsMessage = (
   data: IFxEmbed,
   _client?: Client,
-  { attachmentNames = [], warning }: FxSnsMessageOptions = {},
+  { attachmentNames = [], videoUrls = [], warning }: FxSnsMessageOptions = {},
 ): V2TopLevelComponent[] => {
   const budget = new TextBudget();
   const components: V2TopLevelComponent[] = [];
@@ -82,7 +84,12 @@ export const FxSnsMessage = (
     ? `### ${maskedLink(data.title.slice(0, SnsEmbedConstants.EMBED_TITLE_LIMIT), data.url)}`
     : '';
   const head = budget.take(
-    [authorLine(data), title, data.description.trim()]
+    [
+      authorLine(data),
+      title,
+      data.description.trim(),
+      data.tags?.length ? data.tags.map((t) => `#${t}`).join('　') : '',
+    ]
       .filter(Boolean)
       .join('\n'),
     reserve,
@@ -113,6 +120,7 @@ export const FxSnsMessage = (
 
   const media = [
     ...attachmentNames.map((name) => `attachment://${name}`),
+    ...videoUrls,
     ...(data.images ?? []),
   ];
   const shown = media.slice(0, MAX_MEDIA_ITEMS);

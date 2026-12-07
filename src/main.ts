@@ -35,7 +35,9 @@ function startPlaceholder(port: number): Server {
 // bootstrap finishes, so a hang would otherwise leave no trace.
 const bootStart = Date.now();
 const mark = (step: string) =>
-  console.log(`[boot +${Math.round((Date.now() - bootStart) / 1000)}s] ${step}`);
+  console.log(
+    `[boot +${Math.round((Date.now() - bootStart) / 1000)}s] ${step}`,
+  );
 
 async function bootstrap() {
   const port = Number(process.env.PORT ?? 3000);
@@ -87,6 +89,34 @@ async function bootstrap() {
     .rest.on('rateLimited', (info) =>
       mark(`discord rate limited: ${JSON.stringify(info)}`),
     );
+  // MikaTest (Render): Discord login from the shared host IP can hang for
+  // many minutes, holding app.init() (so the real server never starts and
+  // the buffered logs never print). There, log in in the background; prod
+  // keeps waiting for Discord as before.
+  if (process.env.ADMIN_DASHBOARD_ENV?.trim().toLowerCase() === 'test') {
+    const client = app.get(Client);
+    const login = client.login.bind(client);
+    client.login = (token?: string) => {
+      const started = Date.now();
+      login(token).then(
+        () =>
+          mark(
+            `discord login done after ${Math.round((Date.now() - started) / 1000)}s`,
+          ),
+        (err: unknown) => mark(`discord login failed: ${String(err)}`),
+      );
+      return Promise.resolve(token ?? '');
+    };
+    // Show where the login stalls (gateway URL fetch, identify, ready).
+    client.on('debug', (msg) => {
+      if (!/heartbeat/i.test(msg)) mark(`discord: ${msg.slice(0, 300)}`);
+    });
+    client.rest.on('response', (req, res) => {
+      if (res.status >= 400)
+        mark(`discord REST ${req.method} ${req.path} → ${res.status}`);
+    });
+    mark('test env: Discord login runs in the background');
+  }
   await app.init();
   mark('bootstrap hooks done; handing port to Nest');
   await new Promise<void>((resolve) => placeholder.close(() => resolve()));

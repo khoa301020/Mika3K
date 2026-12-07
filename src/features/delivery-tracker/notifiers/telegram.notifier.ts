@@ -7,6 +7,10 @@ import type { IBroadcastTarget } from '../delivery-tracker.types';
 import { TelegramNotifySettingsService } from '../telegram/telegram-notify-settings.service';
 import { TelegramTrackFormatter } from '../telegram/telegram-track.formatter';
 import {
+  isAwaitingPickup,
+  TelegramTrackerUiService,
+} from '../telegram/telegram-tracker-ui.service';
+import {
   isTelegramOwner,
   telegramChatOfOwner,
   TrackingEvent,
@@ -41,6 +45,7 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
     private readonly formatter: TelegramTrackFormatter,
     private readonly trackerService: DeliveryTrackerService,
     private readonly notifySettings: TelegramNotifySettingsService,
+    private readonly ui: TelegramTrackerUiService,
   ) {}
 
   supportsTarget(target: IBroadcastTarget): boolean {
@@ -56,6 +61,15 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
     event: TrackingEvent,
   ): Promise<void> {
     await this.sendHandlingChatErrors(target.chatId!, event);
+    // Picked up (or closed): the pinned QR in this chat is done with.
+    if (
+      (event.kind === 'update' && !isAwaitingPickup(event.status)) ||
+      event.kind === 'autoFailed'
+    ) {
+      await this.ui
+        .unpinQrs(event.doc, target.chatId!)
+        .catch((err) => this.logger.debug(`QR unpin failed: ${String(err)}`));
+    }
   }
 
   async sendToOwner(ownerId: string, event: TrackingEvent): Promise<void> {

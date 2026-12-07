@@ -6,12 +6,14 @@ import { Model } from 'mongoose';
 import * as QRCode from 'qrcode';
 import { TelegramService } from '../../../core/telegram';
 import { DeliveryTrackerHelper } from '../delivery-tracker.helper';
+import { DeliveryTrackerService } from '../delivery-tracker.service';
 import { DeliveryProvider } from '../delivery-tracker.types';
 import { SpxProvider } from '../providers/spx/spx.provider';
 import {
   TelegramChatSettings,
   TelegramChatSettingsDocument,
 } from './telegram-chat-settings.schema';
+import { DeliveryTrackerDocument } from '../schemas/delivery-tracker.schema';
 import { TelegramTrackCommands } from './telegram-track.commands';
 import { CB } from './telegram-track.formatter';
 import { TelegramTrackerUiService } from './telegram-tracker-ui.service';
@@ -23,6 +25,13 @@ const REMARK_MAX_LENGTH = 100;
 /** Punctuation people put between a code and its remark. */
 const REMARK_TRIM = /^[\s\-–—:;,.|/]+|[\s\-–—:;,.|/]+$/g;
 
+/** `--no-tracking` (also --no--tracking, --notrack): QR only, no tracking. */
+const NO_TRACK_FLAG = /(^|\s)--?no-{0,2}track(?:ing)?(?=\s|$)/gi;
+
+export function hasNoTrackFlag(text: string): boolean {
+  return new RegExp(NO_TRACK_FLAG.source, 'i').test(text);
+}
+
 export interface FoundCode {
   code: string;
   /** Text written next to the code in the same message, if any. */
@@ -31,9 +40,10 @@ export interface FoundCode {
 
 /**
  * `/qr on|off` per chat. When on, every message (text or photo caption) with
- * an SPX code gets a reply with the code's QR image. Text next to a code is
- * its remark: "SPXVN… Tai nghe" tracks with that remark straight away, a bare
- * code asks for one after 📦. In groups only admins can switch QR on or off.
+ * an SPX code gets a reply with the code's QR image, and the code is tracked
+ * right away (✅ on the caption). Text next to a code is its remark; a bare
+ * code gets a remark question. In groups only admins can switch QR on or off.
+ * 📦 under a QR is only left when tracking failed, to retry.
  */
 @Injectable()
 export class TelegramQrHandler implements OnModuleInit {
@@ -50,6 +60,7 @@ export class TelegramQrHandler implements OnModuleInit {
     private readonly trackerHelper: DeliveryTrackerHelper,
     private readonly commands: TelegramTrackCommands,
     private readonly ui: TelegramTrackerUiService,
+    private readonly trackerService: DeliveryTrackerService,
   ) {
     // Same prefixes the SPX tracker accepts (SPXVN…, international VN…).
     const prefixes = [...spxProvider.codePrefixes]
@@ -68,6 +79,9 @@ export class TelegramQrHandler implements OnModuleInit {
     c.callbackQuery(/^q:t:([A-Z0-9]{6,40})$/, (ctx) =>
       this.trackFromQr(ctx, ctx.match[1]),
     );
+    c.callbackQuery(/^t:q:([a-f0-9]{24})$/, (ctx) =>
+      this.showQr(ctx, ctx.match[1]),
+    );
     c.on(['message:text', 'message:caption'], (ctx, next) =>
       this.onMessage(ctx, next),
     );
@@ -81,7 +95,9 @@ export class TelegramQrHandler implements OnModuleInit {
    * it up to the next code. With a single code, the rest of the message
    * (before and after it) is the remark.
    */
-  findCodes(text: string): FoundCode[] {
+  findCodes(rawText: string): FoundCode[] {
+    // The flag is an instruction, never part of a remark.
+    const text = rawText.replace(NO_TRACK_FLAG, ' ');
     const matches = [...text.matchAll(this.codeRegex)].filter(
       (m) => this.trackerHelper.detectProvider(m[0]) === DeliveryProvider.SPX,
     );
@@ -187,6 +203,7 @@ export class TelegramQrHandler implements OnModuleInit {
 
     const found = this.findCodes(text);
     if (!found.length) return next();
+    const noTrack = hasNoTrackFlag(text);
 
     try {
       await ctx.replyWithChatAction('upload_photo');
@@ -195,10 +212,26 @@ export class TelegramQrHandler implements OnModuleInit {
           QRCode.toBuffer(f.code, { type: 'png', width: 512, margin: 2 }),
         ),
       );
-      // Codes this chat already tracks show their tracked state right away.
-      const tracked = await Promise.all(
-        found.map((f) => this.commands.findInScope(ctx, f.code)),
-      );
+      // Dropping a code tracks it here (already tracked: kept as is),
+      // unless the message says --no-tracking.
+      // One by one: the same code twice must not race into two trackers.
+      const tracked: (DeliveryTrackerDocument | null)[] = [];
+      const created = new Set<string>();
+      for (const f of found) {
+        let t = await this.commands.findInScope(ctx, f.code);
+        if (!t && !noTrack) {
+          t = await this.commands.trackInScope(
+            ctx,
+            f.code,
+            f.remark,
+            'here',
+            msg.message_id,
+            true,
+          );
+          if (t) created.add(f.code);
+        }
+        tracked.push(t);
+      }
       const reply_parameters = {
         message_id: msg.message_id,
         allow_sending_without_reply: true,
@@ -212,6 +245,7 @@ export class TelegramQrHandler implements OnModuleInit {
             caption: this.ui.qrCaption(
               found[0].code,
               tracker?.remark ?? found[0].remark ?? undefined,
+              !!tracker,
             ),
             parse_mode: 'HTML',
             reply_parameters,
@@ -224,6 +258,8 @@ export class TelegramQrHandler implements OnModuleInit {
           },
         );
         this.ui.rememberQrMessage(chatId, found[0].code, sent.message_id, true);
+        if (tracker) await this.ui.pinQr(chatId, tracker, sent.message_id);
+        await this.askMissingRemarks(ctx, found, tracked, created);
         return;
       }
 
@@ -234,6 +270,7 @@ export class TelegramQrHandler implements OnModuleInit {
         caption: this.ui.qrCaption(
           f.code,
           tracked[i]?.remark ?? f.remark ?? undefined,
+          !!tracked[i],
         ),
         parse_mode: 'HTML',
       }));
@@ -241,22 +278,79 @@ export class TelegramQrHandler implements OnModuleInit {
       album.forEach((m, i) =>
         this.ui.rememberQrMessage(chatId, found[i].code, m.message_id, false),
       );
+      for (const [i, m] of album.entries()) {
+        const t = tracked[i];
+        if (t) await this.ui.pinQr(chatId, t, m.message_id);
+      }
 
       const untracked = found.filter((_, i) => !tracked[i]);
-      if (untracked.length) {
+      if (untracked.length && !noTrack) {
         const kb = new InlineKeyboard();
         untracked.forEach((f, i) => {
           kb.text(`📦 …${f.code.slice(-6)}`, CB.qrTrack + f.code);
           if (i % 2 === 1) kb.row();
         });
-        await ctx.reply('Bấm để theo dõi:', {
+        await ctx.reply('⚠️ Chưa theo dõi được, bấm để thử lại:', {
           reply_parameters,
           reply_markup: kb,
         });
       }
+      await this.askMissingRemarks(ctx, found, tracked, created);
     } catch (err) {
       this.logger.warn(`QR reply failed: ${String(err)}`);
     }
+  }
+
+  /** Remark question for codes just tracked without one, after the QR. */
+  private async askMissingRemarks(
+    ctx: Context,
+    found: FoundCode[],
+    tracked: (DeliveryTrackerDocument | null)[],
+    created: Set<string>,
+  ): Promise<void> {
+    for (const [i, f] of found.entries()) {
+      const t = tracked[i];
+      if (!t || f.remark || !created.has(f.code)) continue;
+      await this.ui.askRemark(
+        String(ctx.chat!.id),
+        t,
+        ctx.from,
+        ctx.message?.message_id,
+      );
+    }
+  }
+
+  /** 🔳 Mã QR under a tracker card: the QR of the full code. */
+  private async showQr(ctx: Context, trackerId: string): Promise<void> {
+    const tracker = await this.trackerService.getTrackerById(trackerId);
+    const code = tracker
+      ? tracker.providerMeta?.displayCode || tracker.trackingCode
+      : null;
+    // Only trackers this chat can see (same scope as the other buttons).
+    if (!code || !(await this.commands.findInScope(ctx, code))) {
+      await ctx.answerCallbackQuery({
+        text: 'Không tìm thấy đơn này.',
+        show_alert: true,
+      });
+      return;
+    }
+    await ctx.answerCallbackQuery();
+    const image = await QRCode.toBuffer(code, {
+      type: 'png',
+      width: 512,
+      margin: 2,
+    });
+    const sent = await ctx.replyWithPhoto(new InputFile(image, `${code}.png`), {
+      caption: this.ui.qrCaption(code, tracker!.remark, true),
+      parse_mode: 'HTML',
+      reply_markup: this.ui.trackedQrKeyboard(tracker!),
+    });
+    this.ui.rememberQrMessage(
+      String(ctx.chat!.id),
+      code,
+      sent.message_id,
+      true,
+    );
   }
 
   /**

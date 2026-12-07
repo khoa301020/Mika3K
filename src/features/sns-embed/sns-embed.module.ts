@@ -1,12 +1,28 @@
 import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
 import { SnsEmbedEvents } from './sns-embed.events';
 import { SnsEmbedService } from './sns-embed.service';
 import { SnsEmbedTelegramHandler } from './sns-embed.telegram';
+import {
+  SnsTelegramSettings,
+  SnsTelegramSettingsSchema,
+  SnsTelegramSettingsService,
+} from './sns-embed.telegram-settings';
 import { AppHttpModule } from '../../shared/http';
 
 @Module({
-  imports: [AppHttpModule],
-  providers: [SnsEmbedEvents, SnsEmbedService, SnsEmbedTelegramHandler],
+  imports: [
+    AppHttpModule,
+    MongooseModule.forFeature([
+      { name: SnsTelegramSettings.name, schema: SnsTelegramSettingsSchema },
+    ]),
+  ],
+  providers: [
+    SnsEmbedEvents,
+    SnsEmbedService,
+    SnsEmbedTelegramHandler,
+    SnsTelegramSettingsService,
+  ],
   exports: [SnsEmbedService],
 })
 export class SnsEmbedModule {}

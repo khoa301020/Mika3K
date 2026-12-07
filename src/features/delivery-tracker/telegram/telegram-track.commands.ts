@@ -36,7 +36,7 @@ const HELP = [
   '',
   '👥 Trong nhóm, đơn thuộc về cả nhóm: ai cũng sửa, làm mới, bỏ theo dõi được.',
   '🔗 /link — liên kết Discord · /unlink — hủy liên kết',
-  '🔳 /qr <code>on|off</code> — tự tạo mã QR khi có mã SPX trong chat',
+  '🔳 /qr <code>on|off</code> — thả mã SPX vào chat là có QR và tự theo dõi (thêm <code>--no-tracking</code> để chỉ lấy QR)',
   '🔕 /silent — im lặng cập nhật trung chuyển hoặc ban đêm',
 ].join('\n');
 
@@ -92,6 +92,7 @@ export class TelegramTrackCommands implements OnModuleInit {
           command: 'silent',
           description: 'Âm báo: im lặng trung chuyển / ban đêm',
         },
+        { command: 'nsfw', description: 'Che ảnh NSFW trong embed: on|off' },
         { command: 'link', description: 'Liên kết tài khoản Discord' },
         { command: 'help', description: 'Hướng dẫn' },
       ])
@@ -217,6 +218,8 @@ export class TelegramTrackCommands implements OnModuleInit {
     remark: string | null,
     mode: NotifyMode = 'here',
     replyToMessageId?: number,
+    /** No card and no remark question: the caller shows the result. */
+    quiet = false,
   ): Promise<DeliveryTrackerDocument | null> {
     const owner = this.scopeOwner(ctx);
     const here: IBroadcastTarget = {
@@ -234,7 +237,7 @@ export class TelegramTrackCommands implements OnModuleInit {
       return null;
     }
     try {
-      await ctx.replyWithChatAction('typing');
+      if (!quiet) await ctx.replyWithChatAction('typing');
       // Notifying "my Discord" belongs to the person, even in a group.
       const targets = await this.crossTrack.buildTargets(
         this.personId(ctx),
@@ -248,6 +251,7 @@ export class TelegramTrackCommands implements OnModuleInit {
         owner,
         targets,
       );
+      if (quiet) return result.tracker;
       const who = this.isGroup(ctx)
         ? ` (bởi ${this.fmt.escape(ctx.from?.first_name)})`
         : '';

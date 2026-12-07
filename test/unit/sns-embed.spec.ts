@@ -7,6 +7,10 @@ import {
   SNS_PROVIDERS,
 } from '../../src/features/sns-embed/providers';
 import { firstOf } from '../../src/features/sns-embed/providers/fallback';
+import {
+  tikwmToEmbed,
+  TiktokProvider,
+} from '../../src/features/sns-embed/providers/tiktok.provider';
 import { allowsNsfw } from '../../src/features/sns-embed/sns-embed.nsfw';
 import { SnsEmbedService } from '../../src/features/sns-embed/sns-embed.service';
 import { SnsEmbedConstants } from '../../src/features/sns-embed/sns-embed.constants';
@@ -374,6 +378,22 @@ describe('fallback backends (fixtures from live responses, 2026-12-07)', () => {
     expect(await firstOf(throws, empty).resolve('a', {} as any)).toBeNull();
   });
 
+  it('firstOf skips a fixer error page (deleted post, login wall)', async () => {
+    const page = (title: string, name = 'x') =>
+      ({ title, author: { name }, description: '' }) as any;
+    for (const bad of [
+      page('', 'Threads • Log in'),
+      page('Video Not Found', 'Error'),
+      page('HoYoLAB Fetch Error'),
+    ]) {
+      const chain = firstOf(
+        { name: 'A', regex: /a/, resolve: async () => bad },
+        { name: 'B', regex: /a/, resolve: async () => page('real post') },
+      );
+      expect((await chain.resolve('a', {} as any))!.title).toBe('real post');
+    }
+  });
+
   it('Twitter → vxtwitter', async () => {
     const { data } = await resolve(
       'https://x.com/BarackObama/status/896523232098078720',
@@ -505,15 +525,16 @@ describe('NSFW guard', () => {
     expect(json(reply)).toContain(SnsEmbedConstants.NSFW_NOTICE);
   });
 
-  it('oversized video is linked instead of uploaded', async () => {
+  it('oversized video is streamed from its URL instead of uploaded', async () => {
     jest.spyOn(service, 'checkVideoSize').mockResolvedValue(500 * 1024 * 1024);
     const reply = await service.buildReply(
       { ...data, nsfw: false },
       { nsfwAllowed: false },
     );
     expect(reply.files).toEqual([]);
+    // In the gallery by URL: Discord streams it, no upload limit.
     expect(json(reply)).toContain(
-      '[▶️ Video 1](https://video.twimg.com/a.mp4)',
+      '{"media":{"url":"https://video.twimg.com/a.mp4"}}',
     );
     expect(json(reply)).toContain('a.jpg');
   });
@@ -550,5 +571,51 @@ describe('NSFW guard', () => {
     expect(allowsNsfw(thread(false))).toBe(false);
     expect(allowsNsfw({ type: ChannelType.DM } as any)).toBe(true);
     expect(allowsNsfw(null)).toBe(false);
+  });
+});
+
+describe('TikWM (TikTok backup for region-restricted videos)', () => {
+  const load = (n: string) =>
+    JSON.parse(
+      readFileSync(join(__dirname, '../fixtures/sns-embed', n), 'utf8'),
+    ).data;
+
+  it('video: author, text, stats, video with cover', () => {
+    const e = tikwmToEmbed(
+      load('tikwm-video.json'),
+      'https://www.tiktok.com/@bevietnamese1/video/7716114232126835988',
+    );
+    expect(e.author).toMatchObject({
+      name: 'Be Vietnamese',
+      handle: 'bevietnamese1',
+    });
+    expect(e.description).toContain('Lần tới đi du lịch');
+    expect(e.stats).toMatch(/^❤️ [\d.]+K · 💬 [\d.]+K · 🔁 [\d.]+K$/);
+    expect(e.videos).toHaveLength(1);
+    expect(e.videoThumbs![0]).toContain('tiktokcdn');
+    expect(e.images).toEqual([]);
+  });
+
+  it('photo carousel: every image, no video', () => {
+    const e = tikwmToEmbed(
+      load('tikwm-photo.json'),
+      'https://www.tiktok.com/@bootygangster690/photo/7335753580093164833',
+    );
+    expect(e.images!.length).toBeGreaterThan(1);
+    expect(e.videos).toEqual([]);
+  });
+
+  it('chain: fxTikTok fails → TikWM answers', async () => {
+    const data = await TiktokProvider.resolve(
+      'https://www.tiktok.com/@bevietnamese1/video/7716114232126835988',
+      {
+        html: () => Promise.reject(new Error('404')),
+        json: (u: string) =>
+          u.includes('tikwm')
+            ? Promise.resolve({ code: 0, data: load('tikwm-video.json') })
+            : Promise.reject(new Error('404')),
+      } as any,
+    );
+    expect(data?.author.handle).toBe('bevietnamese1');
   });
 });

@@ -389,14 +389,27 @@ export class DeliveryTrackerService {
   }
 
   /** Update remark for a tracker */
+  /**
+   * Set a remark. The tracker's own code (tracking or display code) is
+   * removed from it, in case it was pasted along; a remark that is nothing
+   * but the code leaves the current one unchanged.
+   */
   async updateRemark(
     trackingCode: string,
     ownerId: string,
     remark: string,
   ): Promise<DeliveryTrackerDocument | null> {
+    const filter = { trackingCode, ownerId, isEnded: false };
+    const current = await this.trackerModel.findOne(filter);
+    if (!current) return null;
+    const cleaned = stripCodes(remark, [
+      trackingCode,
+      current.providerMeta?.displayCode,
+    ]);
+    if (!cleaned) return current;
     return await this.trackerModel.findOneAndUpdate(
-      { trackingCode, ownerId, isEnded: false },
-      { $set: { remark } },
+      filter,
+      { $set: { remark: cleaned } },
       { returnDocument: 'after' },
     );
   }
@@ -504,6 +517,24 @@ export class DeliveryTrackerService {
     return res.modifiedCount;
   }
 
+  async addTelegramPin(
+    trackerId: string,
+    chatId: string,
+    messageId: number,
+  ): Promise<void> {
+    await this.trackerModel.updateOne(
+      { _id: trackerId },
+      { $addToSet: { telegramPins: { chatId, messageId } } },
+    );
+  }
+
+  async removeTelegramPins(trackerId: string, chatId: string): Promise<void> {
+    await this.trackerModel.updateOne(
+      { _id: trackerId },
+      { $pull: { telegramPins: { chatId } } },
+    );
+  }
+
   /** A group became a supergroup: Telegram gave it a new chat id. */
   async migrateTelegramChat(oldChatId: string, newChatId: string) {
     await this.trackerModel.updateMany(
@@ -512,4 +543,21 @@ export class DeliveryTrackerService {
       { arrayFilters: [{ 't.type': 'telegram', 't.chatId': oldChatId }] },
     );
   }
+}
+
+/** `remark` without the given codes (any case) and the separators left over. */
+export function stripCodes(
+  remark: string,
+  codes: (string | null | undefined)[],
+): string {
+  let text = remark;
+  for (const code of codes) {
+    if (!code) continue;
+    const escaped = code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    text = text.replace(new RegExp(escaped, 'gi'), ' ');
+  }
+  return text
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s\-–—:;,.|/]+|[\s\-–—:;,.|/]+$/g, '')
+    .trim();
 }

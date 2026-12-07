@@ -1,5 +1,5 @@
 import { SnsProvider } from '../types';
-import { ogProvider, parseOgMeta } from './og';
+import { ogProvider, parseOgMeta, splitNameHandle } from './og';
 
 /** fxTikTok puts at most this many slideshow images on one page (?page=n). */
 export const TNKTOK_IMAGES_PER_PAGE = 4;
@@ -22,7 +22,10 @@ const base = ogProvider({
   toFixUrl: toTnktokUrl,
   map: (og, embed) => ({
     ...embed,
-    author: { ...embed.author, name: og.title ?? 'TikTok' },
+    author: {
+      ...embed.author,
+      ...splitNameHandle(og.title ?? 'TikTok'),
+    },
     title: '',
   }),
 });

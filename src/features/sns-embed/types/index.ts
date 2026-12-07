@@ -12,6 +12,12 @@ export interface IFxEmbed {
   videos?: string[];
   fields?: EmbedField[];
   icon?: string;
+  /** Engagement line under the media, e.g. "💬 4 · 🔁 481 · ❤️ 759". */
+  stats?: string;
+  /** When the post was made (unix seconds). */
+  timestamp?: number;
+  /** Platform label in the footer, e.g. "𝕏". Defaults to the source. */
+  platform?: string;
   /** Post flagged NSFW by its platform: media is hidden outside NSFW channels. */
   nsfw?: boolean;
 }
@@ -19,6 +25,9 @@ export interface IFxEmbed {
 export interface IFxAuthor {
   name: string;
   url: string;
+  /** Handle without "@", shown as a link after the name. */
+  handle?: string;
+  verified?: boolean;
   icon_url?: string;
 }
 

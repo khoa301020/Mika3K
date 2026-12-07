@@ -9,7 +9,12 @@ export const ThreadsProvider = ogProvider({
   toFixUrl: swapHost(/(?:www\.)?threads\.(?:net|com)/i, 'fixthreads.seria.moe'),
   map: (og, embed) => ({
     ...embed,
-    author: { ...embed.author, name: og.title ?? 'Threads' },
+    author: {
+      ...embed.author,
+      ...(og.title?.match(/^@([\w.]+) on Threads$/)
+        ? { name: og.title.slice(1, -11), handle: og.title.slice(1, -11) }
+        : { name: og.title ?? 'Threads' }),
+    },
     title: '',
     description: og.description ?? og.siteName ?? '',
   }),

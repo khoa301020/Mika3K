@@ -12,9 +12,10 @@ export const RedditProvider = ogProvider({
     return {
       ...embed,
       author: { ...embed.author, name: who || 'Reddit' },
-      title: stats ?? '',
       // og:title is just "vxReddit"; the post title is the description.
-      description: og.description ?? '',
+      title: og.description ?? '',
+      description: '',
+      stats: stats?.replace(' | ', ' · '),
     };
   },
 });

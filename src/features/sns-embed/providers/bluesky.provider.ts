@@ -1,4 +1,4 @@
-import { ogProvider, swapHost } from './og';
+import { ogProvider, splitNameHandle, swapHost } from './og';
 
 /** FxEmbed's Bluesky host (fxbsky.app). og:title = "Name (@handle)". */
 export const BlueskyProvider = ogProvider({
@@ -8,7 +8,10 @@ export const BlueskyProvider = ogProvider({
   toFixUrl: swapHost(/(?:www\.)?bsky\.app/i, 'fxbsky.app'),
   map: (og, embed) => ({
     ...embed,
-    author: { ...embed.author, name: og.title ?? 'Bluesky' },
+    author: {
+      ...embed.author,
+      ...splitNameHandle(og.title ?? 'Bluesky'),
+    },
     title: '',
   }),
 });

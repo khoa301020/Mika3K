@@ -11,9 +11,12 @@ on:
     - cron: '7 * * * *'
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  actions: write
 
 # One loop at a time; a newer trigger waits (pending) until the current loop ends.
+# Each run queues its successor via workflow_dispatch, so the chain does not depend
+# on GitHub's unreliable cron (which skipped 09:14-13:50 UTC on 2026-12-07).
 concurrency:
   group: render-keepalive
   cancel-in-progress: false
@@ -23,6 +26,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
+      - name: Queue next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run render-keepalive.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
       - name: Ping Render service every 5 minutes
         env:
           URL: https://mika3k-bot.onrender.com/api/health/live

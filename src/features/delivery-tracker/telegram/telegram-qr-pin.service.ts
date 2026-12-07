@@ -45,7 +45,7 @@ export class TelegramQrPinService {
         { upsert: true },
       );
     } catch (err) {
-      this.logger.debug(`QR not pinned in ${chatId}: ${String(err)}`);
+      this.logger.warn(`QR not pinned in ${chatId}: ${String(err)}`);
     }
   }
 
@@ -113,7 +113,7 @@ export class TelegramQrPinService {
       await api
         ?.unpinChatMessage(p.chatId, p.messageId)
         .catch((err) =>
-          this.logger.debug(`QR not unpinned in ${p.chatId}: ${String(err)}`),
+          this.logger.warn(`QR not unpinned in ${p.chatId}: ${String(err)}`),
         );
       await this.pinModel.deleteOne({
         chatId: p.chatId,

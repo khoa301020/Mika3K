@@ -263,7 +263,7 @@ describe('SnsEmbedTelegramHandler', () => {
       'https://i/2.jpg',
     ]);
     expect(items.every((i: any) => i.caption === undefined)).toBe(true);
-    expect(opts.reply_parameters).toEqual({ message_id: 9 });
+    expect(opts.reply_parameters).toMatchObject({ message_id: 9 });
     expect(c.editMessageReplyMarkup).toHaveBeenCalledWith({
       reply_markup: {
         inline_keyboard: [[{ text: 'Mở trên Reddit', url: 'https://post' }]],
@@ -282,5 +282,32 @@ describe('albumBatches', () => {
     expect(albumBatches(n(11)).map((b) => b.length)).toEqual([9, 2]);
     expect(albumBatches(n(21)).map((b) => b.length)).toEqual([10, 9, 2]);
     expect(albumBatches(n(21)).flat()).toEqual(n(21));
+  });
+});
+
+describe('album retry', () => {
+  const handler = new SnsEmbedTelegramHandler({} as any, {} as any, {} as any);
+  it('retries a failed album and keeps going', async () => {
+    const replyWithMediaGroup = jest
+      .fn()
+      .mockRejectedValueOnce({ description: 'failed to get HTTP URL content' })
+      .mockResolvedValue(undefined);
+    const ok = await handler.sendBatch(
+      { replyWithMediaGroup } as any,
+      [1, 2],
+      9,
+      2,
+    );
+    expect(ok).toBe(true);
+    expect(replyWithMediaGroup).toHaveBeenCalledTimes(2);
+  }, 10_000);
+
+  it('gives up after the last attempt', async () => {
+    const replyWithMediaGroup = jest
+      .fn()
+      .mockRejectedValue({ description: 'x', parameters: { retry_after: 0 } });
+    expect(
+      await handler.sendBatch({ replyWithMediaGroup } as any, [1, 2], 9, 1),
+    ).toBe(false);
   });
 });

@@ -65,9 +65,12 @@ export class TelegramTrackerUiService {
     });
   }
 
-  /** Caption of a QR image: the code, plus the remark once there is one. */
-  qrCaption(code: string, remark?: string): string {
-    const base = `<code>${this.fmt.escape(code)}</code>`;
+  /**
+   * Caption of a QR image: the code (✅ once tracked here), plus the remark
+   * once there is one.
+   */
+  qrCaption(code: string, remark?: string, tracked = false): string {
+    const base = `${tracked ? '✅ ' : ''}<code>${this.fmt.escape(code)}</code>`;
     return remark && remark !== code
       ? `${base}\n📝 <b>${this.fmt.escape(remark)}</b>`
       : base;
@@ -94,7 +97,7 @@ export class TelegramTrackerUiService {
     if (!api || !qr) return;
     try {
       await api.editMessageCaption(chatId, qr.messageId, {
-        caption: this.qrCaption(code, tracker.remark),
+        caption: this.qrCaption(code, tracker.remark, true),
         parse_mode: 'HTML',
         reply_markup: qr.hasKeyboard
           ? this.trackedQrKeyboard(tracker)

@@ -51,6 +51,7 @@ export const CB = {
   keyboard: 't:k:',
   page: 't:l:',
   remark: 't:e:',
+  qr: 't:q:',
   qrTrack: 'q:t:',
 } as const;
 
@@ -256,10 +257,11 @@ Gửi /track <code>MÃ_VẬN_ĐƠN ghi chú</code> để bắt đầu.`;
 
   trackerKeyboard(tracker: DeliveryTrackerDocument): InlineKeyboard {
     const id = String((tracker as any)._id);
-    const code = tracker.providerMeta?.displayCode || tracker.trackingCode;
     const kb = new InlineKeyboard();
     if (tracker.trackingUrl) kb.url('🔗 Trang hãng', tracker.trackingUrl);
-    kb.copyText('📋 Copy mã', code);
+    // The code is copyable in the card itself; QR is what people scan at
+    // the pickup point.
+    kb.text('🔳 Mã QR', CB.qr + id);
     kb.text('✏️ Ghi chú', CB.remark + id).row();
     if (!tracker.isEnded && !tracker.isFailed) {
       kb.text('🔄 Làm mới', CB.refresh + id);

@@ -323,7 +323,7 @@ describe('TelegramTrackFormatter', () => {
       expect(buttons(f.trackerKeyboard(makeTracker()))).toEqual([
         [
           '🔗 Trang hãng|https://spx.vn/track?tracking_number=SPXVN123',
-          '📋 Copy mã|SPXVN123',
+          '🔳 Mã QR|t:q:65a1b2c3d4e5f6a7b8c9d0e1',
           `✏️ Ghi chú|${CB.remark}${id}`,
         ],
         [

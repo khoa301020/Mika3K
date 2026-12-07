@@ -217,6 +217,8 @@ export class TelegramTrackCommands implements OnModuleInit {
     remark: string | null,
     mode: NotifyMode = 'here',
     replyToMessageId?: number,
+    /** No card and no remark question: the caller shows the result. */
+    quiet = false,
   ): Promise<DeliveryTrackerDocument | null> {
     const owner = this.scopeOwner(ctx);
     const here: IBroadcastTarget = {
@@ -234,7 +236,7 @@ export class TelegramTrackCommands implements OnModuleInit {
       return null;
     }
     try {
-      await ctx.replyWithChatAction('typing');
+      if (!quiet) await ctx.replyWithChatAction('typing');
       // Notifying "my Discord" belongs to the person, even in a group.
       const targets = await this.crossTrack.buildTargets(
         this.personId(ctx),
@@ -248,6 +250,7 @@ export class TelegramTrackCommands implements OnModuleInit {
         owner,
         targets,
       );
+      if (quiet) return result.tracker;
       const who = this.isGroup(ctx)
         ? ` (bởi ${this.fmt.escape(ctx.from?.first_name)})`
         : '';

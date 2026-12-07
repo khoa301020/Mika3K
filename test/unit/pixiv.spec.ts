@@ -172,6 +172,8 @@ describe('login-only (R-18) works', () => {
     );
     expect(data).toMatchObject({ nsfw: true });
     expect(data!.images).toHaveLength(3);
-    expect(data!.images![1]).toContain('phixiv.net/i/');
+    expect(data!.images![1]).toMatch(
+      /^https:\/\/pximg\.jackli\.dev\/img-master\/.*_p1_/,
+    );
   });
 });

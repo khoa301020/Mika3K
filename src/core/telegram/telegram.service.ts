@@ -7,7 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Bot, Composer, Context, GrammyError, InlineKeyboard } from 'grammy';
-import type { User } from 'grammy/types';
+import type { Update, User } from 'grammy/types';
 import { Model } from 'mongoose';
 import {
   TelegramUser,
@@ -17,6 +17,10 @@ import {
 
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Messages held per pending user, and for how long. */
+const HELD_PER_USER = 5;
+const HELD_TTL_MS = 24 * 60 * 60 * 1000;
 
 const describe = (u: Pick<TelegramUser, 'userId' | 'username' | 'name'>) =>
   `${escapeHtml(u.name || '(no name)')}${u.username ? ` @${escapeHtml(u.username)}` : ''} · <code>${u.userId}</code>`;
@@ -28,6 +32,11 @@ const describe = (u: Pick<TelegramUser, 'userId' | 'username' | 'name'>) =>
  * Access: TELEGRAM_OWNER_ID always may use the bot. Anyone else who writes
  * to it in private becomes a pending request in MongoDB (TelegramUsers); the
  * owner gets Approve / Block buttons and can manage everyone with /users.
+ *
+ * In groups, strangers are ignored unless a message is something the bot
+ * would act on (a command, or text a feature claims via `addTrigger`). That
+ * message is held and the owner gets one request; on approval the held
+ * messages are processed as if they had just arrived.
  */
 @Injectable()
 export class TelegramService implements OnModuleInit, OnApplicationShutdown {
@@ -37,6 +46,10 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
   /** userId → status, so ordinary messages don't hit MongoDB. */
   private readonly statusCache = new Map<string, TelegramUserStatus | null>();
   private stopped = false;
+  /** Feature checks: does this text ask the bot for something? */
+  private readonly triggers: ((text: string) => boolean)[] = [];
+  /** userId → updates held until the owner approves (in memory). */
+  private readonly held = new Map<string, { update: Update; at: number }[]>();
   /**
    * Feature handlers go here, not on the bot: polling starts in
    * onModuleInit, and grammY refuses bot.use() once updates are being
@@ -85,6 +98,52 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
   /** Register a feature's handlers. No-op when the bot is disabled. */
   use(composer: Composer<Context>): void {
     if (this.bot) this.features.use(composer);
+  }
+
+  /**
+   * Let group messages from users awaiting approval be held when this
+   * returns true for their text (commands always count).
+   */
+  addTrigger(trigger: (text: string) => boolean): void {
+    this.triggers.push(trigger);
+  }
+
+  private isTrigger(ctx: Context): boolean {
+    const text = ctx.message?.text ?? ctx.message?.caption ?? '';
+    if (!text) return false;
+    if (text.startsWith('/')) return true;
+    return this.triggers.some((t) => {
+      try {
+        return t(text);
+      } catch {
+        return false;
+      }
+    });
+  }
+
+  private hold(userId: string, update: Update): void {
+    const now = Date.now();
+    const list = (this.held.get(userId) ?? []).filter(
+      (h) => now - h.at < HELD_TTL_MS,
+    );
+    list.push({ update, at: now });
+    this.held.set(userId, list.slice(-HELD_PER_USER));
+  }
+
+  /** Process a newly approved user's held messages, oldest first. */
+  private async releaseHeld(userId: string): Promise<number> {
+    const list = (this.held.get(userId) ?? []).filter(
+      (h) => Date.now() - h.at < HELD_TTL_MS,
+    );
+    this.held.delete(userId);
+    for (const { update } of list) {
+      await this.bot!.handleUpdate(update).catch((err) =>
+        this.logger.warn(
+          `Held Telegram update ${update.update_id} failed: ${String(err)}`,
+        ),
+      );
+    }
+    return list.length;
   }
 
   /**
@@ -145,9 +204,16 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
           .catch(() => undefined);
         return;
       }
-      // Groups and blocked users: ignore silently.
-      if (!ctx.message || ctx.chat?.type !== 'private' || status === 'blocked')
+      if (!ctx.message || status === 'blocked') return;
+
+      // Groups: stay quiet. A message meant for the bot is held and the
+      // owner asked once; anything else is ignored.
+      if (ctx.chat?.type !== 'private') {
+        if (!this.isTrigger(ctx)) return;
+        this.hold(userId, ctx.update);
+        if (status !== 'pending') await this.requestAccess(ctx, from, true);
         return;
+      }
 
       if (status === 'pending') {
         await ctx
@@ -181,6 +247,14 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
         await ctx.api
           .sendMessage(userId, '✅ Bạn đã được duyệt, giờ có thể dùng bot.')
           .catch(() => undefined);
+        const released = await this.releaseHeld(userId);
+        if (released) {
+          await ctx
+            .reply(`▶️ Đã xử lý ${released} tin nhắn đang chờ của người này.`)
+            .catch(() => undefined);
+        }
+      } else {
+        this.held.delete(userId);
       }
     });
     owner.command('users', (ctx) => this.listUsers(ctx));
@@ -188,7 +262,11 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
     return c;
   }
 
-  private async requestAccess(ctx: Context, from: User): Promise<void> {
+  private async requestAccess(
+    ctx: Context,
+    from: User,
+    inGroup = false,
+  ): Promise<void> {
     const user = {
       userId: String(from.id),
       username: from.username ?? null,
@@ -201,20 +279,34 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
     );
     this.statusCache.set(user.userId, 'pending');
 
-    await ctx
-      .reply(
-        `🔒 Bot này cần chủ bot duyệt. Đã gửi yêu cầu, ID của bạn: <code>${user.userId}</code>`,
-        { parse_mode: 'HTML' },
-      )
-      .catch(() => undefined);
+    if (!inGroup) {
+      await ctx
+        .reply(
+          `🔒 Bot này cần chủ bot duyệt. Đã gửi yêu cầu, ID của bạn: <code>${user.userId}</code>`,
+          { parse_mode: 'HTML' },
+        )
+        .catch(() => undefined);
+    }
     if (!this.ownerId) return;
+    const text = ctx.message?.text ?? ctx.message?.caption ?? '';
+    const where =
+      inGroup && ctx.chat && 'title' in ctx.chat
+        ? `
+Nhóm: <b>${escapeHtml(ctx.chat.title ?? '')}</b>
+Tin nhắn (đang chờ, duyệt là bot xử lý tiếp):
+<blockquote>${escapeHtml(text.slice(0, 300))}</blockquote>`
+        : '';
     await ctx.api
-      .sendMessage(this.ownerId, `🆕 Yêu cầu dùng bot: ${describe(user)}`, {
-        parse_mode: 'HTML',
-        reply_markup: new InlineKeyboard()
-          .text('✅ Duyệt', `tgu:a:${user.userId}`)
-          .text('⛔ Chặn', `tgu:b:${user.userId}`),
-      })
+      .sendMessage(
+        this.ownerId,
+        `🆕 Yêu cầu dùng bot: ${describe(user)}${where}`,
+        {
+          parse_mode: 'HTML',
+          reply_markup: new InlineKeyboard()
+            .text('✅ Duyệt', `tgu:a:${user.userId}`)
+            .text('⛔ Chặn', `tgu:b:${user.userId}`),
+        },
+      )
       .catch((err) =>
         this.logger.warn(`Could not notify Telegram owner: ${String(err)}`),
       );

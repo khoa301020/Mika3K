@@ -1,10 +1,23 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { HoyolabNotifier } from './hoyolab.notifier';
+import { HoyolabNotifier, resolveVia } from './hoyolab.notifier';
+import { IHoyoCardAccount } from './hoyolab-card';
+import {
+  buildDailyTaskReminder,
+  buildRedeemSummary,
+  classifyRedeemRetcode,
+  dailyTaskStatus,
+  IDailyTaskItem,
+  IRedeemAccountReport,
+  isTransientRedeem,
+  pendingCodes,
+  staminaCard,
+} from './hoyolab-messages';
 import { HoyolabCookieExpiredError, HoyolabService } from './hoyolab.service';
 import { HoYoLABConstants } from './hoyolab.constants';
 import {
   evaluateReminders,
+  isCookieExpiredRetcode,
   IReminderState,
   NOTE_GAMES,
   TNoteGame,
@@ -25,6 +38,8 @@ export class HoyolabCron {
 
   private isSigning = false;
   private isReminding = false;
+  private isAutoRedeeming = false;
+  private isDailyChecking = false;
 
   /** DM once per expiry; repeats are suppressed until the cookie is saved again. */
   async notifyCookieExpired(user: HoyolabDocument, hoyoUser: IHoYoLABUser) {
@@ -33,6 +48,7 @@ export class HoyolabCron {
       return;
     await this.notifier.send(
       user,
+      'cookie',
       `🍪 Cookie HoYoLAB **${remark}** đã hết hạn — điểm danh và nhắc nhở cho tài khoản này đang tạm dừng.\n` +
         'Lấy cookie mới trên hoyolab.com rồi lưu lại bằng `/hoyolab save` (cùng remark).',
     );
@@ -102,12 +118,12 @@ export class HoyolabCron {
     const users = await this.hoyolabService.getAllUsers();
     for (const user of users) {
       const settings = this.hoyolabService.getReminderSettings(user);
-      if (!settings.enabled) continue;
+      if (!settings.enabled || resolveVia(user, 'stamina') === 'none') continue;
       const prevState: Record<string, IReminderState> = {
         ...(user.reminderState ?? {}),
       };
       const nextState = { ...prevState };
-      const lines: string[] = [];
+      const entries: Array<IHoyoCardAccount & { game: THoyoGame }> = [];
 
       for (const hoyoUser of user.hoyoUsers ?? []) {
         if (hoyoUser.cookieExpiredNotifiedAt) continue;
@@ -128,10 +144,12 @@ export class HoyolabCron {
             );
             nextState[key] = next;
             if (alerts.length)
-              lines.push(
-                `**[${game.toUpperCase()}] ${account.nickname}** (${account.game_uid})\n` +
-                  alerts.map((a) => `- ${a}`).join('\n'),
-              );
+              entries.push({
+                game,
+                nickname: account.nickname,
+                uid: account.game_uid,
+                lines: alerts,
+              });
           } catch (e) {
             if (e instanceof HoyolabCookieExpiredError) {
               await this.notifyCookieExpired(user, hoyoUser);
@@ -143,10 +161,150 @@ export class HoyolabCron {
         }
       }
 
-      if (lines.length)
-        await this.notifier.send(user, `🔔 **HoYoLAB**\n${lines.join('\n\n')}`);
+      if (entries.length)
+        await this.notifier.send(user, 'stamina', staminaCard(entries));
       if (JSON.stringify(nextState) !== JSON.stringify(prevState))
         await this.hoyolabService.saveReminderState(user.userId, nextState);
+    }
+  }
+
+  // ─── Auto-redeem ─────────────────────────────────────────────
+
+  @Cron('0 17 * * * *')
+  async handleAutoRedeem() {
+    if (this.isAutoRedeeming) return;
+    this.isAutoRedeeming = true;
+    try {
+      await this.runAutoRedeem();
+    } catch (e) {
+      this.logger.error('HoYoLAB auto-redeem failed', e);
+    } finally {
+      this.isAutoRedeeming = false;
+    }
+  }
+
+  async runAutoRedeem() {
+    const games: THoyoGame[] = ['genshin', 'hsr', 'zzz'];
+    const active = new Map<
+      THoyoGame,
+      Array<{ code: string; rewards?: string }>
+    >();
+    for (const g of games)
+      active.set(g, await this.hoyolabService.fetchActiveCodes(g));
+    if (![...active.values()].some((l) => l.length)) return;
+
+    const users = await this.hoyolabService.getAllUsers();
+    for (const user of users) {
+      const settings = this.hoyolabService.getReminderSettings(user);
+      if (settings.autoRedeem === false) continue;
+      const reports: IRedeemAccountReport[] = [];
+
+      for (const hoyoUser of user.hoyoUsers ?? []) {
+        if (hoyoUser.cookieExpiredNotifiedAt) continue;
+        let expired = false;
+        for (const account of hoyoUser.gameAccounts ?? []) {
+          const game = account.game as THoyoGame;
+          const codes = active.get(game);
+          if (!codes?.length) continue;
+          const key = `${game}:${account.game_uid}`;
+          const todo = pendingCodes(codes, user.redeemedCodes?.[key]);
+          if (!todo.length) continue;
+
+          const report: IRedeemAccountReport = {
+            game,
+            nickname: account.nickname,
+            uid: account.game_uid,
+            lines: [],
+          };
+          const final: string[] = [];
+          for (const c of todo) {
+            const res = await this.hoyolabService.redeemOne(
+              account,
+              hoyoUser.cookieString,
+              c.code,
+            );
+            await sleep(5555);
+            if (isCookieExpiredRetcode(res.retcode)) {
+              expired = true;
+              break;
+            }
+            if (!isTransientRedeem(res.retcode)) final.push(c.code);
+            report.lines.push({
+              code: c.code,
+              outcome: isTransientRedeem(res.retcode)
+                ? 'used' // retried next run, not worth a message yet
+                : classifyRedeemRetcode(res.retcode),
+              rewards: c.rewards,
+              message: res.message,
+            });
+          }
+          await this.hoyolabService.addTriedCodes(user.userId, key, final);
+          reports.push(report);
+          if (expired) break;
+        }
+        if (expired) await this.notifyCookieExpired(user, hoyoUser);
+      }
+
+      const card = buildRedeemSummary(reports);
+      if (card) await this.notifier.send(user, 'redeem', card);
+    }
+  }
+
+  // ─── 21:00 daily tasks ───────────────────────────────────────
+
+  @Cron('0 0 21 * * *', { timeZone: 'Asia/Ho_Chi_Minh' })
+  async handleDailyTasks() {
+    if (this.isDailyChecking) return;
+    this.isDailyChecking = true;
+    try {
+      await this.runDailyTasks();
+    } catch (e) {
+      this.logger.error('HoYoLAB daily-task reminder failed', e);
+    } finally {
+      this.isDailyChecking = false;
+    }
+  }
+
+  async runDailyTasks() {
+    const users = await this.hoyolabService.getAllUsers();
+    for (const user of users) {
+      const settings = this.hoyolabService.getReminderSettings(user);
+      if (
+        !settings.enabled ||
+        settings.dailyTasks === false ||
+        resolveVia(user, 'dailyTasks') === 'none'
+      )
+        continue;
+      const items: IDailyTaskItem[] = [];
+      for (const hoyoUser of user.hoyoUsers ?? []) {
+        if (hoyoUser.cookieExpiredNotifiedAt) continue;
+        for (const account of hoyoUser.gameAccounts ?? []) {
+          const game = account.game as TNoteGame;
+          if (!NOTE_GAMES.includes(game)) continue;
+          try {
+            const res = await this.hoyolabService.getNote(
+              account,
+              hoyoUser.cookieString,
+            );
+            const status = dailyTaskStatus(game, res.data);
+            if (status)
+              items.push({
+                game,
+                nickname: account.nickname,
+                uid: account.game_uid,
+                status,
+              });
+          } catch (e) {
+            if (e instanceof HoyolabCookieExpiredError) {
+              await this.notifyCookieExpired(user, hoyoUser);
+              break;
+            }
+          }
+          await sleep(1500);
+        }
+      }
+      const card = buildDailyTaskReminder(items);
+      if (card) await this.notifier.send(user, 'dailyTasks', card);
     }
   }
 }

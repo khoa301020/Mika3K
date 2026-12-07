@@ -10,6 +10,7 @@ import { Hoyolab, HoyolabSchema } from './hoyolab.schema';
 import { HoyolabService } from './hoyolab.service';
 import { HoyolabNotifier } from './hoyolab.notifier';
 import { HoyolabTelegramHandler } from './hoyolab.telegram';
+import { HoyolabPreviewScenarios } from './hoyolab-preview.scenarios';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { HoyolabTelegramHandler } from './hoyolab.telegram';
     HoyolabCron,
     HoyolabNotifier,
     HoyolabTelegramHandler,
+    HoyolabPreviewScenarios,
     HoYoLABConstants,
     ...HoyolabCommandProviders,
   ],

@@ -6,6 +6,7 @@ import {
   pixivImageUrls,
 } from '../../src/features/pixiv/pixiv.embeds';
 import { PixivEvents } from '../../src/features/pixiv/pixiv.events';
+import { PixivProvider } from '../../src/features/pixiv/pixiv.provider';
 
 const load = (n: string) =>
   JSON.parse(readFileSync(join(__dirname, '../fixtures/pixiv', n), 'utf8'));
@@ -105,5 +106,35 @@ describe('pixiv (ajax API)', () => {
     expect(out).not.toContain('pximg');
     expect(out).toContain('NSFW');
     expect(json(PixivIllustMessage(r18, pagesRes.body))).toContain('R-18');
+  });
+});
+
+describe('PixivProvider (Telegram)', () => {
+  it('ajax API with pages, Referer header sent', async () => {
+    const json = jest.fn((url: string, headers?: Record<string, string>) => {
+      expect(headers?.Referer).toBe('https://www.pixiv.net/');
+      return Promise.resolve(url.includes('/pages') ? pagesRes : illustRes);
+    });
+    const data = await PixivProvider.resolve(
+      'https://www.pixiv.net/artworks/152804742',
+      { json, html: () => Promise.reject(new Error('unused')) },
+    );
+    expect(data).toMatchObject({ title: '非公式ファンアート', nsfw: false });
+    expect(data!.images).toHaveLength(3);
+  });
+
+  it('falls back to phixiv when the API refuses', async () => {
+    const html = readFileSync(
+      join(__dirname, '../fixtures/pixiv/phixiv.html'),
+      'utf8',
+    );
+    const data = await PixivProvider.resolve(
+      'https://www.pixiv.net/artworks/152804742',
+      {
+        json: () => Promise.resolve({ error: true, message: '', body: [] }),
+        html: () => Promise.resolve(html),
+      },
+    );
+    expect(data).toMatchObject({ author: { name: '色素' }, nsfw: true });
   });
 });

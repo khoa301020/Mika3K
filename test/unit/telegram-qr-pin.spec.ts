@@ -1,28 +1,61 @@
 import { DeliveryStatus } from '../../src/features/delivery-tracker/delivery-tracker.types';
 import {
   isAwaitingPickup,
-  TelegramTrackerUiService,
-} from '../../src/features/delivery-tracker/telegram/telegram-tracker-ui.service';
-import { makeTracker } from './helpers';
+  TelegramQrPinService,
+} from '../../src/features/delivery-tracker/telegram/telegram-qr-pin.service';
 
-function setup() {
+/** Pin service over an in-memory collection and a fake carrier. */
+function setup(status: DeliveryStatus = DeliveryStatus.PENDING) {
+  let pins: any[] = [];
+  const match = (q: any) => (p: any) =>
+    (!q.code?.$in || q.code.$in.includes(p.code)) &&
+    (!q.chatId || p.chatId === q.chatId);
+  const pinModel = {
+    updateOne: (q: any, { $set }: any) => {
+      const found = pins.find(
+        (p) => p.chatId === q.chatId && p.messageId === q.messageId,
+      );
+      if (found) Object.assign(found, $set);
+      else pins.push({ ...q, ...$set, createdAt: new Date() });
+      return Promise.resolve();
+    },
+    find: (q: any = {}) => ({
+      lean: () => Promise.resolve(pins.filter(match(q))),
+    }),
+    deleteOne: (q: any) => {
+      pins = pins.filter(
+        (p) => !(p.chatId === q.chatId && p.messageId === q.messageId),
+      );
+      return Promise.resolve();
+    },
+  };
   const api = {
     pinChatMessage: jest.fn().mockResolvedValue(true),
     unpinChatMessage: jest.fn().mockResolvedValue(true),
   };
-  const trackerService = {
-    addTelegramPin: jest.fn().mockResolvedValue(undefined),
-    removeTelegramPins: jest.fn().mockResolvedValue(undefined),
+  const provider = {
+    fetchTracking: jest.fn().mockResolvedValue([{}]),
+    resolveStatus: jest.fn(() => status),
   };
-  const ui = new TelegramTrackerUiService(
-    { bot: { api } } as any,
-    trackerService as any,
-    {} as any,
+  const helper = {
+    detectProvider: () => 'SPX',
+    getProvider: () => provider,
+  };
+  const service = new TelegramQrPinService(
+    { bot: { api }, enabled: true } as any,
+    helper as any,
+    pinModel as any,
   );
-  return { api, trackerService, ui };
+  return {
+    service,
+    api,
+    provider,
+    pins: () => pins,
+    setStatus: (s: DeliveryStatus) => (status = s),
+  };
 }
 
-describe('QR pins', () => {
+describe('TelegramQrPinService', () => {
   it('awaits pickup only while pending', () => {
     expect(isAwaitingPickup(DeliveryStatus.PENDING)).toBe(true);
     expect(isAwaitingPickup(undefined)).toBe(true);
@@ -30,65 +63,54 @@ describe('QR pins', () => {
     expect(isAwaitingPickup(DeliveryStatus.CANCELLED)).toBe(false);
   });
 
-  it('pins a waiting code silently and remembers the pin', async () => {
+  it('pins silently and stores the pin', async () => {
     const t = setup();
-    const tracker = makeTracker({ lastKnownStatus: DeliveryStatus.PENDING });
-    await t.ui.pinQr('-100', tracker, 7);
+    await t.service.pin('-100', 7, 'spxvn1');
     expect(t.api.pinChatMessage).toHaveBeenCalledWith('-100', 7, {
       disable_notification: true,
     });
-    expect(t.trackerService.addTelegramPin).toHaveBeenCalledWith(
-      String((tracker as any)._id),
-      '-100',
-      7,
-    );
+    expect(t.pins()).toMatchObject([
+      { chatId: '-100', messageId: 7, code: 'SPXVN1' },
+    ]);
   });
 
-  it('does not pin a code already picked up', async () => {
-    const t = setup();
-    await t.ui.pinQr(
-      '-100',
-      makeTracker({ lastKnownStatus: DeliveryStatus.IN_TRANSIT }),
-      7,
-    );
-    expect(t.api.pinChatMessage).not.toHaveBeenCalled();
-  });
-
-  it('skips quietly when the bot may not pin', async () => {
+  it('skips quietly without the pin right', async () => {
     const t = setup();
     t.api.pinChatMessage.mockRejectedValueOnce(new Error('not enough rights'));
-    await t.ui.pinQr(
-      '-100',
-      makeTracker({ lastKnownStatus: DeliveryStatus.PENDING }),
-      7,
-    );
-    expect(t.trackerService.addTelegramPin).not.toHaveBeenCalled();
+    await t.service.pin('-100', 7, 'SPXVN1');
+    expect(t.pins()).toEqual([]);
   });
 
-  it('unpins only this chat and forgets the pins', async () => {
+  it('unpins a code in one chat only', async () => {
     const t = setup();
-    const tracker = makeTracker({
-      telegramPins: [
-        { chatId: '-100', messageId: 7 },
-        { chatId: '-100', messageId: 8 },
-        { chatId: '-200', messageId: 9 },
-      ],
-    });
-    await t.ui.unpinQrs(tracker, '-100');
-    expect(t.api.unpinChatMessage.mock.calls).toEqual([
-      ['-100', 7],
-      ['-100', 8],
-    ]);
-    expect(t.trackerService.removeTelegramPins).toHaveBeenCalledWith(
-      String((tracker as any)._id),
-      '-100',
-    );
+    await t.service.pin('-100', 7, 'SPXVN1');
+    await t.service.pin('-200', 8, 'SPXVN1');
+    await t.service.pin('-100', 9, 'SPXVN2');
+    expect(await t.service.unpinCodes(['SPXVN1', undefined], '-100')).toBe(1);
+    expect(t.api.unpinChatMessage).toHaveBeenCalledWith('-100', 7);
+    expect(t.pins().map((p) => p.messageId)).toEqual([8, 9]);
   });
 
-  it('does nothing without pins', async () => {
-    const t = setup();
-    await t.ui.unpinQrs(makeTracker(), '-100');
-    expect(t.api.unpinChatMessage).not.toHaveBeenCalled();
-    expect(t.trackerService.removeTelegramPins).not.toHaveBeenCalled();
+  it('pickup check keeps waiting codes and unpins picked-up ones everywhere', async () => {
+    const t = setup(DeliveryStatus.PENDING);
+    await t.service.pin('-100', 7, 'SPXVN1');
+    await t.service.pin('-200', 8, 'SPXVN1');
+    await t.service.checkPickups();
+    expect(t.pins()).toHaveLength(2);
+    expect(t.provider.fetchTracking).toHaveBeenCalledTimes(1); // once per code
+
+    t.setStatus(DeliveryStatus.IN_TRANSIT);
+    await t.service.checkPickups();
+    expect(t.pins()).toEqual([]);
+    expect(t.api.unpinChatMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops pins older than two weeks', async () => {
+    const t = setup(DeliveryStatus.PENDING);
+    await t.service.pin('-100', 7, 'SPXVN1');
+    t.pins()[0].createdAt = new Date(Date.now() - 15 * 24 * 3600 * 1000);
+    await t.service.checkPickups();
+    expect(t.pins()).toEqual([]);
+    expect(t.provider.fetchTracking).not.toHaveBeenCalled();
   });
 });

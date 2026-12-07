@@ -14,6 +14,10 @@ import {
   TelegramChatSettingsDocument,
 } from './telegram-chat-settings.schema';
 import { DeliveryTrackerDocument } from '../schemas/delivery-tracker.schema';
+import {
+  isAwaitingPickup,
+  TelegramQrPinService,
+} from './telegram-qr-pin.service';
 import { TelegramTrackCommands } from './telegram-track.commands';
 import { CB } from './telegram-track.formatter';
 import { TelegramTrackerUiService } from './telegram-tracker-ui.service';
@@ -61,6 +65,7 @@ export class TelegramQrHandler implements OnModuleInit {
     private readonly commands: TelegramTrackCommands,
     private readonly ui: TelegramTrackerUiService,
     private readonly trackerService: DeliveryTrackerService,
+    private readonly pins: TelegramQrPinService,
   ) {
     // Same prefixes the SPX tracker accepts (SPXVN…, international VN…).
     const prefixes = [...spxProvider.codePrefixes]
@@ -258,7 +263,12 @@ export class TelegramQrHandler implements OnModuleInit {
           },
         );
         this.ui.rememberQrMessage(chatId, found[0].code, sent.message_id, true);
-        if (tracker) await this.ui.pinQr(chatId, tracker, sent.message_id);
+        await this.pinIfWaiting(
+          chatId,
+          sent.message_id,
+          found[0].code,
+          tracker,
+        );
         await this.askMissingRemarks(ctx, found, tracked, created);
         return;
       }
@@ -279,8 +289,12 @@ export class TelegramQrHandler implements OnModuleInit {
         this.ui.rememberQrMessage(chatId, found[i].code, m.message_id, false),
       );
       for (const [i, m] of album.entries()) {
-        const t = tracked[i];
-        if (t) await this.ui.pinQr(chatId, t, m.message_id);
+        await this.pinIfWaiting(
+          chatId,
+          m.message_id,
+          found[i].code,
+          tracked[i],
+        );
       }
 
       const untracked = found.filter((_, i) => !tracked[i]);
@@ -299,6 +313,21 @@ export class TelegramQrHandler implements OnModuleInit {
     } catch (err) {
       this.logger.warn(`QR reply failed: ${String(err)}`);
     }
+  }
+
+  /**
+   * Pin a QR until the parcel is picked up, tracked or not (--no-tracking
+   * too). A tracked code already past pickup is not pinned; an untracked
+   * one is, and the pickup check unpins it if needed.
+   */
+  private async pinIfWaiting(
+    chatId: string,
+    messageId: number,
+    code: string,
+    tracker: DeliveryTrackerDocument | null,
+  ): Promise<void> {
+    if (tracker && !isAwaitingPickup(tracker.lastKnownStatus)) return;
+    await this.pins.pin(chatId, messageId, code);
   }
 
   /** Remark question for codes just tracked without one, after the QR. */

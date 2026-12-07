@@ -61,16 +61,6 @@ export class DeliveryTracker {
 
   @Prop({ type: [String], default: [] })
   aliasCodes: string[];
-
-  /**
-   * Telegram QR messages pinned for this code (still to be scanned at the
-   * drop-off point); unpinned once the carrier has picked the parcel up.
-   */
-  @Prop({
-    type: [{ chatId: String, messageId: Number, _id: false }],
-    default: [],
-  })
-  telegramPins: { chatId: string; messageId: number }[];
 }
 
 export const DeliveryTrackerSchema =

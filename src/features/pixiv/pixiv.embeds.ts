@@ -30,8 +30,14 @@ export function pixivImageUrls(
  * Used for login-only (R-18) works, whose image URLs pixiv's API hides.
  */
 export function phixivPageUrls(html: string, pageCount: number): string[] {
-  const [first] = parseOgMeta(html).images;
-  if (!first) return [];
+  const [og] = parseOgMeta(html).images;
+  if (!og) return [];
+  // Only the image path is taken from phixiv: Telegram fails to fetch some
+  // of phixiv's images (WEBPAGE_CURL_FAILED), the pximg proxy serves them.
+  const first = og.replace(
+    /^https?:\/\/(?:www\.)?phixiv\.net\/i\//,
+    `https://${PixivConstants.PROXY_IMG_DOMAIN}/`,
+  );
   if (!first.includes('_p0_')) return [first];
   return Array.from({ length: Math.max(1, pageCount) }, (_, i) =>
     first.replace('_p0_', `_p${i}_`),

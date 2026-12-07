@@ -3,6 +3,12 @@
  * carrier updates, the pickup check, supergroup migration and the pin-right
  * hint. Real handler, pin service and notifier; fake Telegram, Mongo, carrier.
  */
+// Rendering real QR images takes ~1s each: two-code cases hit jest's 5s
+// timeout on a busy machine. The image itself is not under test.
+jest.mock('qrcode', () => ({
+  toBuffer: jest.fn().mockResolvedValue(Buffer.from('qr')),
+}));
+
 import { TelegramService } from '../../src/core/telegram/telegram.service';
 import { PIN_RIGHT_HINT } from '../../src/core/telegram/telegram.service';
 import {

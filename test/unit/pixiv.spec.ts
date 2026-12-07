@@ -75,6 +75,28 @@ describe('pixiv (ajax API)', () => {
     expect(out).not.toContain('Views');
   });
 
+  it('falls back to the phixiv page when the API refuses', async () => {
+    const html = readFileSync(
+      join(__dirname, '../fixtures/pixiv/phixiv.html'),
+      'utf8',
+    );
+    const get = jest.fn((url: string) =>
+      url.includes('phixiv')
+        ? Promise.resolve({ data: html })
+        : Promise.resolve({ data: { error: true, message: '', body: [] } }),
+    );
+    const events = new PixivEvents({ get } as any, {} as any);
+    expect(await events.fetchIllust('152804742')).toBeNull();
+    const card = await events.fetchPhixiv('152804742');
+    expect(card).toMatchObject({
+      title: '非公式ファンアート',
+      author: { name: '色素' },
+      url: 'https://www.pixiv.net/artworks/152804742',
+      nsfw: true, // unknown rating: hidden outside NSFW channels
+    });
+    expect(card!.images![0]).toContain('phixiv.net/i/');
+  });
+
   it('R-18 work: hides images when asked and says why', () => {
     const r18 = { ...illustRes.body, xRestrict: 1 };
     const out = json(

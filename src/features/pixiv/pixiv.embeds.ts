@@ -4,6 +4,7 @@ import {
   V2TopLevelComponent,
 } from '../../shared/components-v2';
 import { formatNumber } from '../sns-embed/providers/twitter.provider';
+import { parseOgMeta } from '../sns-embed/providers/og';
 import { FxSnsMessage } from '../sns-embed/sns-embed.embeds';
 import { IFxEmbed } from '../sns-embed/types';
 import { PixivConstants } from './pixiv.constants';
@@ -82,3 +83,26 @@ export const PixivIllustMessage = (
       : undefined,
   });
 };
+
+/**
+ * Fallback when pixiv's API refuses (login-only R-18 works, outages): the
+ * phixiv artwork page. Only the first image and no stats or rating, so the
+ * work is treated as NSFW (the API mostly refuses R-18 works).
+ */
+export function phixivCard(html: string, illustId: string): IFxEmbed | null {
+  const og = parseOgMeta(html);
+  if (!og.title && !og.images.length) return null;
+  const m = og.title?.match(/^(.*) by \(@(.+)\)$/);
+  const url = PixivConstants.PIXIV_ILLUST_URL + illustId;
+  return {
+    source: 'pixiv',
+    platform: 'Pixiv (phixiv)',
+    url,
+    themeColor: PixivConstants.PIXIV_EMBED_COLOR,
+    author: { name: m?.[2] ?? 'pixiv', url },
+    title: m?.[1] ?? og.title ?? '',
+    description: og.description ?? '',
+    images: og.images,
+    nsfw: true,
+  };
+}

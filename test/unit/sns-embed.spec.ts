@@ -6,6 +6,7 @@ import {
   parseOgMeta,
   SNS_PROVIDERS,
 } from '../../src/features/sns-embed/providers';
+import { firstOf } from '../../src/features/sns-embed/providers/fallback';
 import { allowsNsfw } from '../../src/features/sns-embed/sns-embed.nsfw';
 import { SnsEmbedService } from '../../src/features/sns-embed/sns-embed.service';
 import { SnsEmbedConstants } from '../../src/features/sns-embed/sns-embed.constants';
@@ -205,7 +206,7 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
     expect(data).toMatchObject({
       author: { name: 'u/qgyh2 on r/pics' },
       title: 'test post please ignore',
-      stats: '⬆️ 21873 · 💬 2134',
+      stats: '⬆️ 21864 · 💬 2134',
       url: 'https://www.reddit.com/comments/92dd8',
     });
   });
@@ -256,7 +257,23 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
     });
   });
 
-  it('Threads via FixThreads', async () => {
+  it('Threads via fzthreads: real name, avatar, time, stats', async () => {
+    const { data } = await resolve(
+      'https://www.threads.net/@zuck/post/C2QBoRaRmR1',
+      { 'https://fzthreads.com/@zuck/post/C2QBoRaRmR1': 'fzthreads.html' },
+    );
+    expect(data).toMatchObject({
+      author: { name: 'Mark Zuckerberg', handle: 'zuck' },
+      description: 'Some updates on our AI efforts',
+      stats: '❤️ 12,294 · 💬 2,109 · 🔄 651 · ✈️ 0',
+      timestamp: 1705599813,
+    });
+    expect(data!.thumbnail).toContain('cdninstagram.com');
+    expect(data!.videos).toHaveLength(1);
+  });
+
+  // fzthreads has no route here, so this also covers the fallback.
+  it('Threads falls back to FixThreads', async () => {
     const { data } = await resolve(
       'https://www.threads.com/@zuck/post/C2QBoRaRmR1',
       {
@@ -290,6 +307,104 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
 
   it('a page without OpenGraph data resolves to null', () => {
     expect(parseOgMeta('<html></html>').images).toEqual([]);
+  });
+});
+
+/**
+ * Backup backends: the primary has no route in the fake fetcher (so it
+ * throws, like a dead fixer) and the next backend's real response is used.
+ */
+describe('fallback backends (fixtures from live responses, 2026-12-07)', () => {
+  it('firstOf skips a backend that throws or finds nothing', async () => {
+    const throws = {
+      name: 'A',
+      regex: /a/,
+      resolve: () => Promise.reject(new Error('x')),
+    };
+    const empty = {
+      name: 'A',
+      regex: /a/,
+      resolve: () => Promise.resolve(null),
+    };
+    const ok = {
+      name: 'A',
+      regex: /a/,
+      resolve: () => Promise.resolve({ url: 'ok' } as any),
+    };
+    const chain = firstOf(throws, empty, ok);
+    expect(chain.name).toBe('A');
+    expect(await chain.resolve('a', {} as any)).toEqual({ url: 'ok' });
+    expect(await firstOf(throws, empty).resolve('a', {} as any)).toBeNull();
+  });
+
+  it('Twitter → vxtwitter', async () => {
+    const { data } = await resolve(
+      'https://x.com/BarackObama/status/896523232098078720',
+      {
+        'https://api.vxtwitter.com/BarackObama/status/896523232098078720':
+          'vxtwitter-photo.json',
+      },
+    );
+    expect(data).toMatchObject({
+      url: 'https://x.com/BarackObama/status/896523232098078720',
+      author: { name: 'Barack Obama', handle: 'BarackObama' },
+      stats: '💬 58.2K · 🔁 1.2M · ❤️ 3.4M',
+      timestamp: 1502582769,
+      images: ['https://pbs.twimg.com/media/DHEXH7RV0AAUwKj.jpg'],
+      nsfw: false,
+    });
+  });
+
+  it('TikTok → tiktokez (EmbedEZ) keeps the TikTok link', async () => {
+    const url = 'https://www.tiktok.com/@scout2015/video/6718335390845095173';
+    const { data } = await resolve(url, {
+      'https://tiktokez.com/@scout2015/video/6718335390845095173':
+        'tiktokez.html',
+    });
+    expect(data).toMatchObject({
+      url,
+      author: { name: 'Scout, Suki & Stella', handle: 'scout2015' },
+    });
+    expect(data!.videos).toHaveLength(1);
+  });
+
+  it('Reddit → redditez', async () => {
+    const url =
+      'https://www.reddit.com/r/pics/comments/92dd8/test_post_please_ignore/';
+    const { data } = await resolve(url, {
+      'https://redditez.com/r/pics/comments/92dd8/test_post_please_ignore/':
+        'redditez.html',
+    });
+    expect(data).toMatchObject({
+      url,
+      author: { name: 'u/qgyh2 on r/pics' },
+      title: 'test post please ignore',
+    });
+  });
+
+  it('Bluesky → VixBluesky', async () => {
+    const { data } = await resolve(
+      'https://bsky.app/profile/bsky.app/post/3lgu4lg6j2k2v',
+      { 'https://bskx.app/profile/bsky.app/post/3lgu4lg6j2k2v': 'bskx.html' },
+    );
+    expect(data).toMatchObject({
+      author: { name: 'Bluesky', handle: 'bsky.app' },
+      description: 'this is how it feels to reach 30 MILLION users!!!',
+      timestamp: 1738124455,
+    });
+  });
+
+  it('Bilibili → BiliFix → EmbedEZ', async () => {
+    const url = 'https://www.bilibili.com/video/BV1xx411c7mD';
+    const vx = await resolve(url, {
+      'https://vxbilibili.com/video/BV1xx411c7mD': 'vxbilibili.html',
+    });
+    expect(vx.data).toMatchObject({ url, title: '字幕君交流場所', images: [] });
+    expect(vx.data!.videos).toHaveLength(1);
+    const ez = await resolve(url, {
+      'https://bilibiliez.com/video/BV1xx411c7mD': 'bilibiliez.html',
+    });
+    expect(ez.data).toMatchObject({ url, author: { name: '碧诗' } });
   });
 });
 

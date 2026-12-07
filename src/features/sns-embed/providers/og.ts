@@ -51,11 +51,11 @@ export function parseOgMeta(html: string): OgMeta {
   const color = one('theme-color');
   const oembed = oembedParams($);
   const images = [...new Set(all('og:image'))].filter(
-    (u) => !u.endsWith('/transparent.png'),
+    (u) => !u.includes('/transparent.png'),
   );
   return {
     title: one('og:title', 'twitter:title'),
-    description: one('og:description', 'twitter:description'),
+    description: one('og:description', 'twitter:description', 'description'),
     siteName: one('og:site_name'),
     url: one('og:url'),
     images,
@@ -169,7 +169,7 @@ export function splitNameHandle(text?: string): {
   name: string;
   handle?: string;
 } {
-  const m = text?.match(/^(.*?)\s*\(@([\w.:-]+)\)\s*$/);
+  const m = text?.match(/^(.*?)\s*\(@([^()\s]+)\)\s*$/u);
   return m ? { name: m[1], handle: m[2] } : { name: text ?? '' };
 }
 

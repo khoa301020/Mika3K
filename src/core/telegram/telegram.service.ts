@@ -9,6 +9,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Bot, Composer, Context, GrammyError, InlineKeyboard } from 'grammy';
 import type { Update, User } from 'grammy/types';
 import { Model } from 'mongoose';
+import { TelegramGroup, TelegramGroupDocument } from './telegram-group.schema';
 import {
   TelegramUser,
   TelegramUserDocument,
@@ -37,6 +38,10 @@ const describe = (u: Pick<TelegramUser, 'userId' | 'username' | 'name'>) =>
  * would act on (a command, or text a feature claims via `addTrigger`). That
  * message is held and the owner gets one request; on approval the held
  * messages are processed as if they had just arrived.
+ *
+ * Groups the owner added the bot to (or ran /trust in) are trusted: every
+ * member may use the bot there, approved or not. Private chats still need
+ * approval.
  */
 @Injectable()
 export class TelegramService implements OnModuleInit, OnApplicationShutdown {
@@ -45,6 +50,8 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
   private readonly ownerId: string | null;
   /** userId → status, so ordinary messages don't hit MongoDB. */
   private readonly statusCache = new Map<string, TelegramUserStatus | null>();
+  /** chatId → trusted group? */
+  private readonly trustCache = new Map<string, boolean>();
   private stopped = false;
   /** Feature checks: does this text ask the bot for something? */
   private readonly triggers: ((text: string) => boolean)[] = [];
@@ -61,6 +68,8 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
     config: ConfigService,
     @InjectModel(TelegramUser.name)
     private readonly userModel: Model<TelegramUserDocument>,
+    @InjectModel(TelegramGroup.name)
+    private readonly groupModel: Model<TelegramGroupDocument>,
   ) {
     const token =
       config.get<string>('TELEGRAM_BOT_TOKEN') ||
@@ -175,6 +184,57 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
     return status;
   }
 
+  private async isTrustedGroup(chatId: string): Promise<boolean> {
+    if (this.trustCache.has(chatId)) return this.trustCache.get(chatId)!;
+    const doc = await this.groupModel.findOne({ chatId }).lean();
+    const trusted = !!doc?.trusted;
+    this.trustCache.set(chatId, trusted);
+    return trusted;
+  }
+
+  private async setTrusted(
+    chatId: string,
+    trusted: boolean,
+    extra: Partial<Pick<TelegramGroup, 'title' | 'addedBy'>> = {},
+  ): Promise<void> {
+    await this.groupModel.updateOne(
+      { chatId },
+      { $set: { trusted, ...extra } },
+      { upsert: true },
+    );
+    this.trustCache.set(chatId, trusted);
+  }
+
+  /**
+   * The bot was added to or removed from a group. Added by the owner: the
+   * group is trusted. Added by someone else, or removed: not trusted.
+   */
+  private async onMyChatMember(ctx: Context): Promise<void> {
+    const update = ctx.myChatMember!;
+    if (update.chat.type === 'private' || update.chat.type === 'channel')
+      return;
+    const chatId = String(update.chat.id);
+    const isIn = ['member', 'administrator', 'restricted'].includes(
+      update.new_chat_member.status,
+    );
+    const wasIn = ['member', 'administrator', 'restricted'].includes(
+      update.old_chat_member.status,
+    );
+    const title = update.chat.title ?? '';
+    if (!isIn) {
+      await this.setTrusted(chatId, false, { title });
+    } else if (!wasIn) {
+      const byOwner = this.isOwner(update.from.id);
+      await this.setTrusted(chatId, byOwner, {
+        title,
+        addedBy: String(update.from.id),
+      });
+      this.logger.log(
+        `Added to Telegram group ${chatId} (${title}) by ${update.from.id}${byOwner ? ': trusted' : ''}.`,
+      );
+    }
+  }
+
   private async setStatus(
     userId: string,
     status: TelegramUserStatus,
@@ -191,9 +251,33 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
   private accessComposer(): Composer<Context> {
     const c = new Composer<Context>();
 
+    // Bot added to / removed from groups, whoever did it.
+    c.on('my_chat_member', async (ctx, next) => {
+      await this.onMyChatMember(ctx);
+      return next();
+    });
+    // A group upgraded to a supergroup keeps its trust under the new id.
+    c.on('message:migrate_to_chat_id', async (ctx, next) => {
+      const from = String(ctx.chat.id);
+      if (await this.isTrustedGroup(from)) {
+        await this.setTrusted(String(ctx.message.migrate_to_chat_id), true, {
+          title: 'title' in ctx.chat ? (ctx.chat.title ?? '') : '',
+        });
+      }
+      return next();
+    });
+
     c.use(async (ctx, next) => {
       const from = ctx.from;
       if (!from || this.isOwner(from.id)) return next();
+      const chat = ctx.chat;
+      if (
+        chat &&
+        (chat.type === 'group' || chat.type === 'supergroup') &&
+        (await this.isTrustedGroup(String(chat.id)))
+      ) {
+        return next();
+      }
       const userId = String(from.id);
       const status = await this.getStatus(userId);
       if (status === 'approved') return next();
@@ -258,6 +342,21 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
       }
     });
     owner.command('users', (ctx) => this.listUsers(ctx));
+    owner.command(['trust', 'untrust'], async (ctx) => {
+      if (ctx.chat.type !== 'group' && ctx.chat.type !== 'supergroup') {
+        await ctx.reply('Dùng lệnh này trong nhóm.');
+        return;
+      }
+      const trusted = ctx.message?.text?.startsWith('/trust') ?? false;
+      await this.setTrusted(String(ctx.chat.id), trusted, {
+        title: ctx.chat.title ?? '',
+      });
+      await ctx.reply(
+        trusted
+          ? '✅ Mọi thành viên nhóm này dùng được bot mà không cần duyệt.'
+          : '🔒 Thành viên nhóm này lại cần chủ bot duyệt mới dùng được bot.',
+      );
+    });
 
     return c;
   }

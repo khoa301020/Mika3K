@@ -61,16 +61,18 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
     event: TrackingEvent,
   ): Promise<void> {
     await this.sendHandlingChatErrors(target.chatId!, event);
-    // Picked up (or closed): the pinned QR in this chat is done with.
+    // Picked up (or closed): its QR needs no scanning anywhere any more.
+    // Every chat, not just this target: pickup is the parcel's, and a group
+    // that became a supergroup keeps its pins under the new id.
     if (
       (event.kind === 'update' && !isAwaitingPickup(event.status)) ||
       event.kind === 'autoFailed'
     ) {
       await this.pins
-        .unpinCodes(
-          [event.doc.trackingCode, event.doc.providerMeta?.displayCode],
-          target.chatId,
-        )
+        .unpinCodes([
+          event.doc.trackingCode,
+          event.doc.providerMeta?.displayCode,
+        ])
         .catch((err) => this.logger.debug(`QR unpin failed: ${String(err)}`));
     }
   }

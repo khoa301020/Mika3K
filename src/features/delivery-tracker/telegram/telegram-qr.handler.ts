@@ -87,6 +87,14 @@ export class TelegramQrHandler implements OnModuleInit {
     c.callbackQuery(/^t:q:([a-f0-9]{24})$/, (ctx) =>
       this.showQr(ctx, ctx.match[1]),
     );
+    // A group became a supergroup: its settings, pins and trackers follow.
+    c.on('message:migrate_to_chat_id', async (ctx, next) => {
+      await this.migrateChat(
+        String(ctx.chat.id),
+        String(ctx.message.migrate_to_chat_id),
+      );
+      return next();
+    });
     c.on(['message:text', 'message:caption'], (ctx, next) =>
       this.onMessage(ctx, next),
     );
@@ -131,6 +139,25 @@ export class TelegramQrHandler implements OnModuleInit {
   private cleanRemark(text: string): string | null {
     const value = text.replace(/\s+/g, ' ').replace(REMARK_TRIM, '').trim();
     return value ? value.slice(0, REMARK_MAX_LENGTH) : null;
+  }
+
+  async migrateChat(from: string, to: string): Promise<void> {
+    try {
+      const exists = await this.settingsModel.exists({ chatId: to });
+      if (!exists) {
+        await this.settingsModel.updateOne(
+          { chatId: from },
+          { $set: { chatId: to } },
+        );
+      }
+      await this.pins.migrateChat(from, to);
+      await this.trackerService.migrateTelegramChat(from, to);
+      this.cache.delete(from);
+      this.cache.delete(to);
+      this.logger.log(`Telegram chat ${from} migrated to ${to}`);
+    } catch (err) {
+      this.logger.warn(`Migrating chat ${from} failed: ${String(err)}`);
+    }
   }
 
   private async isEnabled(chatId: string): Promise<boolean> {

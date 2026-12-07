@@ -45,8 +45,13 @@ export class TelegramQrPinService {
         { upsert: true },
       );
     } catch (err) {
-      this.logger.debug(`QR not pinned in ${chatId}: ${String(err)}`);
+      this.logger.warn(`QR not pinned in ${chatId}: ${String(err)}`);
     }
+  }
+
+  /** A group became a supergroup: its pins live under the new id. */
+  async migrateChat(from: string, to: string): Promise<void> {
+    await this.pinModel.updateMany({ chatId: from }, { $set: { chatId: to } });
   }
 
   /** Unpin every QR of these codes (in one chat, or everywhere). */
@@ -113,7 +118,7 @@ export class TelegramQrPinService {
       await api
         ?.unpinChatMessage(p.chatId, p.messageId)
         .catch((err) =>
-          this.logger.debug(`QR not unpinned in ${p.chatId}: ${String(err)}`),
+          this.logger.warn(`QR not unpinned in ${p.chatId}: ${String(err)}`),
         );
       await this.pinModel.deleteOne({
         chatId: p.chatId,

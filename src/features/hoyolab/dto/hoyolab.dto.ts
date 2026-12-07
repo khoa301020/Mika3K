@@ -168,20 +168,49 @@ export class HoyolabReminderDto {
     required: false,
   })
   realmCurrency?: boolean;
+
+  @BooleanOption({
+    name: 'auto_redeem',
+    description: 'Tự nhập code mới khi vừa ra',
+    required: false,
+  })
+  autoRedeem?: boolean;
+
+  @BooleanOption({
+    name: 'daily_tasks',
+    description: 'Nhắc lúc 21:00 nếu chưa làm nhiệm vụ ngày',
+    required: false,
+  })
+  dailyTasks?: boolean;
 }
 
 export class HoyolabNotifyDto {
   @StringOption({
     name: 'via',
-    description: 'Nhận nhắc nhở qua đâu',
+    description: 'Gửi qua đâu',
     required: true,
     choices: [
       { name: 'Discord DM', value: 'discord' },
       { name: 'Telegram', value: 'telegram' },
       { name: 'Cả hai', value: 'both' },
+      { name: 'Không gửi (tác vụ vẫn chạy)', value: 'none' },
     ],
   })
-  via: 'discord' | 'telegram' | 'both';
+  via: 'discord' | 'telegram' | 'both' | 'none';
+
+  @StringOption({
+    name: 'type',
+    description: 'Loại thông báo (bỏ trống = tất cả)',
+    required: false,
+    choices: [
+      { name: 'Tất cả', value: 'all' },
+      { name: 'Tự nhập code', value: 'redeem' },
+      { name: 'Nhiệm vụ ngày 21:00', value: 'dailyTasks' },
+      { name: 'Stamina / expedition', value: 'stamina' },
+      { name: 'Cookie hết hạn', value: 'cookie' },
+    ],
+  })
+  type?: 'all' | 'redeem' | 'dailyTasks' | 'stamina' | 'cookie';
 
   @BooleanOption({
     name: 'relink',
@@ -189,4 +218,19 @@ export class HoyolabNotifyDto {
     required: false,
   })
   relink?: boolean;
+}
+
+export class HoyolabRunJobDto {
+  @StringOption({
+    name: 'job',
+    description: 'Tác vụ cần chạy ngay (owner)',
+    required: true,
+    choices: [
+      { name: 'Tự nhập code mới', value: 'autoRedeem' },
+      { name: 'Nhắc nhiệm vụ ngày', value: 'dailyTasks' },
+      { name: 'Nhắc stamina / expedition', value: 'reminders' },
+      { name: 'Điểm danh', value: 'dailySign' },
+    ],
+  })
+  job: 'autoRedeem' | 'dailyTasks' | 'reminders' | 'dailySign';
 }

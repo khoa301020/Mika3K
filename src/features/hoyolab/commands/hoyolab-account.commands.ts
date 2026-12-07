@@ -24,8 +24,33 @@ import { toV2 } from '../../../shared/components-v2';
 import { normalizeHoyolabCookie } from '../utils/cookie-parse';
 import { TG_LINK_PREFIX, TG_LINK_TTL_MS } from '../hoyolab.telegram';
 import { TelegramService } from '../../../core/telegram';
+import {
+  IHoyolabRecipient,
+  NOTIFY_KIND_LABEL,
+  NOTIFY_KINDS,
+  resolveVia,
+  THoyolabNotifyVia,
+} from '../hoyolab.notifier';
 import { randomBytes } from 'crypto';
 import { STAMINA_LABEL, NOTE_GAMES } from '../hoyolab-reminder.logic';
+
+const VIA_LABEL: Record<THoyolabNotifyVia, string> = {
+  discord: 'Discord',
+  telegram: 'Telegram',
+  both: 'Discord + Telegram',
+  none: '🔕 Không gửi (vẫn chạy)',
+};
+
+export function notifyRoutesText(
+  user: Pick<IHoyolabRecipient, 'notifyVia' | 'notifyChannels'>,
+): string {
+  return [
+    '📬 **Kênh thông báo HoYoLAB**',
+    ...NOTIFY_KINDS.map(
+      (k) => `- ${NOTIFY_KIND_LABEL[k]}: **${VIA_LABEL[resolveVia(user, k)]}**`,
+    ),
+  ].join('\n');
+}
 
 export const HOYOLAB_COOKIE_GUIDE = [
   '**Lấy cookie HoYoLAB** (cookie quan trọng là HttpOnly nên `document.cookie` không lấy được):',
@@ -64,19 +89,19 @@ export class HoyolabAccountCommands {
     await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
     const { remark } = dto;
     const check = normalizeHoyolabCookie(dto.cookie);
-    if (!check.ok) return interaction.editReply({ content: `❌ ${check.reason}` });
+    if (!check.ok)
+      return interaction.editReply({ content: `❌ ${check.reason}` });
     const { cookie } = check;
-    const ltokenWarning = check.hasLtoken
-      ? ''
-      : '\n⚠️ Không thấy `ltoken_v2`: điểm danh và redeem vẫn chạy, nhưng `/hoyolab note` và nhắc stamina sẽ không có dữ liệu.';
-
     try {
       const res: any = await this.httpService.get(
         HoYoLABConstants.HOYOLAB_GET_USER,
         { headers: { cookie } },
       );
       if (res.data?.retcode === -100 || res.retcode === -100)
-        return interaction.editReply({ content: '❌ Cookie expired.' });
+        return interaction.editReply({
+          content:
+            '❌ HoYoLAB báo cookie hết hạn. Đăng nhập lại hoyolab.com rồi copy cookie mới (xem `/hoyolab guide`).',
+        });
 
       await this.cacheService.set(`${interaction.user.id}-hoyolab`, {
         remark,
@@ -116,7 +141,7 @@ export class HoyolabAccountCommands {
         );
 
       return interaction.editReply({
-        content: `Select account for **${remark}** (multiple choices)${ltokenWarning}`,
+        content: `Select account for **${remark}** (multiple choices)`,
         components: [rowSelectAccount],
       });
     } catch (e) {
@@ -235,7 +260,10 @@ export class HoyolabAccountCommands {
     return interaction.editReply(toV2({ embeds }));
   }
 
-  @Subcommand({ name: 'guide', description: 'Cách lấy cookie HoYoLAB nhanh nhất' })
+  @Subcommand({
+    name: 'guide',
+    description: 'Cách lấy cookie HoYoLAB nhanh nhất',
+  })
   public async guide(@Context() [interaction]: SlashCommandContext) {
     return interaction.reply({
       flags: [MessageFlags.Ephemeral],
@@ -245,7 +273,8 @@ export class HoyolabAccountCommands {
 
   @Subcommand({
     name: 'notify',
-    description: 'Chọn nhận nhắc nhở qua Discord, Telegram hoặc cả hai',
+    description:
+      'Chọn kênh thông báo (Discord/Telegram/cả hai/tắt) cho từng loại',
   })
   public async notify(
     @Context() [interaction]: SlashCommandContext,
@@ -253,41 +282,40 @@ export class HoyolabAccountCommands {
   ) {
     await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
     const userId = interaction.user.id;
-    const user = await this.hoyolabService.getUserInfo(userId);
+    const kind = dto.type ?? 'all';
+    const wantsTelegram = dto.via === 'telegram' || dto.via === 'both';
+    if (wantsTelegram && !this.telegram.enabled)
+      return interaction.editReply({
+        content: '❌ Bot Telegram chưa được bật trên server này.',
+      });
+
+    const user = await this.hoyolabService.setNotifyRoute(
+      userId,
+      kind,
+      dto.via,
+    );
     if (!user)
       return interaction.editReply({
         content: '❌ Account data not found, please save the cookie first.',
       });
 
-    if (dto.via === 'discord') {
-      await this.hoyolabService.setNotifyVia(userId, 'discord');
-      return interaction.editReply({ content: '✅ Nhắc nhở sẽ gửi qua Discord DM.' });
-    }
-    if (!this.telegram.enabled)
-      return interaction.editReply({
-        content: '❌ Bot Telegram chưa được bật trên server này.',
-      });
-
-    if (user.telegramId && !dto.relink) {
-      await this.hoyolabService.setNotifyVia(userId, dto.via);
-      return interaction.editReply({
-        content: `✅ Nhắc nhở sẽ gửi qua ${dto.via === 'both' ? 'Discord và Telegram' : 'Telegram'}.`,
-      });
-    }
-
-    const code = randomBytes(4).toString('hex').toUpperCase();
-    await this.cacheService.set(`${TG_LINK_PREFIX}${code}`, userId, TG_LINK_TTL_MS);
-    // Saved now; until linked, alerts keep falling back to Discord.
-    await this.hoyolabService.setNotifyVia(userId, dto.via);
-    const botName = this.telegram.bot?.botInfo?.username;
-    return interaction.editReply({
-      content: [
+    const lines = [notifyRoutesText(user)];
+    if (wantsTelegram && (!user.telegramId || dto.relink)) {
+      const code = randomBytes(4).toString('hex').toUpperCase();
+      await this.cacheService.set(
+        `${TG_LINK_PREFIX}${code}`,
+        userId,
+        TG_LINK_TTL_MS,
+      );
+      const botName = this.telegram.bot?.botInfo?.username;
+      lines.push(
+        '',
         '🔗 **Liên kết Telegram** (mã hết hạn sau 10 phút):',
-        `Gửi cho bot ${botName ? `<https://t.me/${botName}>` : 'Telegram của Mika3K'} lệnh:`,
-        `\`/hoyolink ${code}\``,
-        'Nếu bot hỏi duyệt, chờ owner duyệt rồi gửi lại lệnh. Trước khi liên kết xong, nhắc nhở vẫn gửi qua Discord.',
-      ].join('\n'),
-    });
+        `Gửi cho bot ${botName ? `<https://t.me/${botName}>` : 'Telegram của Mika3K'} lệnh \`/hoyolink ${code}\``,
+        '-# Chưa liên kết xong thì tin Telegram sẽ gửi qua Discord.',
+      );
+    }
+    return interaction.editReply({ content: lines.join('\n') });
   }
 
   @Subcommand({
@@ -311,6 +339,8 @@ export class HoyolabAccountCommands {
         if (dto.expeditions !== undefined) next.expeditions = dto.expeditions;
         if (dto.realmCurrency !== undefined)
           next.realmCurrency = dto.realmCurrency;
+        if (dto.autoRedeem !== undefined) next.autoRedeem = dto.autoRedeem;
+        if (dto.dailyTasks !== undefined) next.dailyTasks = dto.dailyTasks;
         if (dto.game && dto.threshold !== undefined)
           next.thresholds[dto.game] = dto.threshold || null;
         return next;
@@ -328,6 +358,8 @@ export class HoyolabAccountCommands {
       ),
       `- Expedition / Assignment xong: **${settings.expeditions ? 'BẬT' : 'TẮT'}**`,
       `- Realm Currency đầy: **${settings.realmCurrency ? 'BẬT' : 'TẮT'}**`,
+      `- Nhắc nhiệm vụ ngày lúc 21:00: **${settings.dailyTasks !== false ? 'BẬT' : 'TẮT'}**`,
+      `- Tự nhập code mới (mỗi giờ, không phụ thuộc nút bật/tắt chung): **${settings.autoRedeem !== false ? 'BẬT' : 'TẮT'}**`,
     ];
     return interaction.editReply({ content: lines.join('\n') });
   }

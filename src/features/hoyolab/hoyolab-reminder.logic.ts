@@ -1,4 +1,5 @@
 import type { THoyoGame } from './types/hoyolab';
+import { progressBar } from './hoyolab-card';
 
 export type TNoteGame = Extract<THoyoGame, 'genshin' | 'hsr' | 'zzz'>;
 export const NOTE_GAMES: TNoteGame[] = ['genshin', 'hsr', 'zzz'];
@@ -9,6 +10,10 @@ export interface IReminderSettings {
   thresholds?: Partial<Record<TNoteGame, number | null>>;
   expeditions: boolean;
   realmCurrency: boolean;
+  /** Redeem new codes from hoyo-codes automatically. */
+  autoRedeem?: boolean;
+  /** 21:00 reminder when dailies are not done. */
+  dailyTasks?: boolean;
 }
 
 /** Which alerts were already sent for the current fill cycle of one account. */
@@ -23,6 +28,8 @@ export const DEFAULT_REMINDER_SETTINGS: IReminderSettings = {
   thresholds: {},
   expeditions: true,
   realmCurrency: true,
+  autoRedeem: true,
+  dailyTasks: true,
 };
 
 export const STAMINA_LABEL: Record<TNoteGame, string> = {
@@ -123,14 +130,14 @@ export function evaluateReminders(
     const threshold = staminaThreshold(game, stamina.max, settings);
     const reached = stamina.current >= threshold;
     if (reached && !prev.stamina) {
-      const full =
+      const eta =
         stamina.current >= stamina.max
-          ? ' (đã đầy!)'
+          ? ' · **đã đầy!**'
           : stamina.secondsToFull
-            ? ` — đầy <t:${nowSec + stamina.secondsToFull}:R>`
+            ? ` · đầy <t:${nowSec + stamina.secondsToFull}:R>`
             : '';
       alerts.push(
-        `⚡ ${STAMINA_LABEL[game]}: **${stamina.current}/${stamina.max}**${full}`,
+        `⚡ ${STAMINA_LABEL[game]} ${progressBar(stamina.current, stamina.max)} **${stamina.current}/${stamina.max}**${eta}`,
       );
     }
     next.stamina = reached;
@@ -141,8 +148,8 @@ export function evaluateReminders(
     if (done && !prev.expeditions)
       alerts.push(
         game === 'hsr'
-          ? '🧭 Tất cả Assignment đã xong.'
-          : '🧭 Tất cả Expedition đã xong.',
+          ? '🧭 Assignment đã xong hết'
+          : '🧭 Expedition đã xong hết',
       );
     next.expeditions = done;
   }
@@ -151,7 +158,7 @@ export function evaluateReminders(
     const capped = realmCurrencyCapped(game, note);
     if (capped && !prev.realmCurrency)
       alerts.push(
-        `🏠 Realm Currency đã đầy: **${note.current_home_coin}/${note.max_home_coin}**`,
+        `🏠 Realm Currency **${note.current_home_coin}/${note.max_home_coin}** · đã đầy`,
       );
     next.realmCurrency = capped;
   }
@@ -160,6 +167,6 @@ export function evaluateReminders(
 }
 
 /** retcodes HoYoLAB uses for a dead or logged-out cookie. */
-export const COOKIE_EXPIRED_RETCODES = new Set([-100, 10001, 10103]);
+export const COOKIE_EXPIRED_RETCODES = new Set([-100, -1071, 10001, 10103]);
 export const isCookieExpiredRetcode = (code: unknown): boolean =>
   typeof code === 'number' && COOKIE_EXPIRED_RETCODES.has(code);

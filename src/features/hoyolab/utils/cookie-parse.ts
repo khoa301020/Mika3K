@@ -58,8 +58,7 @@ export function parseCookieInput(input: string): Record<string, string> {
 }
 
 export type CookieCheck =
-  | { ok: true; cookie: string; hasLtoken: boolean }
-  | { ok: false; reason: string };
+  { ok: true; cookie: string } | { ok: false; reason: string };
 
 /** Keep only the HoYoLAB keys and say what is missing, in Vietnamese. */
 export function normalizeHoyolabCookie(input: string): CookieCheck {
@@ -67,11 +66,16 @@ export function normalizeHoyolabCookie(input: string): CookieCheck {
   const hasAccount =
     (parsed.cookie_token_v2 && parsed.account_id_v2) ||
     (parsed.cookie_token && parsed.account_id);
-  if (!hasAccount)
+  const hasLtoken =
+    (parsed.ltoken_v2 && parsed.ltuid_v2) || (parsed.ltoken && parsed.ltuid);
+  const missing = [
+    !hasAccount && '`cookie_token_v2` / `account_id_v2`',
+    !hasLtoken && '`ltoken_v2` / `ltuid_v2`',
+  ].filter(Boolean);
+  if (missing.length)
     return {
       ok: false,
-      reason:
-        'Thiếu `cookie_token_v2` / `account_id_v2`. Hãy đăng nhập hoyolab.com rồi copy lại toàn bộ cookie (xem `/hoyolab guide`).',
+      reason: `Thiếu ${missing.join(' và ')}. Hãy đăng nhập hoyolab.com rồi copy lại toàn bộ cookie (xem \`/hoyolab guide\`).`,
     };
   const cookie = HOYOLAB_COOKIE_KEYS.filter((k) => parsed[k])
     .map((k) => `${k}=${parsed[k]}`)
@@ -79,6 +83,5 @@ export function normalizeHoyolabCookie(input: string): CookieCheck {
   return {
     ok: true,
     cookie,
-    hasLtoken: !!(parsed.ltoken_v2 || parsed.ltoken),
   };
 }

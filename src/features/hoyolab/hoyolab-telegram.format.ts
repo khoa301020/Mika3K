@@ -25,6 +25,7 @@ export function discordToTelegramHtml(text: string): string {
   s = escapeHtml(s)
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/^([├└┌│ ]*)-# (.+)$/gm, '$1<i>$2</i>')
     .replace(/\u0000(\d+)\u0000/g, (_, i) => stamps[Number(i)]);
   return s;
 }

@@ -4,6 +4,7 @@ import { Model } from 'mongoose';
 import { AppHttpService } from '../../shared/http';
 import { AppCacheService } from '../../shared/cache';
 import { Hoyolab, HoyolabDocument } from './hoyolab.schema';
+import type { THoyoNotifyKind, THoyolabNotifyVia } from './hoyolab.notifier';
 import { HoYoLABConstants } from './hoyolab.constants';
 import type {
   IHoYoLABUser,
@@ -167,18 +168,21 @@ export class HoyolabService implements OnModuleInit {
   }
 
   async linkTelegram(userId: string, telegramId: string): Promise<void> {
-    await this.hoyolabModel.updateOne(
-      { userId },
-      { telegramId, notifyVia: 'telegram' },
-    );
+    await this.hoyolabModel.updateOne({ userId }, { telegramId });
   }
 
-  async setNotifyVia(
+  /** kind 'all' sets the default and clears per-kind overrides. */
+  async setNotifyRoute(
     userId: string,
-    notifyVia: 'discord' | 'telegram' | 'both',
+    kind: THoyoNotifyKind | 'all',
+    via: THoyolabNotifyVia,
   ): Promise<HoyolabDocument | null> {
+    const update =
+      kind === 'all'
+        ? { $set: { notifyVia: via }, $unset: { notifyChannels: 1 } }
+        : { $set: { [`notifyChannels.${kind}`]: via } };
     return (await this.hoyolabModel
-      .findOneAndUpdate({ userId }, { notifyVia }, { returnDocument: 'after' })
+      .findOneAndUpdate({ userId }, update, { returnDocument: 'after' })
       .lean()) as HoyolabDocument | null;
   }
 
@@ -341,42 +345,8 @@ export class HoyolabService implements OnModuleInit {
       });
 
       for (const account of redeemAccounts) {
-        const param = new URLSearchParams({
-          t: Date.now().toString(),
-          uid: account.game_uid,
-          region: account.region,
-          lang: 'en',
-          cdkey: code,
-          game_biz: account.game_biz,
-          sLangKey: 'en-us',
-        }).toString();
-
-        let resultCode = -1;
-        let resultMessage = 'HTTP Error';
-
-        try {
-          const res =
-            target === 'zzz'
-              ? await this.httpService.post(
-                  HoYoLABConstants.REDEEM_CODE_API[target],
-                  Object.fromEntries(new URLSearchParams(param)),
-                  {
-                    headers: {
-                      cookie: hoyoUser.cookieString,
-                      referer: 'https://zenless.hoyoverse.com/',
-                      origin: 'https://zenless.hoyoverse.com',
-                    },
-                  },
-                )
-              : await this.httpService.get(
-                  `${HoYoLABConstants.REDEEM_CODE_API[target]}?${param}`,
-                  { headers: { cookie: hoyoUser.cookieString } },
-                );
-          resultCode = res.data?.retcode ?? -1;
-          resultMessage = res.data?.message ?? 'Unknown';
-        } catch {
-          // Keep defaults
-        }
+        const { retcode: resultCode, message: resultMessage } =
+          await this.redeemOne(account, hoyoUser.cookieString, code);
 
         result[result.length - 1].accounts.push({
           nickname: account.nickname,
@@ -399,4 +369,90 @@ export class HoyolabService implements OnModuleInit {
 
     return result;
   }
+
+  /** One code for one game account. Never throws: HTTP errors are -1. */
+  async redeemOne(
+    account: IHoYoLABGameAccount,
+    cookie: string,
+    code: string,
+  ): Promise<{ retcode: number; message: string }> {
+    const target = account.game as THoyoGame;
+    const params = {
+      t: Date.now().toString(),
+      uid: account.game_uid,
+      region: account.region,
+      lang: 'en',
+      cdkey: code,
+      game_biz: account.game_biz,
+      sLangKey: 'en-us',
+    };
+    try {
+      const res =
+        target === 'zzz'
+          ? await this.httpService.post(
+              HoYoLABConstants.REDEEM_CODE_API[target],
+              params,
+              {
+                headers: {
+                  cookie,
+                  referer: 'https://zenless.hoyoverse.com/',
+                  origin: 'https://zenless.hoyoverse.com',
+                },
+              },
+            )
+          : await this.httpService.get(
+              `${HoYoLABConstants.REDEEM_CODE_API[target]}?${new URLSearchParams(params).toString()}`,
+              { headers: { cookie } },
+            );
+      return {
+        retcode: res.data?.retcode ?? -1,
+        message: res.data?.message ?? 'Unknown',
+      };
+    } catch {
+      return { retcode: -1, message: 'HTTP Error' };
+    }
+  }
+
+  /**
+   * Codes that still work, from seriaati/hoyo-codes (the source hoyo-buddy
+   * uses). Empty on any failure: auto-redeem just skips that run.
+   */
+  async fetchActiveCodes(
+    game: THoyoGame,
+  ): Promise<Array<{ code: string; rewards?: string }>> {
+    const key = HOYO_CODES_GAME[game];
+    if (!key) return [];
+    try {
+      const res = await this.httpService.get(
+        `https://hoyo-codes.seria.moe/codes?game=${key}`,
+        { timeout: 15000 },
+      );
+      const list: any[] = res.data?.codes ?? [];
+      return list
+        .filter((c) => c?.code && (c.status ?? 'OK') === 'OK')
+        .map((c) => ({ code: String(c.code).trim(), rewards: c.rewards }));
+    } catch (e) {
+      this.logger.warn(`hoyo-codes ${key}: ${(e as Error)?.message}`);
+      return [];
+    }
+  }
+
+  /** Remember codes that reached a final answer for one account. */
+  async addTriedCodes(
+    userId: string,
+    accountKey: string,
+    codes: string[],
+  ): Promise<void> {
+    if (!codes.length) return;
+    await this.hoyolabModel.updateOne(
+      { userId },
+      { $addToSet: { [`redeemedCodes.${accountKey}`]: { $each: codes } } },
+    );
+  }
 }
+
+const HOYO_CODES_GAME: Partial<Record<THoyoGame, string>> = {
+  genshin: 'genshin',
+  hsr: 'hkrpg',
+  zzz: 'nap',
+};

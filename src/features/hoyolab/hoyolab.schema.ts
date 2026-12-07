@@ -27,7 +27,11 @@ export class Hoyolab {
 
   /** Where alerts go; default Discord DM. */
   @Prop({ required: false, type: String, default: 'discord' })
-  notifyVia?: 'discord' | 'telegram' | 'both';
+  notifyVia?: 'discord' | 'telegram' | 'both' | 'none';
+
+  /** Per-kind overrides of notifyVia: redeem, dailyTasks, stamina, cookie. */
+  @Prop({ required: false, type: Object, default: undefined })
+  notifyChannels?: Record<string, 'discord' | 'telegram' | 'both' | 'none'>;
 
   /** Telegram chat id, set by `/hoyolink` after a code from Discord. */
   @Prop({ required: false, type: String, default: null })
@@ -40,6 +44,10 @@ export class Hoyolab {
   /** Per account (`game:uid`) flags so each alert fires once per cycle. */
   @Prop({ required: false, type: Object, default: {} })
   reminderState?: Record<string, IReminderState>;
+
+  /** Auto-redeem: codes with a final answer per account (`game:uid`). */
+  @Prop({ required: false, type: Object, default: {} })
+  redeemedCodes?: Record<string, string[]>;
 }
 
 export const HoyolabSchema = SchemaFactory.createForClass(Hoyolab);

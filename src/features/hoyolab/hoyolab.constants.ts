@@ -10,8 +10,9 @@ export const getEventBaseUrl = (game: THoyoGame) => {
 };
 
 export class HoYoLABConstants {
+  // The CookieToken variant answers -100 for v2 cookies; ltoken works (genshin.py).
   public static readonly HOYOLAB_GET_USER =
-    'https://api-account-os.hoyoverse.com/account/binding/api/getUserGameRolesByCookieToken';
+    'https://api-os-takumi.hoyoverse.com/binding/api/getUserGameRolesByLtoken';
   public static readonly REDEEM_TARGET: { [key in THoyoGame]: any } = {
     genshin: {
       name: 'Genshin Impact',

@@ -2,13 +2,53 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Client } from 'discord.js';
 import { TelegramService } from '../../core/telegram';
 import { discordToTelegramHtml } from './hoyolab-telegram.format';
+import {
+  IHoyoCard,
+  renderCardDiscord,
+  renderCardTelegram,
+} from './hoyolab-card';
 
-export type THoyolabNotifyVia = 'discord' | 'telegram' | 'both';
+/** A card, or plain Discord-markdown text for one-off notices. */
+export type THoyoMessage = IHoyoCard | string;
+
+export const discordPayload = (m: THoyoMessage) =>
+  typeof m === 'string' ? { content: m } : renderCardDiscord(m);
+export const telegramHtml = (m: THoyoMessage) =>
+  typeof m === 'string' ? discordToTelegramHtml(m) : renderCardTelegram(m);
+
+export type THoyolabNotifyVia = 'discord' | 'telegram' | 'both' | 'none';
+
+/** Notification kinds that can be routed separately. */
+export const NOTIFY_KINDS = [
+  'redeem',
+  'dailyTasks',
+  'stamina',
+  'cookie',
+] as const;
+export type THoyoNotifyKind = (typeof NOTIFY_KINDS)[number];
+
+export const NOTIFY_KIND_LABEL: Record<THoyoNotifyKind, string> = {
+  redeem: 'Tự nhập code',
+  dailyTasks: 'Nhiệm vụ ngày 21:00',
+  stamina: 'Stamina / expedition',
+  cookie: 'Cookie hết hạn',
+};
 
 export interface IHoyolabRecipient {
   userId: string;
+  /** Default for every kind. */
   notifyVia?: THoyolabNotifyVia | null;
+  /** Per-kind overrides of notifyVia. */
+  notifyChannels?: Partial<Record<THoyoNotifyKind, THoyolabNotifyVia>> | null;
   telegramId?: string | null;
+}
+
+/** Where one kind of message goes for this user ('none' = stay silent). */
+export function resolveVia(
+  to: Pick<IHoyolabRecipient, 'notifyVia' | 'notifyChannels'>,
+  kind: THoyoNotifyKind,
+): THoyolabNotifyVia {
+  return to.notifyChannels?.[kind] ?? to.notifyVia ?? 'discord';
 }
 
 /** Sends HoYoLAB alerts to Discord DM and/or Telegram, per user choice. */
@@ -22,8 +62,13 @@ export class HoyolabNotifier {
   ) {}
 
   /** Discord-markdown text; returns true if at least one channel got it. */
-  async send(to: IHoyolabRecipient, content: string): Promise<boolean> {
-    const via = to.notifyVia ?? 'discord';
+  async send(
+    to: IHoyolabRecipient,
+    kind: THoyoNotifyKind,
+    content: THoyoMessage,
+  ): Promise<boolean> {
+    const via = resolveVia(to, kind);
+    if (via === 'none') return false;
     const wantTelegram =
       (via === 'telegram' || via === 'both') &&
       !!to.telegramId &&
@@ -37,10 +82,10 @@ export class HoyolabNotifier {
     return ok;
   }
 
-  private async toDiscord(userId: string, content: string): Promise<boolean> {
+  async toDiscord(userId: string, content: THoyoMessage): Promise<boolean> {
     try {
       const user = await this.client.users.fetch(userId);
-      await user.send({ content });
+      await user.send(discordPayload(content) as any);
       return true;
     } catch (e) {
       this.logger.warn(`Cannot DM ${userId}: ${(e as Error)?.message}`);
@@ -48,13 +93,12 @@ export class HoyolabNotifier {
     }
   }
 
-  private async toTelegram(chatId: string, content: string): Promise<boolean> {
+  async toTelegram(chatId: string, content: THoyoMessage): Promise<boolean> {
     try {
-      await this.telegram.bot!.api.sendMessage(
-        chatId,
-        discordToTelegramHtml(content),
-        { parse_mode: 'HTML', link_preview_options: { is_disabled: true } },
-      );
+      await this.telegram.bot!.api.sendMessage(chatId, telegramHtml(content), {
+        parse_mode: 'HTML',
+        link_preview_options: { is_disabled: true },
+      });
       return true;
     } catch (e) {
       this.logger.warn(

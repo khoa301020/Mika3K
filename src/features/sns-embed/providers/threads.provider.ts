@@ -17,5 +17,7 @@ export const ThreadsProvider = ogProvider({
     },
     title: '',
     description: og.description ?? og.siteName ?? '',
+    // oEmbed text = "❤️ 12,294 likes | 💬 2,109"
+    stats: og.oembedText?.replace(/ likes?/, '').replace(' | ', ' · '),
   }),
 });

@@ -258,6 +258,7 @@ export class TelegramQrHandler implements OnModuleInit {
           },
         );
         this.ui.rememberQrMessage(chatId, found[0].code, sent.message_id, true);
+        if (tracker) await this.ui.pinQr(chatId, tracker, sent.message_id);
         await this.askMissingRemarks(ctx, found, tracked, created);
         return;
       }
@@ -277,6 +278,10 @@ export class TelegramQrHandler implements OnModuleInit {
       album.forEach((m, i) =>
         this.ui.rememberQrMessage(chatId, found[i].code, m.message_id, false),
       );
+      for (const [i, m] of album.entries()) {
+        const t = tracked[i];
+        if (t) await this.ui.pinQr(chatId, t, m.message_id);
+      }
 
       const untracked = found.filter((_, i) => !tracked[i]);
       if (untracked.length && !noTrack) {

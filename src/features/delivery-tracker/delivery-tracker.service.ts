@@ -517,6 +517,24 @@ export class DeliveryTrackerService {
     return res.modifiedCount;
   }
 
+  async addTelegramPin(
+    trackerId: string,
+    chatId: string,
+    messageId: number,
+  ): Promise<void> {
+    await this.trackerModel.updateOne(
+      { _id: trackerId },
+      { $addToSet: { telegramPins: { chatId, messageId } } },
+    );
+  }
+
+  async removeTelegramPins(trackerId: string, chatId: string): Promise<void> {
+    await this.trackerModel.updateOne(
+      { _id: trackerId },
+      { $pull: { telegramPins: { chatId } } },
+    );
+  }
+
   /** A group became a supergroup: Telegram gave it a new chat id. */
   async migrateTelegramChat(oldChatId: string, newChatId: string) {
     await this.trackerModel.updateMany(

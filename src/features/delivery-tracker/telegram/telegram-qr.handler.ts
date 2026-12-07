@@ -25,6 +25,13 @@ const REMARK_MAX_LENGTH = 100;
 /** Punctuation people put between a code and its remark. */
 const REMARK_TRIM = /^[\s\-–—:;,.|/]+|[\s\-–—:;,.|/]+$/g;
 
+/** `--no-tracking` (also --no--tracking, --notrack): QR only, no tracking. */
+const NO_TRACK_FLAG = /(^|\s)--?no-{0,2}track(?:ing)?(?=\s|$)/gi;
+
+export function hasNoTrackFlag(text: string): boolean {
+  return new RegExp(NO_TRACK_FLAG.source, 'i').test(text);
+}
+
 export interface FoundCode {
   code: string;
   /** Text written next to the code in the same message, if any. */
@@ -88,7 +95,9 @@ export class TelegramQrHandler implements OnModuleInit {
    * it up to the next code. With a single code, the rest of the message
    * (before and after it) is the remark.
    */
-  findCodes(text: string): FoundCode[] {
+  findCodes(rawText: string): FoundCode[] {
+    // The flag is an instruction, never part of a remark.
+    const text = rawText.replace(NO_TRACK_FLAG, ' ');
     const matches = [...text.matchAll(this.codeRegex)].filter(
       (m) => this.trackerHelper.detectProvider(m[0]) === DeliveryProvider.SPX,
     );
@@ -194,6 +203,7 @@ export class TelegramQrHandler implements OnModuleInit {
 
     const found = this.findCodes(text);
     if (!found.length) return next();
+    const noTrack = hasNoTrackFlag(text);
 
     try {
       await ctx.replyWithChatAction('upload_photo');
@@ -202,13 +212,14 @@ export class TelegramQrHandler implements OnModuleInit {
           QRCode.toBuffer(f.code, { type: 'png', width: 512, margin: 2 }),
         ),
       );
-      // Dropping a code tracks it here (already tracked: kept as is).
+      // Dropping a code tracks it here (already tracked: kept as is),
+      // unless the message says --no-tracking.
       // One by one: the same code twice must not race into two trackers.
       const tracked: (DeliveryTrackerDocument | null)[] = [];
       const created = new Set<string>();
       for (const f of found) {
         let t = await this.commands.findInScope(ctx, f.code);
-        if (!t) {
+        if (!t && !noTrack) {
           t = await this.commands.trackInScope(
             ctx,
             f.code,
@@ -268,7 +279,7 @@ export class TelegramQrHandler implements OnModuleInit {
       );
 
       const untracked = found.filter((_, i) => !tracked[i]);
-      if (untracked.length) {
+      if (untracked.length && !noTrack) {
         const kb = new InlineKeyboard();
         untracked.forEach((f, i) => {
           kb.text(`📦 …${f.code.slice(-6)}`, CB.qrTrack + f.code);

@@ -36,7 +36,7 @@ const HELP = [
   '',
   '👥 Trong nhóm, đơn thuộc về cả nhóm: ai cũng sửa, làm mới, bỏ theo dõi được.',
   '🔗 /link — liên kết Discord · /unlink — hủy liên kết',
-  '🔳 /qr <code>on|off</code> — tự tạo mã QR khi có mã SPX trong chat',
+  '🔳 /qr <code>on|off</code> — thả mã SPX vào chat là có QR và tự theo dõi (thêm <code>--no-tracking</code> để chỉ lấy QR)',
   '🔕 /silent — im lặng cập nhật trung chuyển hoặc ban đêm',
 ].join('\n');
 

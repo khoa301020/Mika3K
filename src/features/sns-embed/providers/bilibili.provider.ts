@@ -22,7 +22,8 @@ export const BilibiliProvider = ogProvider({
         url,
       },
       title: hasUploader ? rest.join(' - ') : (og.title ?? ''),
-      description: [og.siteName, og.description].filter(Boolean).join('\n'),
+      description: og.description ?? '',
+      stats: og.siteName?.replace(/ (?=[👍🪙⭐])/gu, ' · '),
     };
   },
 });

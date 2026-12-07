@@ -29,8 +29,6 @@ export function formatNumber(num: number): string {
   return num.toString();
 }
 
-const relative = (unix: number) => `<t:${unix}:R>`;
-
 /** FxEmbed JSON API (api.fxtwitter.com): tweets and profiles. */
 export const TwitterProvider: SnsProvider = {
   name: 'Twitter',
@@ -66,18 +64,22 @@ export function tweetToEmbed(data: any): IFxEmbed {
   return {
     source: 'twitter',
     url: data.url,
-    title: [
+    title: '',
+    stats: [
       `💬 ${formatNumber(data.replies ?? 0)}`,
       `🔁 ${formatNumber(data.retweets ?? 0)}`,
       `❤️ ${formatNumber(data.likes ?? 0)}`,
       data.views ? `👁️ ${formatNumber(data.views)}` : '',
-      `🕑 ${relative(data.created_timestamp)}`,
     ]
       .filter(Boolean)
-      .join('   '),
+      .join(' · '),
+    timestamp: data.created_timestamp,
+    platform: '𝕏',
     author: {
-      name: `${data.author.name} (@${data.author.screen_name})${data.author.verification?.verified ? ' ✅' : ''}`,
+      name: data.author.name,
+      handle: data.author.screen_name,
       url: data.author.url,
+      verified: Boolean(data.author.verification?.verified),
     },
     thumbnail: data.author.avatar_url || TWITTER_LOGO,
     description,
@@ -95,12 +97,16 @@ export function userToEmbed(data: any): IFxEmbed {
   return {
     source: 'twitter',
     url: data.url,
-    title: `${data.name}   🕑 ${relative(dayjs(data.joined).unix())}`,
+    title: '',
+    platform: '𝕏',
+    stats: `📅 Joined <t:${dayjs(data.joined).unix()}:D>`,
     thumbnail: data.avatar_url || TWITTER_LOGO,
     images: data.banner_url ? [data.banner_url] : [],
     author: {
-      name: `@${data.screen_name}${data.verification?.verified ? ' ✅' : ''}${data.protected ? ' 🔒' : ''}`,
+      name: `${data.name}${data.protected ? ' 🔒' : ''}`,
+      handle: data.screen_name,
       url: data.url,
+      verified: Boolean(data.verification?.verified),
     },
     description:
       (data.description ?? '') +

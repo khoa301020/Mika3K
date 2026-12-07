@@ -10,6 +10,7 @@ export interface OgMeta {
   images: string[];
   video?: string;
   themeColor?: number;
+  pubDate?: string;
 }
 
 export function parseOgMeta(html: string): OgMeta {
@@ -38,6 +39,7 @@ export function parseOgMeta(html: string): OgMeta {
       'og:video:url',
       'twitter:player:stream',
     ),
+    pubDate: one('og:pubdate', 'article:published_time'),
     themeColor: color?.startsWith('#')
       ? parseInt(color.slice(1), 16)
       : undefined,
@@ -76,6 +78,7 @@ export function ogToEmbed(
   const original = og.url?.startsWith('http') ? og.url : url;
   const embed: IFxEmbed = {
     source: opts.name.toLowerCase(),
+    platform: opts.name,
     url: original,
     title: og.title ?? '',
     description: og.description ?? '',
@@ -85,6 +88,15 @@ export function ogToEmbed(
     videos: og.video ? [og.video] : [],
   };
   return opts.map ? opts.map(og, embed, url) : embed;
+}
+
+/** "Name (@handle)" → name + handle (falls back to the whole text). */
+export function splitNameHandle(text?: string): {
+  name: string;
+  handle?: string;
+} {
+  const m = text?.match(/^(.*?)\s*\(@([\w.:-]+)\)\s*$/);
+  return m ? { name: m[1], handle: m[2] } : { name: text ?? '' };
 }
 
 /** Replace the host of a URL, keeping path and query. */

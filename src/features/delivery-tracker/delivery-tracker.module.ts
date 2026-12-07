@@ -30,6 +30,11 @@ import { AccountLink, AccountLinkSchema } from './linking/account-link.schema';
 import { AccountLinkService } from './linking/account-link.service';
 import { CrossPlatformTrackService } from './linking/cross-platform-track.service';
 import { TelegramQrHandler } from './telegram/telegram-qr.handler';
+import {
+  TelegramQrPin,
+  TelegramQrPinSchema,
+} from './telegram/telegram-qr-pin.schema';
+import { TelegramQrPinService } from './telegram/telegram-qr-pin.service';
 import { TelegramNotifySettingsService } from './telegram/telegram-notify-settings.service';
 import { TelegramTrackerUiService } from './telegram/telegram-tracker-ui.service';
 import {
@@ -43,6 +48,7 @@ import {
       { name: DeliveryTracker.name, schema: DeliveryTrackerSchema },
       { name: AccountLink.name, schema: AccountLinkSchema },
       { name: TelegramChatSettings.name, schema: TelegramChatSettingsSchema },
+      { name: TelegramQrPin.name, schema: TelegramQrPinSchema },
     ]),
     AppHttpModule,
     AppCacheModule,
@@ -73,6 +79,7 @@ import {
     TelegramTrackCommands,
     TelegramTrackerUiService,
     TelegramQrHandler,
+    TelegramQrPinService,
     TelegramNotifySettingsService,
     SpxProvider,
     JntProvider,

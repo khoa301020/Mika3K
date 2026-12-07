@@ -5,11 +5,11 @@ import { TelegramService } from '../../../core/telegram';
 import { DeliveryTrackerService } from '../delivery-tracker.service';
 import type { IBroadcastTarget } from '../delivery-tracker.types';
 import { TelegramNotifySettingsService } from '../telegram/telegram-notify-settings.service';
-import { TelegramTrackFormatter } from '../telegram/telegram-track.formatter';
 import {
   isAwaitingPickup,
-  TelegramTrackerUiService,
-} from '../telegram/telegram-tracker-ui.service';
+  TelegramQrPinService,
+} from '../telegram/telegram-qr-pin.service';
+import { TelegramTrackFormatter } from '../telegram/telegram-track.formatter';
 import {
   isTelegramOwner,
   telegramChatOfOwner,
@@ -45,7 +45,7 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
     private readonly formatter: TelegramTrackFormatter,
     private readonly trackerService: DeliveryTrackerService,
     private readonly notifySettings: TelegramNotifySettingsService,
-    private readonly ui: TelegramTrackerUiService,
+    private readonly pins: TelegramQrPinService,
   ) {}
 
   supportsTarget(target: IBroadcastTarget): boolean {
@@ -66,8 +66,11 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
       (event.kind === 'update' && !isAwaitingPickup(event.status)) ||
       event.kind === 'autoFailed'
     ) {
-      await this.ui
-        .unpinQrs(event.doc, target.chatId!)
+      await this.pins
+        .unpinCodes(
+          [event.doc.trackingCode, event.doc.providerMeta?.displayCode],
+          target.chatId,
+        )
         .catch((err) => this.logger.debug(`QR unpin failed: ${String(err)}`));
     }
   }

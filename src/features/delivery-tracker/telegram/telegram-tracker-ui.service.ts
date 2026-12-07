@@ -1,4 +1,3 @@
-import { DeliveryStatus } from '../delivery-tracker.types';
 import { Injectable, Logger } from '@nestjs/common';
 import { InlineKeyboard } from 'grammy';
 import { TelegramService } from '../../../core/telegram';
@@ -39,11 +38,6 @@ interface RemarkPrompt {
  * "type a remark" prompts. Kept in memory: after a restart old QR
  * messages are simply not edited any more.
  */
-/** Not picked up yet: the QR still has to be scanned at the drop-off point. */
-export function isAwaitingPickup(status: DeliveryStatus | undefined): boolean {
-  return !status || status === DeliveryStatus.PENDING;
-}
-
 @Injectable()
 export class TelegramTrackerUiService {
   private readonly logger = new Logger(TelegramTrackerUiService.name);
@@ -57,54 +51,6 @@ export class TelegramTrackerUiService {
   ) {}
 
   // ─── QR messages ──────────────────────────────────────────────
-
-  /**
-   * Pin the QR of a code that still waits for pickup, so unscanned codes
-   * are easy to find. Silent; needs the pin right in groups (else skipped).
-   */
-  async pinQr(
-    chatId: string,
-    tracker: DeliveryTrackerDocument,
-    messageId: number,
-  ): Promise<void> {
-    const api = this.telegram.bot?.api;
-    if (!api || !isAwaitingPickup(tracker.lastKnownStatus)) return;
-    try {
-      await api.pinChatMessage(chatId, messageId, {
-        disable_notification: true,
-      });
-      await this.trackerService.addTelegramPin(
-        String((tracker as any)._id),
-        chatId,
-        messageId,
-      );
-    } catch (err) {
-      this.logger.debug(`QR not pinned in ${chatId}: ${String(err)}`);
-    }
-  }
-
-  /** The parcel left the seller: its QR needs no scanning any more. */
-  async unpinQrs(
-    tracker: DeliveryTrackerDocument,
-    chatId: string,
-  ): Promise<void> {
-    const api = this.telegram.bot?.api;
-    const pins = (tracker.telegramPins ?? []).filter(
-      (p) => p.chatId === chatId,
-    );
-    if (!api || !pins.length) return;
-    for (const pin of pins) {
-      await api
-        .unpinChatMessage(chatId, pin.messageId)
-        .catch((err) =>
-          this.logger.debug(`QR not unpinned in ${chatId}: ${String(err)}`),
-        );
-    }
-    await this.trackerService.removeTelegramPins(
-      String((tracker as any)._id),
-      chatId,
-    );
-  }
 
   rememberQrMessage(
     chatId: string,

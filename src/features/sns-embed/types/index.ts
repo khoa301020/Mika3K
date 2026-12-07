@@ -28,6 +28,8 @@ export interface IFxAuthor {
   /** Handle without "@", shown as a link after the name. */
   handle?: string;
   verified?: boolean;
+  /** Where it was posted, shown as "<name> on <context>" (e.g. a subreddit). */
+  context?: { text: string; url?: string };
   icon_url?: string;
 }
 

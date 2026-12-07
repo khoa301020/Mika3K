@@ -203,7 +203,9 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
           'vxreddit-text.html',
       },
     );
-    expect(data!.author.name).toBe('u/Spam4119 on r/AskHistorians');
+    expect(authorLine(data!)).toBe(
+      '[**u/Spam4119**](https://www.reddit.com/user/Spam4119) on [r/AskHistorians](https://www.reddit.com/r/AskHistorians)',
+    );
     expect(data!.title).toMatch(
       /^What is with the motif of an "Organ Grinder"\?/,
     );
@@ -235,7 +237,11 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
       },
     );
     expect(data).toMatchObject({
-      author: { name: 'u/qgyh2 on r/pics' },
+      author: {
+        name: 'u/qgyh2',
+        url: 'https://www.reddit.com/user/qgyh2',
+        context: { text: 'r/pics', url: 'https://www.reddit.com/r/pics' },
+      },
       title: 'test post please ignore',
       stats: '⬆️ 21864 · 💬 2134',
       url: 'https://www.reddit.com/comments/92dd8',
@@ -408,7 +414,11 @@ describe('fallback backends (fixtures from live responses, 2026-12-07)', () => {
     });
     expect(data).toMatchObject({
       url,
-      author: { name: 'u/qgyh2 on r/pics' },
+      author: {
+        name: 'u/qgyh2',
+        url: 'https://www.reddit.com/user/qgyh2',
+        context: { text: 'r/pics', url: 'https://www.reddit.com/r/pics' },
+      },
       title: 'test post please ignore',
     });
   });

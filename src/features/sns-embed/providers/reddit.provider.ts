@@ -1,5 +1,17 @@
+import { IFxAuthor } from '../types';
 import { ogProvider, swapHost } from './og';
 import { embedezProvider, firstOf } from './fallback';
+
+/** "u/name on r/sub" → user link + subreddit link (not the post link twice). */
+export function redditAuthor(text?: string): IFxAuthor | undefined {
+  const m = text?.trim().match(/^u\/([\w-]+) on r\/([\w-]+)$/);
+  if (!m) return undefined;
+  return {
+    name: `u/${m[1]}`,
+    url: `https://www.reddit.com/user/${m[1]}`,
+    context: { text: `r/${m[2]}`, url: `https://www.reddit.com/r/${m[2]}` },
+  };
+}
 
 /** vxReddit (dylanpdx/vxReddit). site_name = "u/x on r/y - ⬆️ n | 💬 n". */
 const VxReddit = ogProvider({
@@ -15,7 +27,7 @@ const VxReddit = ogProvider({
     const placeholder = !og.title || og.title === 'vxReddit';
     return {
       ...embed,
-      author: { ...embed.author, name: who || 'Reddit' },
+      author: redditAuthor(who) ?? { ...embed.author, name: 'Reddit' },
       title: placeholder ? (og.description ?? '') : og.title!,
       description: placeholder ? '' : (og.description ?? ''),
       stats: stats?.replace(' | ', ' · '),
@@ -41,7 +53,7 @@ const RedditEzMapped = {
     return e && m
       ? {
           ...e,
-          author: { name: `${m[2]} on ${m[1]}`, url },
+          author: redditAuthor(`${m[2]} on ${m[1]}`) ?? { name: 'Reddit', url },
           title: m[3],
           description: '',
         }

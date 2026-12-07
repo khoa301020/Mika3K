@@ -7,7 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Bot, Composer, Context, GrammyError, InlineKeyboard } from 'grammy';
-import type { Update, User } from 'grammy/types';
+import type { ChatMember, Update, User } from 'grammy/types';
 import { Model } from 'mongoose';
 import { TelegramGroup, TelegramGroupDocument } from './telegram-group.schema';
 import {
@@ -43,6 +43,16 @@ const describe = (u: Pick<TelegramUser, 'userId' | 'username' | 'name'>) =>
  * member may use the bot there, approved or not. Private chats still need
  * approval.
  */
+export const PIN_RIGHT_HINT =
+  '📌 Để bot hoạt động đầy đủ (ghim mã QR chờ lấy hàng), chủ nhóm hãy ' +
+  'thêm bot làm <b>quản trị viên</b> với quyền <b>Ghim tin nhắn</b>.';
+
+/** Admin with the pin right (the creator always has it). */
+function canPin(member: ChatMember): boolean {
+  if (member.status === 'creator') return true;
+  return member.status === 'administrator' && !!member.can_pin_messages;
+}
+
 @Injectable()
 export class TelegramService implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(TelegramService.name);
@@ -232,6 +242,15 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
       this.logger.log(
         `Added to Telegram group ${chatId} (${title}) by ${update.from.id}${byOwner ? ': trusted' : ''}.`,
       );
+    }
+    // Added without the pin right, or lost it: say how to fix it.
+    const lostPin = !wasIn || canPin(update.old_chat_member);
+    if (isIn && lostPin && !canPin(update.new_chat_member)) {
+      await ctx.api
+        .sendMessage(chatId, PIN_RIGHT_HINT, { parse_mode: 'HTML' })
+        .catch((err) =>
+          this.logger.debug(`Pin hint not sent to ${chatId}: ${String(err)}`),
+        );
     }
   }
 

@@ -2,6 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { PixivConstants } from '../../src/features/pixiv/pixiv.constants';
 import {
+  phixivPageUrls,
   PixivIllustMessage,
   pixivImageUrls,
 } from '../../src/features/pixiv/pixiv.embeds';
@@ -136,5 +137,41 @@ describe('PixivProvider (Telegram)', () => {
       },
     );
     expect(data).toMatchObject({ author: { name: '色素' }, nsfw: true });
+  });
+});
+
+describe('login-only (R-18) works', () => {
+  const html = readFileSync(
+    join(__dirname, '../fixtures/pixiv/phixiv.html'),
+    'utf8',
+  );
+
+  it('phixivPageUrls: one URL per page from the og:image', () => {
+    const urls = phixivPageUrls(html, 3);
+    expect(urls).toHaveLength(3);
+    expect(urls[0]).toContain('_p0_');
+    expect(urls[2]).toBe(urls[0].replace('_p0_', '_p2_'));
+  });
+
+  it('API hides the images → pages come from phixiv', async () => {
+    const hidden = {
+      ...illustRes,
+      body: { ...illustRes.body, xRestrict: 1, urls: {} },
+    };
+    const data = await PixivProvider.resolve(
+      'https://www.pixiv.net/artworks/152804742',
+      {
+        json: (url: string) =>
+          Promise.resolve(
+            url.includes('/pages')
+              ? { error: true, message: '', body: [] }
+              : hidden,
+          ),
+        html: () => Promise.resolve(html),
+      },
+    );
+    expect(data).toMatchObject({ nsfw: true });
+    expect(data!.images).toHaveLength(3);
+    expect(data!.images![1]).toContain('phixiv.net/i/');
   });
 });

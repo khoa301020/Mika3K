@@ -374,6 +374,22 @@ describe('fallback backends (fixtures from live responses, 2026-12-07)', () => {
     expect(await firstOf(throws, empty).resolve('a', {} as any)).toBeNull();
   });
 
+  it('firstOf skips a fixer error page (deleted post, login wall)', async () => {
+    const page = (title: string, name = 'x') =>
+      ({ title, author: { name }, description: '' }) as any;
+    for (const bad of [
+      page('', 'Threads • Log in'),
+      page('Video Not Found', 'Error'),
+      page('HoYoLAB Fetch Error'),
+    ]) {
+      const chain = firstOf(
+        { name: 'A', regex: /a/, resolve: async () => bad },
+        { name: 'B', regex: /a/, resolve: async () => page('real post') },
+      );
+      expect((await chain.resolve('a', {} as any))!.title).toBe('real post');
+    }
+  });
+
   it('Twitter → vxtwitter', async () => {
     const { data } = await resolve(
       'https://x.com/BarackObama/status/896523232098078720',
@@ -505,15 +521,16 @@ describe('NSFW guard', () => {
     expect(json(reply)).toContain(SnsEmbedConstants.NSFW_NOTICE);
   });
 
-  it('oversized video is linked instead of uploaded', async () => {
+  it('oversized video is streamed from its URL instead of uploaded', async () => {
     jest.spyOn(service, 'checkVideoSize').mockResolvedValue(500 * 1024 * 1024);
     const reply = await service.buildReply(
       { ...data, nsfw: false },
       { nsfwAllowed: false },
     );
     expect(reply.files).toEqual([]);
+    // In the gallery by URL: Discord streams it, no upload limit.
     expect(json(reply)).toContain(
-      '[▶️ Video 1](https://video.twimg.com/a.mp4)',
+      '{"media":{"url":"https://video.twimg.com/a.mp4"}}',
     );
     expect(json(reply)).toContain('a.jpg');
   });

@@ -31,23 +31,64 @@ export interface SnsTelegramMedia {
   url: string;
 }
 
+/** A button under the card; matches grammY's InlineKeyboardButton shapes we use. */
+export type SnsTelegramButton =
+  { text: string; url: string } | { text: string; copy_text: { text: string } };
+
 export interface SnsTelegramView {
   /** HTML; fits a caption when there is media, a message otherwise. */
   text: string;
+  /** Every media item (videos first); the card shows the first, the album button sends all. */
   media: SnsTelegramMedia[];
   /** Blur the media (post flagged NSFW). */
   spoiler: boolean;
   /** The post itself: the link Telegram previews for a text-only reply. */
   url: string;
+  /** Stats row (tap to copy) and the "Mở trên …" row. */
+  keyboard: SnsTelegramButton[][];
+}
+
+/** Body longer than this (or more lines) starts collapsed. */
+const EXPANDABLE_CHARS = 300;
+const EXPANDABLE_LINES = 6;
+const TZ_OFFSET = 7 * 60;
+/** Tags beyond this are dropped so the post text keeps room in a caption. */
+const TAGS_MAX_CHARS = 400;
+
+/** "𝕏" → "X"; "HoYoLAB · Honkai: Star Rail" → "HoYoLAB"; "Pixiv (phixiv)" → "Pixiv". */
+export function platformLabel(data: IFxEmbed): string {
+  const p = (data.platform ?? data.source)
+    .split(' · ')[0]
+    .replace(/\s*\(.*\)$/, '');
+  return p === '𝕏' ? 'X' : p;
 }
 
 /**
- * The SNS card as a Telegram message: same lines as the Discord card
- * (author, title, text, stats, platform · time · link) in Telegram HTML.
- * Media go in an album; NSFW posts get the spoiler blur instead of being
- * hidden, since Telegram has no NSFW channels.
+ * Telegram date entity: tap for the full date and time in the reader's own
+ * timezone. Shown as the time for today's posts, the date for older ones.
  */
-export function snsTelegramView(data: IFxEmbed): SnsTelegramView {
+export function timeTag(unix: number, now = dayjs()): string {
+  const t = dayjs.unix(unix).utcOffset(TZ_OFFSET);
+  const short = t.isSame(now.utcOffset(TZ_OFFSET), 'day')
+    ? t.format('HH:mm')
+    : t.format('DD/MM/YYYY');
+  return `<tg-time unix="${unix}">${short}</tg-time>`;
+}
+
+/**
+ * The SNS card as a Telegram message:
+ *   [date] Name ✅ (@handle)
+ *   Title
+ *   ┃ body (expandable blockquote when long)
+ * with stats as copy buttons and a "Mở trên …" button below. Only the first
+ * media item goes with the card (an album cannot carry buttons); the
+ * handler adds a "Xem album" button for the rest. NSFW media get the
+ * spoiler blur, since Telegram has no NSFW channels.
+ */
+export function snsTelegramView(
+  data: IFxEmbed,
+  now = dayjs(),
+): SnsTelegramView {
   const { author } = data;
   const name = `<b>${escapeHtml(author.name)}</b>${author.verified ? ' ✅' : ''}`;
   const authorLine = author.handle
@@ -55,44 +96,59 @@ export function snsTelegramView(data: IFxEmbed): SnsTelegramView {
     : author.context
       ? `${a(name, author.url)} on ${a(escapeHtml(author.context.text), author.context.url)}`
       : a(name, author.url);
+  const head = data.timestamp
+    ? `[${timeTag(data.timestamp, now)}] ${authorLine}`
+    : authorLine;
+  const title = data.title ? `<b>${escapeHtml(data.title)}</b>` : '';
 
-  const title = data.title
-    ? `<b>${a(escapeHtml(data.title), data.url)}</b>`
-    : '';
-  const footer = [
-    escapeHtml(data.platform ?? data.source),
-    data.timestamp
-      ? dayjs
-          .unix(data.timestamp)
-          .utcOffset(7 * 60)
-          .format('DD/MM/YYYY HH:mm')
-      : '',
-    a('Link', data.url),
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const tail = [data.stats ? escapeHtml(data.stats) : '', `<i>${footer}</i>`]
-    .filter(Boolean)
-    .join('\n');
+  // Stats become buttons; something that is not a list of counts (an X
+  // profile's "📅 Joined <date>") stays in the text.
+  const statsInText = Boolean(data.stats?.includes('<t:'));
+  const statsLine = statsInText ? escapeHtml(plainText(data.stats!)) : '';
+  const stats = data.stats && !statsInText ? data.stats.split(' · ') : [];
 
   const media: SnsTelegramMedia[] = [
     ...(data.videos ?? []).map((url) => ({ type: 'video' as const, url })),
     ...(data.images ?? []).map((url) => ({ type: 'photo' as const, url })),
-  ].slice(0, TG_MEDIA_GROUP_MAX);
+  ];
+
+  const raw = plainText(data.description.trim());
+  // Tags (pixiv) in their own collapsed quote, above the text. No '#':
+  // pixiv tags hold "/" and spaces, which Telegram hashtags cut in half.
+  const tagItems: string[] = [];
+  for (const t of data.tags ?? []) {
+    const item = `🏷️ ${escapeHtml(t)}`;
+    if (tagItems.join('  ').length + item.length > TAGS_MAX_CHARS) break;
+    tagItems.push(item);
+  }
+  const tags = tagItems.length
+    ? `<blockquote expandable>${tagItems.join('  ')}</blockquote>`
+    : '';
 
   // Fit the post text into what the limit leaves after the fixed lines.
   const limit = media.length ? TG_CAPTION_LIMIT : TG_TEXT_LIMIT;
-  const fixed = [authorLine, title, tail].filter(Boolean).join('\n');
-  const room = limit - fixed.length - 4;
-  let body = escapeHtml(plainText(data.description.trim()));
+  const fixed = [head, title, tags, statsLine].filter(Boolean).join('\n');
+  const room =
+    limit - fixed.length - '<blockquote expandable></blockquote>'.length - 2;
+  let body = escapeHtml(raw);
   if (body.length > room) {
     // Cut on the raw text so no HTML entity is split in half.
-    const raw = plainText(data.description.trim());
     let n = Math.max(0, room - 1);
     while (n > 0 && escapeHtml(raw.slice(0, n)).length > room - 1) n--;
     body = n > 0 ? `${escapeHtml(raw.slice(0, n).trimEnd())}…` : '';
   }
+  const expandable =
+    raw.length > EXPANDABLE_CHARS || raw.split('\n').length > EXPANDABLE_LINES;
+  const quote = body
+    ? `<blockquote${expandable ? ' expandable' : ''}>${body}</blockquote>`
+    : '';
 
-  const text = [authorLine, title, body, tail].filter(Boolean).join('\n');
-  return { text, media, spoiler: Boolean(data.nsfw), url: data.url };
+  const text = [head, title, tags, quote, statsLine].filter(Boolean).join('\n');
+  const keyboard: SnsTelegramButton[][] = [
+    ...(stats.length
+      ? [stats.map((s) => ({ text: s, copy_text: { text: s } }))]
+      : []),
+    [{ text: `Mở trên ${platformLabel(data)}`, url: data.url }],
+  ];
+  return { text, media, spoiler: Boolean(data.nsfw), url: data.url, keyboard };
 }

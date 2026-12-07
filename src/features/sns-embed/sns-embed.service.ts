@@ -9,6 +9,7 @@ import { AppHttpService } from '../../shared/http';
 import { SnsEmbedConstants } from './sns-embed.constants';
 import { FxSnsMessage } from './sns-embed.embeds';
 import { SnsLink } from './providers';
+import { isErrorPage } from './providers/fallback';
 import { IFxEmbed, SnsFetcher } from './types';
 
 @Injectable()
@@ -43,7 +44,8 @@ export class SnsEmbedService implements SnsFetcher {
 
   async resolve(link: SnsLink): Promise<IFxEmbed | null> {
     try {
-      return await link.provider.resolve(link.url, this);
+      const data = await link.provider.resolve(link.url, this);
+      return data && !isErrorPage(data) ? data : null;
     } catch (err) {
       this.logger.warn(
         `${link.provider.name} fetch failed for ${link.url}: ${(err as Error).message}`,
@@ -66,6 +68,7 @@ export class SnsEmbedService implements SnsFetcher {
     const hideMedia = Boolean(data.nsfw) && !nsfwAllowed;
     const warnings: string[] = [];
     let files: AttachmentBuilder[] = [];
+    let videoUrls: string[] = [];
 
     if (hideMedia) {
       warnings.push(SnsEmbedConstants.NSFW_NOTICE);
@@ -83,14 +86,9 @@ export class SnsEmbedService implements SnsFetcher {
         ),
       );
       files = checked.filter((v): v is AttachmentBuilder => v !== null);
-      // Too big (or size unknown): link the video so it can still be watched.
-      const tooBig = data.videos.filter((_, i) => checked[i] === null);
-      if (tooBig.length)
-        warnings.push(
-          `⚠️ Video too large to upload here: ${tooBig
-            .map((v, i) => `[▶️ Video ${i + 1}](${v})`)
-            .join(' · ')}`,
-        );
+      // Too big for an upload (or size unknown): Discord streams it from
+      // the URL instead, like the link-fixer sites do.
+      videoUrls = data.videos.filter((_, i) => checked[i] === null);
     }
 
     return {
@@ -99,6 +97,7 @@ export class SnsEmbedService implements SnsFetcher {
         this.client,
         {
           attachmentNames: files.map((f) => f.name ?? ''),
+          videoUrls,
           warning: warnings.join('\n') || undefined,
         },
       ),

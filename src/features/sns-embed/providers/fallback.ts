@@ -1,8 +1,19 @@
 import { Logger } from '@nestjs/common';
-import { SnsProvider } from '../types';
+import { IFxEmbed, SnsProvider } from '../types';
 import { ogProvider, splitNameHandle, swapHost } from './og';
 
 const logger = new Logger('SnsFallback');
+
+/**
+ * Fixer pages for a post that is gone, private or behind a login still
+ * carry OpenGraph tags ("Threads • Log in", "Video Not Found",
+ * "HoYoLAB Fetch Error"). Those are not the post: try the next backend.
+ */
+const ERROR_PAGE =
+  /^(?:threads\s*[•·]\s*log in|video not found|error|not found|.*fetch error|page not found|404 not found)$/i;
+export const isErrorPage = (data: IFxEmbed): boolean =>
+  ERROR_PAGE.test((data.title ?? '').trim()) ||
+  ERROR_PAGE.test((data.author?.name ?? '').trim());
 
 /**
  * Try each backend in order; the first non-null result wins. A backend that
@@ -18,7 +29,9 @@ export function firstOf(...backends: SnsProvider[]): SnsProvider {
       for (const [i, backend] of backends.entries()) {
         try {
           const data = await backend.resolve(url, fetcher);
-          if (data) return data;
+          if (data && !isErrorPage(data)) return data;
+          if (data)
+            logger.debug(`${primary.name} backend #${i + 1}: error page`);
         } catch (err) {
           logger.debug(
             `${primary.name} backend #${i + 1} failed: ${(err as Error).message}`,

@@ -5,16 +5,26 @@ import { PixivProvider } from '../pixiv/pixiv.provider';
 import { findSnsLinks, SNS_PROVIDERS } from './providers';
 import { SnsEmbedConstants } from './sns-embed.constants';
 import { SnsEmbedService } from './sns-embed.service';
-import { snsTelegramView, SnsTelegramView } from './sns-embed.telegram.view';
+import { SnsTelegramSettingsService } from './sns-embed.telegram-settings';
+import {
+  snsTelegramView,
+  SnsTelegramView,
+  TG_MEDIA_GROUP_MAX,
+} from './sns-embed.telegram.view';
 
 /** Every platform the Discord side handles, pixiv included. */
 const TELEGRAM_PROVIDERS = [...SNS_PROVIDERS, PixivProvider];
 
+/** "Xem album" callback: which link of the original message (0-based). */
+const CB_ALBUM = 'sns:album:';
+
 /**
  * Telegram: a message with a supported link (Twitter/X, TikTok, Reddit,
- * Bluesky, Bilibili, Threads, HoYoLAB, pixiv) gets a reply with the post's
- * text, stats and media. Works in private chats and groups (in groups the
- * bot needs privacy mode off, or admin rights, to see ordinary messages).
+ * Bluesky, Bilibili, Threads, HoYoLAB, pixiv) gets a reply card: first
+ * media with the text, stats as copy buttons, "Mở trên …", and "Xem album"
+ * when the post has more media. Works in private chats and groups (in
+ * groups the bot needs privacy mode off, or admin rights, to see ordinary
+ * messages).
  */
 @Injectable()
 export class SnsEmbedTelegramHandler implements OnModuleInit {
@@ -23,6 +33,7 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
   constructor(
     private readonly telegram: TelegramService,
     private readonly sns: SnsEmbedService,
+    private readonly settings: SnsTelegramSettingsService,
   ) {}
 
   onModuleInit(): void {
@@ -31,80 +42,131 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
     c.on(['message:text', 'message:caption'], async (ctx, next) => {
       const text = ctx.message.text ?? ctx.message.caption ?? '';
       if (text.startsWith('/')) return next();
-      const links = findSnsLinks(text, TELEGRAM_PROVIDERS).slice(
-        0,
-        SnsEmbedConstants.MAX_LINKS_PER_MESSAGE,
-      );
+      const links = this.links(text);
       if (!links.length) return next();
 
       await ctx.replyWithChatAction('typing').catch(() => undefined);
-      for (const link of links) {
+      const blur = await this.settings.nsfwBlur(String(ctx.chat.id));
+      for (const [i, link] of links.entries()) {
         const data = await this.sns.resolve(link);
         if (!data) continue;
-        await this.send(ctx, ctx.message.message_id, snsTelegramView(data));
+        const view = snsTelegramView(data);
+        if (!blur) view.spoiler = false;
+        await this.send(ctx, ctx.message.message_id, view, i);
       }
     });
+    c.callbackQuery(new RegExp(`^${CB_ALBUM}(\\d+)$`), (ctx) =>
+      this.sendAlbum(ctx, Number(ctx.match[1])),
+    );
     this.telegram.use(c);
   }
 
-  /** Album / photo / video with the caption; text alone if Telegram can't fetch the media. */
+  private links(text: string) {
+    return findSnsLinks(text, TELEGRAM_PROVIDERS).slice(
+      0,
+      SnsEmbedConstants.MAX_LINKS_PER_MESSAGE,
+    );
+  }
+
+  /** Buttons under the card; "Xem album" sits next to "Mở trên …". */
+  keyboard(view: SnsTelegramView, linkIndex: number) {
+    const rows = view.keyboard.map((row) => [...row]) as any[][];
+    if (view.media.length > 1)
+      rows[rows.length - 1].push({
+        text: `🖼️ Xem album (${Math.min(view.media.length, TG_MEDIA_GROUP_MAX)})`,
+        callback_data: `${CB_ALBUM}${linkIndex}`,
+      });
+    return { inline_keyboard: rows };
+  }
+
+  /** First photo / video with the caption; text alone if Telegram can't fetch the media. */
   async send(
     ctx: Context,
     messageId: number,
     view: SnsTelegramView,
+    linkIndex = 0,
   ): Promise<void> {
-    const reply_parameters = { message_id: messageId };
-    const common = { parse_mode: 'HTML' as const, reply_parameters };
-    const has_spoiler = view.spoiler;
+    const common = {
+      parse_mode: 'HTML' as const,
+      reply_parameters: { message_id: messageId },
+      reply_markup: this.keyboard(view, linkIndex),
+    };
+    const [first] = view.media;
     try {
-      if (view.media.length === 1) {
-        const [m] = view.media;
-        if (m.type === 'video')
-          await ctx.replyWithVideo(m.url, {
-            ...common,
-            caption: view.text,
-            has_spoiler,
-          });
-        else
-          await ctx.replyWithPhoto(m.url, {
-            ...common,
-            caption: view.text,
-            has_spoiler,
-          });
+      if (first?.type === 'video') {
+        await ctx.replyWithVideo(first.url, {
+          ...common,
+          caption: view.text,
+          has_spoiler: view.spoiler,
+        });
         return;
       }
-      if (view.media.length > 1) {
-        await ctx.replyWithMediaGroup(
-          view.media.map((m, i) => {
-            const opts =
-              i === 0
-                ? {
-                    caption: view.text,
-                    parse_mode: 'HTML' as const,
-                    has_spoiler,
-                  }
-                : { has_spoiler };
-            return m.type === 'video'
-              ? InputMediaBuilder.video(m.url, opts)
-              : InputMediaBuilder.photo(m.url, opts);
-          }),
-          { reply_parameters },
-        );
+      if (first?.type === 'photo') {
+        await ctx.replyWithPhoto(first.url, {
+          ...common,
+          caption: view.text,
+          has_spoiler: view.spoiler,
+        });
         return;
       }
     } catch (err) {
       // Telegram fetches media by URL itself (20 MB cap, some hosts refuse):
-      // fall back to the text with the links.
+      // fall back to the text.
       this.logger.warn(`Telegram media send failed: ${String(err)}`);
     }
     await ctx
       .reply(view.text, {
         ...common,
-        // Preview the post, not the first link (often the author's page).
-        link_preview_options: view.spoiler
-          ? { is_disabled: true }
-          : { url: view.url },
+        link_preview_options: { is_disabled: true },
       })
       .catch((err) => this.logger.error(`Could not send SNS embed: ${err}`));
+  }
+
+  /**
+   * "Xem album": resolve the post again from the message the card replied
+   * to and send every media item, nothing else. The button goes away after.
+   */
+  async sendAlbum(ctx: Context, linkIndex: number): Promise<void> {
+    const card = ctx.callbackQuery?.message as any;
+    const original = card?.reply_to_message;
+    const text: string = original?.text ?? original?.caption ?? '';
+    const link = this.links(text)[linkIndex];
+    if (!card || !link) {
+      await ctx
+        .answerCallbackQuery({ text: 'Không tìm thấy tin nhắn gốc.' })
+        .catch(() => undefined);
+      return;
+    }
+    await ctx.answerCallbackQuery().catch(() => undefined);
+    const data = await this.sns.resolve(link);
+    if (!data) return;
+    const view = snsTelegramView(data);
+    const spoiler =
+      view.spoiler && (await this.settings.nsfwBlur(String(card.chat.id)));
+    const items = view.media
+      .slice(0, TG_MEDIA_GROUP_MAX)
+      .map((m) =>
+        m.type === 'video'
+          ? InputMediaBuilder.video(m.url, { has_spoiler: spoiler })
+          : InputMediaBuilder.photo(m.url, { has_spoiler: spoiler }),
+      );
+    if (items.length < 2) return;
+    try {
+      await ctx.replyWithMediaGroup(items, {
+        reply_parameters: { message_id: card.message_id },
+      });
+    } catch (err) {
+      this.logger.warn(`Telegram album send failed: ${String(err)}`);
+      return;
+    }
+    // Drop the album button; keep the others.
+    const rows = (card.reply_markup?.inline_keyboard ?? [])
+      .map((row: any[]) =>
+        row.filter((b) => !b.callback_data?.startsWith(CB_ALBUM)),
+      )
+      .filter((row: any[]) => row.length);
+    await ctx
+      .editMessageReplyMarkup({ reply_markup: { inline_keyboard: rows } })
+      .catch(() => undefined);
   }
 }

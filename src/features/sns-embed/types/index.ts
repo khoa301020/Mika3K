@@ -7,6 +7,8 @@ export interface IFxEmbed {
   themeColor: number;
   author: IFxAuthor;
   description: string;
+  /** Tags without '#' (pixiv), shown apart from the text. */
+  tags?: string[];
   thumbnail?: string;
   images?: string[];
   videos?: string[];

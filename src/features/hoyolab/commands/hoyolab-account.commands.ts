@@ -181,13 +181,27 @@ export class HoyolabAccountCommands {
       (account: any) => uids.includes(account.game_uid),
     );
 
-    const user = await this.hoyolabService.saveCredentials(
-      interaction.user.id,
-      cachedHoyoInfo.remark,
-      cachedHoyoInfo.cookie,
-      selectedAccounts,
-      cachedHoyoInfo.app,
-    );
+    let user: Awaited<ReturnType<HoyolabService['saveCredentials']>>;
+    try {
+      user = await this.hoyolabService.saveCredentials(
+        interaction.user.id,
+        cachedHoyoInfo.remark,
+        cachedHoyoInfo.cookie,
+        selectedAccounts,
+        cachedHoyoInfo.app,
+      );
+    } catch (e) {
+      // The DB has a unique index on hoyoUsers.gameAccounts.game_uid: a game
+      // account can belong to one Discord user only.
+      if ((e as { code?: number }).code === 11000) {
+        const uid = /game_uid: "?([^"\s}]+)/.exec(String(e))?.[1];
+        return interaction.editReply({
+          content: `❌ Tài khoản game${uid ? ` \`${uid}\`` : ''} đã được một người dùng Discord khác liên kết. Mỗi tài khoản game chỉ thuộc về một người.`,
+        });
+      }
+      this.logger.error('Failed to save HoYoLAB credentials', e);
+      return interaction.editReply({ content: '❌ Failed to save user.' });
+    }
 
     if (!user)
       return interaction.editReply({ content: '❌ Failed to save user.' });

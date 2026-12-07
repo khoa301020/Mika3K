@@ -195,7 +195,38 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
     expect(data!.images![9]).toContain('index=9');
   });
 
-  it('Reddit via vxReddit', async () => {
+  it('Reddit text post: title and body', async () => {
+    const { data } = await resolve(
+      'https://www.reddit.com/r/AskHistorians/comments/1yetk3v/x/',
+      {
+        'https://vxreddit.com/r/AskHistorians/comments/1yetk3v/x/':
+          'vxreddit-text.html',
+      },
+    );
+    expect(data!.author.name).toBe('u/Spam4119 on r/AskHistorians');
+    expect(data!.title).toMatch(
+      /^What is with the motif of an "Organ Grinder"\?/,
+    );
+    expect(data!.description).toMatch(/^What was this organ instrument/);
+    expect(data!.stats).toBe('⬆️ 26 · 💬 2');
+  });
+
+  it('Reddit image post: picture in the gallery', async () => {
+    const { data } = await resolve(
+      'https://www.reddit.com/r/pics/comments/1yeukna/x/',
+      {
+        'https://vxreddit.com/r/pics/comments/1yeukna/x/':
+          'vxreddit-image.html',
+      },
+    );
+    expect(data).toMatchObject({
+      title: 'Roof in nyc.',
+      description: '',
+      images: ['https://i.redd.it/yo9pokepk26i1.jpeg'],
+    });
+  });
+
+  it('Reddit via vxReddit (placeholder og:title)', async () => {
     const { data } = await resolve(
       'https://old.reddit.com/r/pics/comments/92dd8/test_post_please_ignore/',
       {

@@ -10,12 +10,14 @@ const VxReddit = ogProvider({
   toFixUrl: swapHost(/(?:www\.|old\.|new\.)?reddit\.com/i, 'vxreddit.com'),
   map: (og, embed) => {
     const [who, stats] = (og.siteName ?? '').split(' - ');
+    // Usually og:title = post title, og:description = body. Some posts come
+    // back with og:title "vxReddit" and the post title as the description.
+    const placeholder = !og.title || og.title === 'vxReddit';
     return {
       ...embed,
       author: { ...embed.author, name: who || 'Reddit' },
-      // og:title is just "vxReddit"; the post title is the description.
-      title: og.description ?? '',
-      description: '',
+      title: placeholder ? (og.description ?? '') : og.title!,
+      description: placeholder ? '' : (og.description ?? ''),
       stats: stats?.replace(' | ', ' · '),
     };
   },

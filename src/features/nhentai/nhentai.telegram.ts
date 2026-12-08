@@ -1,17 +1,28 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Composer, Context } from 'grammy';
 import { TelegramService } from '../../core/telegram';
+import { sendRich } from '../../core/telegram/telegram-rich';
+import { SnsTelegramSettingsService } from '../sns-embed/sns-embed.telegram-settings';
 import { NHentaiService } from './nhentai.service';
 import {
   findNHentaiCodes,
   lookupNHentaiCodes,
+  NHentaiView,
   toNHentaiView,
 } from './nhentai.view';
-import { nhentaiTelegramCaption, nhentaiTelegramKeyboard } from './presenters';
+import {
+  nhentaiTelegramCaption,
+  nhentaiTelegramKeyboard,
+  nhentaiTelegramRichHtml,
+} from './presenters';
 
 /**
- * Telegram, direct messages only: each 6-digit code (up to 3) gets a reply
- * with the cover and info. Messages without a code go to other handlers.
+ * Telegram lookups:
+ *  - direct messages: any 6-digit code (up to 3) in a text gets a reply;
+ *  - every chat: /nh <code…> (groups use this, so ordinary numbers in a
+ *    group conversation never trigger a lookup).
+ * The cover is blurred in groups unless /nsfw (shared with SNS embeds)
+ * turned blurring off there; direct messages are never blurred.
  */
 @Injectable()
 export class NHentaiTelegramHandler implements OnModuleInit {
@@ -20,11 +31,20 @@ export class NHentaiTelegramHandler implements OnModuleInit {
   constructor(
     private readonly telegram: TelegramService,
     private readonly nhentai: NHentaiService,
+    private readonly nsfwSettings: SnsTelegramSettingsService,
   ) {}
 
   onModuleInit(): void {
     if (!this.telegram.enabled) return;
     const c = new Composer<Context>();
+    c.command('nh', async (ctx) => {
+      const codes = findNHentaiCodes(ctx.match);
+      if (!codes.length) {
+        await ctx.reply('Dùng: /nh <mã 6 số> (tối đa 3 mã).');
+        return;
+      }
+      await this.reply(ctx, ctx.msg.message_id, codes);
+    });
     c.chatType('private').on('message:text', async (ctx, next) => {
       if (ctx.message.text.startsWith('/')) return next();
       const codes = findNHentaiCodes(ctx.message.text);
@@ -40,6 +60,9 @@ export class NHentaiTelegramHandler implements OnModuleInit {
     codes: string[],
   ): Promise<void> {
     const reply_parameters = { message_id: messageId };
+    const spoilerCover =
+      ctx.chat?.type !== 'private' &&
+      (await this.nsfwSettings.nsfwBlur(String(ctx.chat!.id)));
     await ctx.replyWithChatAction('upload_photo').catch(() => undefined);
     const results = await lookupNHentaiCodes(this.nhentai, codes).catch(
       (err) => {
@@ -65,28 +88,41 @@ export class NHentaiTelegramHandler implements OnModuleInit {
         continue;
       }
       const view = toNHentaiView(r.gallery);
-      const caption = nhentaiTelegramCaption(view);
-      const reply_markup = nhentaiTelegramKeyboard(view);
+      await this.sendGallery(ctx, view, reply_parameters, spoilerCover).catch(
+        (err) => this.logger.error(`Could not send nhentai ${r.code}: ${err}`),
+      );
+    }
+  }
+
+  /**
+   * Rich message first; if Telegram rejects it (cover it cannot fetch),
+   * retry without the cover, then fall back to a classic photo caption.
+   */
+  private async sendGallery(
+    ctx: Context,
+    view: NHentaiView,
+    reply_parameters: { message_id: number },
+    spoilerCover: boolean,
+  ): Promise<void> {
+    for (const withCover of [true, false]) {
       try {
-        await ctx.replyWithPhoto(view.coverUrl, {
-          caption,
-          parse_mode: 'HTML',
-          has_spoiler: true,
-          reply_markup,
-          reply_parameters,
-        });
-      } catch {
-        // Telegram could not fetch the cover: send the info without it.
-        await ctx
-          .reply(caption, {
-            parse_mode: 'HTML',
-            reply_markup,
-            reply_parameters,
-          })
-          .catch((err) =>
-            this.logger.error(`Could not send nhentai ${r.code}: ${err}`),
-          );
+        await sendRich(
+          ctx.api,
+          ctx.chat!.id,
+          nhentaiTelegramRichHtml(view, { withCover, spoilerCover }),
+          { reply_parameters },
+        );
+        return;
+      } catch (err) {
+        this.logger.warn(
+          `Rich message for ${view.id} failed (cover: ${withCover}): ${String(err)}`,
+        );
       }
     }
+    await ctx.reply(nhentaiTelegramCaption(view), {
+      parse_mode: 'HTML',
+      reply_markup: nhentaiTelegramKeyboard(view),
+      reply_parameters,
+    });
   }
 }

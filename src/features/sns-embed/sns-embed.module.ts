@@ -23,6 +23,6 @@ import { AppHttpModule } from '../../shared/http';
     SnsEmbedTelegramHandler,
     SnsTelegramSettingsService,
   ],
-  exports: [SnsEmbedService],
+  exports: [SnsEmbedService, SnsTelegramSettingsService],
 })
 export class SnsEmbedModule {}

@@ -496,7 +496,7 @@ describe('Scenario: bot added to a group', () => {
         old_chat_member: oldM,
         new_chat_member: newM,
       },
-      api: { sendMessage },
+      api: { sendRichMessage: sendMessage },
     };
     return (TelegramService.prototype as any).onMyChatMember
       .call(self, ctx)
@@ -508,9 +508,11 @@ describe('Scenario: bot added to a group', () => {
       member('left'),
       member('member'),
     );
-    expect(sendMessage).toHaveBeenCalledWith('-5', PIN_RIGHT_HINT, {
-      parse_mode: 'HTML',
-    });
+    expect(sendMessage).toHaveBeenCalledWith(
+      '-5',
+      { html: PIN_RIGHT_HINT },
+      undefined,
+    );
     expect(self.setTrusted).toHaveBeenCalledWith('-5', true, expect.anything());
   });
 

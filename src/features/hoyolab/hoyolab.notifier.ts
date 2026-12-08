@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Client } from 'discord.js';
 import { TelegramService } from '../../core/telegram';
 import { discordToTelegramHtml } from './hoyolab-telegram.format';
+import { renderCardRich } from './hoyolab-telegram.rich';
 import {
   IHoyoCard,
   renderCardDiscord,
@@ -24,6 +25,9 @@ export const NOTIFY_KINDS = [
   'dailyTasks',
   'stamina',
   'cookie',
+  'weekly',
+  'endgame',
+  'diary',
 ] as const;
 export type THoyoNotifyKind = (typeof NOTIFY_KINDS)[number];
 
@@ -32,6 +36,9 @@ export const NOTIFY_KIND_LABEL: Record<THoyoNotifyKind, string> = {
   dailyTasks: 'Nhiệm vụ ngày 21:00',
   stamina: 'Stamina / expedition',
   cookie: 'Cookie hết hạn',
+  weekly: 'Việc tuần (tối Chủ nhật)',
+  endgame: 'Endgame sắp hết mùa',
+  diary: 'Thu nhập tháng (ngày 1)',
 };
 
 export interface IHoyolabRecipient {
@@ -94,6 +101,18 @@ export class HoyolabNotifier {
   }
 
   async toTelegram(chatId: string, content: THoyoMessage): Promise<boolean> {
+    if (typeof content !== 'string') {
+      try {
+        await this.telegram.bot!.api.sendRichMessage(chatId, {
+          markdown: renderCardRich(content),
+        });
+        return true;
+      } catch (e) {
+        this.logger.warn(
+          `Rich message to ${chatId} failed, sending HTML: ${(e as Error)?.message}`,
+        );
+      }
+    }
     try {
       await this.telegram.bot!.api.sendMessage(chatId, telegramHtml(content), {
         parse_mode: 'HTML',

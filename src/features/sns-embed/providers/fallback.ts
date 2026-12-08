@@ -10,7 +10,7 @@ const logger = new Logger('SnsFallback');
  * "HoYoLAB Fetch Error"). Those are not the post: try the next backend.
  */
 const ERROR_PAGE =
-  /^(?:threads\s*[•·]\s*log in|video not found|error|not found|.*fetch error|page not found|404 not found)$/i;
+  /^(?:threads\s*[•·]\s*log in|log in or sign up to view|video not found|error|not found|.*fetch error|page not found|404 not found)$/i;
 export const isErrorPage = (data: IFxEmbed): boolean =>
   ERROR_PAGE.test((data.title ?? '').trim()) ||
   ERROR_PAGE.test((data.author?.name ?? '').trim());

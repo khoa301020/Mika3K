@@ -63,7 +63,10 @@ export const lookupNHentaiCodes = async (
 export interface NHentaiViewField {
   key: 'tag' | 'parody' | 'character' | 'artist' | 'language';
   label: string;
+  /** Names joined with ", ", or "none". */
   value: string;
+  /** Each tag with how many galleries carry it (0 when unknown). */
+  items: Array<{ name: string; count: number }>;
 }
 
 /** What any platform shows for one gallery. */
@@ -108,14 +111,16 @@ export const toNHentaiView = (data: INHentai): NHentaiView => ({
   favorites: data.num_favorites,
   uploadedAt: data.upload_date ? new Date(data.upload_date * 1000) : null,
   tagFields: data.tags
-    ? TAG_FIELDS.map(({ key, label }) => ({
-        key,
-        label,
-        value:
-          data
-            .tags!.filter((t) => t.type === key)
-            .map((t) => t.name)
-            .join(', ') || 'none',
-      }))
+    ? TAG_FIELDS.map(({ key, label }) => {
+        const items = data
+          .tags!.filter((t) => t.type === key)
+          .map((t) => ({ name: t.name, count: t.count ?? 0 }));
+        return {
+          key,
+          label,
+          items,
+          value: items.map((t) => t.name).join(', ') || 'none',
+        };
+      })
     : [],
 });

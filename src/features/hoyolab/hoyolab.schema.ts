@@ -45,6 +45,10 @@ export class Hoyolab {
   @Prop({ required: false, type: Object, default: {} })
   reminderState?: Record<string, IReminderState>;
 
+  /** Endgame reminders sent: `game:uid:mode` → season end (unix s). */
+  @Prop({ required: false, type: Object, default: {} })
+  endgameNotified?: Record<string, number>;
+
   /** Auto-redeem: codes with a final answer per account (`game:uid`). */
   @Prop({ required: false, type: Object, default: {} })
   redeemedCodes?: Record<string, string[]>;

@@ -23,23 +23,30 @@ const STATUS_VI: Record<DeliveryStatus, string> = {
   [DeliveryStatus.FAILED]: 'Giao thất bại',
 };
 
-const PROGRESS_STEPS = ['Tạo đơn', 'Vận chuyển', 'Đang giao', 'Đã giao'];
+const PROGRESS_STEPS = [
+  'Tạo đơn',
+  'Lấy hàng',
+  'Vận chuyển',
+  'Đang giao',
+  'Đã giao',
+];
 
 /** Step index of a status on the progress line; -1 for failed outcomes. */
 const PROGRESS_INDEX: Record<DeliveryStatus, number> = {
   [DeliveryStatus.PENDING]: 0,
-  [DeliveryStatus.INTERNATIONAL_PROCESSING]: 1,
-  [DeliveryStatus.CROSS_BORDER_TRANSIT]: 1,
-  [DeliveryStatus.CUSTOMS_CLEARANCE]: 1,
-  [DeliveryStatus.IN_TRANSIT]: 1,
-  [DeliveryStatus.OUT_FOR_DELIVERY]: 2,
-  [DeliveryStatus.DELIVERED]: 4, // past the last step: all done
+  [DeliveryStatus.INTERNATIONAL_PROCESSING]: 2,
+  [DeliveryStatus.CROSS_BORDER_TRANSIT]: 2,
+  [DeliveryStatus.CUSTOMS_CLEARANCE]: 2,
+  [DeliveryStatus.IN_TRANSIT]: 2,
+  [DeliveryStatus.OUT_FOR_DELIVERY]: 3,
+  [DeliveryStatus.DELIVERED]: 4,
   [DeliveryStatus.RETURNED]: -1,
   [DeliveryStatus.CANCELLED]: -1,
   [DeliveryStatus.FAILED]: -1,
 };
 
 const MESSAGE_LIMIT = 4096;
+const NBSP = '\u00a0';
 export const LIST_PAGE_SIZE = 10;
 
 /** Callback data prefixes (Telegram allows 64 bytes; ids are 24 chars). */
@@ -55,7 +62,30 @@ export const CB = {
   qrTrack: 'q:t:',
 } as const;
 
-/** Telegram HTML messages and keyboards for the delivery tracker (Vietnamese). */
+/**
+ * Lines as a staircase: each one a step further in, behind `└`.
+ * Rich HTML collapses spaces, so the indent is non-breaking.
+ */
+export function stairs(lines: string[]): string {
+  return lines
+    .map((l, i) => (i === 0 ? l : `${NBSP.repeat(3 * (i - 1))}└ ${l}`))
+    .join('<br/>');
+}
+
+/** Unix seconds of a tracker's latest carrier event (0 when none). */
+export function lastUpdateOf(t: DeliveryTrackerDocument): number {
+  return t.records?.[0]?.timestamp ?? 0;
+}
+
+/** /list order: most recently updated first. */
+export function byLastUpdate(
+  a: DeliveryTrackerDocument,
+  b: DeliveryTrackerDocument,
+): number {
+  return lastUpdateOf(b) - lastUpdateOf(a);
+}
+
+/** Telegram rich HTML (Bot API 10.1 rich messages) and keyboards for the delivery tracker (Vietnamese). */
 @Injectable()
 export class TelegramTrackFormatter {
   escape(text: string | number | null | undefined): string {
@@ -67,11 +97,15 @@ export class TelegramTrackFormatter {
   }
 
   /** Bold title linking to the carrier's tracking page when there is one. */
-  private titleLink(tracker: DeliveryTrackerDocument, text: string): string {
-    const bold = `<b>${text}</b>`;
+  private titleLink(
+    tracker: DeliveryTrackerDocument,
+    text: string,
+    bold = true,
+  ): string {
+    const label = bold ? `<b>${text}</b>` : text;
     return tracker.trackingUrl
-      ? `<a href="${this.escape(tracker.trackingUrl)}">${bold}</a>`
-      : bold;
+      ? `<a href="${this.escape(tracker.trackingUrl)}">${label}</a>`
+      : label;
   }
 
   /**
@@ -88,28 +122,31 @@ export class TelegramTrackFormatter {
     return `${emoji} ${STATUS_VI[status] ?? status}`;
   }
 
-  /** `✅ Tạo đơn › 🔵 Vận chuyển › ⚪ Đang giao › ⚪ Đã giao` */
+  /**
+   * Steps reached so far as a staircase, ending at the current one:
+   * `✅ Tạo đơn` / `└ ✅ Lấy hàng` / `   └ 🚚 <b>Vận chuyển</b>`.
+   */
   progress(status: DeliveryStatus): string {
     const current = PROGRESS_INDEX[status] ?? 0;
     if (current < 0) return `<b>${this.statusLabel(status)}</b>`;
-    return PROGRESS_STEPS.map((step, i) => {
-      if (i < current) return `✅ ${step}`;
-      if (i === current) return `🔵 <b>${step}</b>`;
-      return `⚪ ${step}`;
-    }).join(' › ');
+    const emoji = DeliveryTrackerConstants.STATUS_EMOJI[status] ?? '📦';
+    return stairs([
+      ...PROGRESS_STEPS.slice(0, current).map((step) => `✅ ${step}`),
+      `${emoji} <b>${PROGRESS_STEPS[current]}</b>`,
+    ]);
   }
 
-  /** Title block: remark, code (tap to copy), carrier and where it was registered. */
+  /** Title block: remark (heading), code (tap to copy), carrier, source. */
   header(tracker: DeliveryTrackerDocument, status?: DeliveryStatus): string {
     const resolved = status ?? tracker.lastKnownStatus;
     const emoji = DeliveryTrackerConstants.STATUS_EMOJI[resolved] ?? '📦';
     const displayCode =
       tracker.providerMeta?.displayCode || tracker.trackingCode;
     const source = tracker.source === 'telegram' ? 'Telegram' : 'Discord';
-    return [
-      `${emoji} ${this.titleLink(tracker, this.escape(tracker.remark))}`,
-      `<code>${this.escape(displayCode)}</code> · ${this.escape(tracker.provider)} · <i>nguồn ${source}</i>`,
-    ].join('\n');
+    return (
+      `<h3>${emoji} ${this.titleLink(tracker, this.escape(tracker.remark), false)}</h3>` +
+      `<p><code>${this.escape(displayCode)}</code> · ${this.escape(tracker.provider)} · <i>nguồn ${source}</i></p>`
+    );
   }
 
   /** One-line reference used in confirmations. */
@@ -142,30 +179,32 @@ export class TelegramTrackFormatter {
     // Time up front (date_time entity: highlighted, in the reader's own
     // timezone) balances the short title line against the long event line.
     // The title opens the carrier's tracking page.
-    const lines = [
+    const where = this.where(record.location, record.description);
+    const steps = [
       `${emoji} ${this.eventTime(record.timestamp)} ${this.titleLink(tracker, title)}`,
       // Milestones (out for delivery, delivered, failed…) stand out in bold.
-      `└ ${MILESTONE_STATUSES.has(status) ? `<b>${event}</b>` : event}${this.whereSuffix(record.location, record.description)}`,
+      // Heading-to stays on the event line, the current place gets a step.
+      `${MILESTONE_STATUSES.has(status) ? `<b>${event}</b>` : event}${where?.heading ? ` <i>${where.text}</i>` : ''}`,
     ];
+    if (where && !where.heading) steps.push(`<i>${where.text}</i>`);
     if (record.reason) {
-      lines.push(
-        `   ⚠️ <i>${this.escape(this.truncate(record.reason, 120))}</i>`,
-      );
+      steps.push(`⚠️ <i>${this.escape(this.truncate(record.reason, 120))}</i>`);
     }
-    return lines.join('\n');
+    return `<p>${stairs(steps)}</p>`;
   }
 
-  /** ` → DN Mega SOC` (heading to) or ` @ Bưu cục X` (currently at). */
-  private whereSuffix(
+  /** `→ DN Mega SOC` (heading to) or `@ Bưu cục X` (currently at). */
+  private where(
     location: string | null | undefined,
     description?: string | null,
-  ): string {
-    if (!location) return '';
+  ): { text: string; heading: boolean } | null {
+    if (!location) return null;
     // SPX descriptions often already name the hub: don't repeat it.
     const name = location.replace(/^→\s*/, '').trim().toLowerCase();
-    if (name && description?.toLowerCase().includes(name)) return '';
+    if (name && description?.toLowerCase().includes(name)) return null;
     const text = this.escape(this.truncate(location.replace(/^→\s*/, ''), 30));
-    return location.startsWith('→') ? ` <i>→ ${text}</i>` : ` <i>@ ${text}</i>`;
+    const heading = location.startsWith('→');
+    return { text: heading ? `→ ${text}` : `@ ${text}`, heading };
   }
 
   /**
@@ -194,42 +233,40 @@ export class TelegramTrackFormatter {
     return text.length > max ? `${text.slice(0, max - 1)}…` : text;
   }
 
-  /** Full card: latest event plus the history in a collapsed quote. */
+  /** Full card: progress staircase, latest event, collapsible history. */
   info(tracker: DeliveryTrackerDocument, note?: string): string {
     const parts = [
-      ...(note ? [note, ''] : []),
+      ...(note ? [`<p>${note}</p>`] : []),
       this.header(tracker),
-      '',
-      this.progress(tracker.lastKnownStatus),
+      `<p>${this.progress(tracker.lastKnownStatus)}</p>`,
     ];
     const [latest, ...older] = tracker.records;
     if (!latest) {
       parts.push(
-        '',
-        '⏳ Hãng vận chuyển chưa có cập nhật, bot sẽ tự kiểm tra.',
+        '<aside>⏳ Hãng vận chuyển chưa có cập nhật, bot sẽ tự kiểm tra.</aside>',
       );
-      return parts.join('\n');
+      return parts.join('');
     }
-    parts.push('', this.recordBlock(tracker, latest));
+    parts.push(this.recordBlock(tracker, latest));
     if (tracker.isEnded || tracker.isFailed) {
-      parts.push('', '🏁 Đơn đã kết thúc, bot ngừng theo dõi.');
+      parts.push('<footer>🏁 Đơn đã kết thúc, bot ngừng theo dõi.</footer>');
     }
 
     // History: as many older events as fit in one message.
-    const base = parts.join('\n');
-    const lines: string[] = [];
-    let length = base.length + 60;
+    const base = parts.join('');
+    const rows: string[] = [];
+    let length = base.length + 200;
     for (const r of older.slice(
       0,
       DeliveryTrackerConstants.HISTORY_RECORDS_LIMIT,
     )) {
-      const line = `${this.time(r.timestamp, 'dt', this.formatTimestamp(r.timestamp))} · <b>${this.escape(r.status)}</b>\n${this.escape(r.description)}${r.location ? ` · <i>${this.escape(r.location)}</i>` : ''}`;
-      if (length + line.length + 1 > MESSAGE_LIMIT) break;
-      lines.push(line);
-      length += line.length + 1;
+      const row = `<tr><td>${this.time(r.timestamp, 'dt', this.formatTimestamp(r.timestamp))}</td><td><b>${this.escape(r.status)}</b>${r.description ? `<br/>${this.escape(r.description)}` : ''}${r.location ? `<br/><i>${this.escape(r.location)}</i>` : ''}</td></tr>`;
+      if (length + row.length > MESSAGE_LIMIT) break;
+      rows.push(row);
+      length += row.length;
     }
-    if (!lines.length) return base;
-    return `${base}\n\n📜 <b>Lịch sử</b>\n<blockquote expandable>${lines.join('\n\n')}</blockquote>`;
+    if (!rows.length) return base;
+    return `${base}<details><summary>📜 Lịch sử (${rows.length})</summary><table bordered striped compact><tr><th>Thời gian</th><th>Sự kiện</th></tr>${rows.join('')}</table></details>`;
   }
 
   list(
@@ -238,19 +275,35 @@ export class TelegramTrackFormatter {
     isGroup = false,
   ): string {
     if (!trackers.length) {
-      return `📭 ${isGroup ? 'Nhóm' : 'Bạn'} chưa theo dõi đơn nào.
-Gửi /track <code>MÃ_VẬN_ĐƠN ghi chú</code> để bắt đầu.`;
+      return `<p>📭 ${isGroup ? 'Nhóm' : 'Bạn'} chưa theo dõi đơn nào.<br/>Gửi /track <code>MÃ_VẬN_ĐƠN ghi chú</code> để bắt đầu.</p>`;
     }
     const pages = Math.ceil(trackers.length / LIST_PAGE_SIZE);
     const start = page * LIST_PAGE_SIZE;
-    const lines = trackers.slice(start, start + LIST_PAGE_SIZE).map((t, i) => {
+    const rows = trackers.slice(start, start + LIST_PAGE_SIZE).map((t) => {
       const emoji =
         DeliveryTrackerConstants.STATUS_EMOJI[t.lastKnownStatus] ?? '📦';
       const code = t.providerMeta?.displayCode || t.trackingCode;
-      return `<b>${start + i + 1}.</b> ${emoji} ${this.titleLink(t, this.escape(t.remark))}\n     <code>${this.escape(code)}</code> · ${this.escape(t.provider)} · ${STATUS_VI[t.lastKnownStatus] ?? ''}`;
+      // An emoji alone makes Android draw a tall row: a word joiner and a
+      // no-break space after it keep the row at text height.
+      return `<tr><td>${emoji}\u2060\u00a0</td><td>${this.titleLink(t, this.escape(t.remark), false)}</td><td><code>${this.escape(code)}</code></td><td>${this.lastUpdate(t)}</td></tr>`;
     });
-    const footer = pages > 1 ? `\n\nTrang ${page + 1}/${pages}` : '';
-    return `📋 <b>${isGroup ? 'Đơn của nhóm' : 'Đơn của bạn'}</b> (${trackers.length})\n\n${lines.join('\n')}\n\nBấm số để xem chi tiết.${footer}`;
+    const footer = pages > 1 ? ` · Trang ${page + 1}/${pages}` : '';
+    return (
+      `<h3>📋 ${isGroup ? 'Đơn của nhóm' : 'Đơn của bạn'} (${trackers.length})</h3>` +
+      `<table bordered striped compact><tr><th>#</th><th>Ghi chú</th><th>Mã</th><th>Cập nhật</th></tr>${rows.join('')}</table>` +
+      `<footer>Mới nhất ở trên · Bấm nút để xem chi tiết${footer}</footer>`
+    );
+  }
+
+  /** Time of the latest carrier event: time today, date otherwise. */
+  private lastUpdate(t: DeliveryTrackerDocument): string {
+    const ts = lastUpdateOf(t);
+    if (!ts) return '–';
+    const day = (x: number) =>
+      getTime(new Date(x * 1000), DeliveryTrackerConstants.TIMEZONE, 'DD/MM');
+    return day(ts) === day(Date.now() / 1000)
+      ? this.time(ts, 't', this.shortTime(ts).slice(0, 5))
+      : this.time(ts, 'd', day(ts));
   }
 
   // ─── Keyboards ────────────────────────────────────────────────
@@ -281,14 +334,21 @@ Gửi /track <code>MÃ_VẬN_ĐƠN ghi chú</code> để bắt đầu.`;
     const pages = Math.ceil(trackers.length / LIST_PAGE_SIZE);
     const start = page * LIST_PAGE_SIZE;
     const kb = new InlineKeyboard();
-    trackers.slice(start, start + LIST_PAGE_SIZE).forEach((t, i) => {
-      kb.text(String(start + i + 1), CB.info + String((t as any)._id));
-      if (i % 5 === 4) kb.row();
+    const shown = trackers.slice(start, start + LIST_PAGE_SIZE);
+    shown.forEach((t, i) => {
+      const emoji =
+        DeliveryTrackerConstants.STATUS_EMOJI[t.lastKnownStatus] ?? '📦';
+      const label = t.remark || t.providerMeta?.displayCode || t.trackingCode;
+      kb.text(
+        `${emoji} ${label.length > 24 ? `${label.slice(0, 23)}…` : label}`,
+        CB.info + String((t as any)._id),
+      );
+      if (i % 2 === 1 && i < shown.length - 1) kb.row();
     });
     if (pages > 1) {
       kb.row();
-      if (page > 0) kb.text('◀️ Trước', CB.page + (page - 1));
-      if (page < pages - 1) kb.text('Sau ▶️', CB.page + (page + 1));
+      if (page > 0) kb.text('« Trước', CB.page + (page - 1));
+      if (page < pages - 1) kb.text('Sau »', CB.page + (page + 1));
     }
     return kb;
   }
@@ -299,15 +359,15 @@ Gửi /track <code>MÃ_VẬN_ĐƠN ghi chú</code> để bắt đầu.`;
     tracker: DeliveryTrackerDocument,
     newDisplayCode: string,
   ): string {
-    return `🔄 ${this.short(tracker)} giờ được theo dõi bằng mã mới <code>${this.escape(newDisplayCode)}</code>.`;
+    return `<aside>🔄 ${this.short(tracker)} giờ được theo dõi bằng mã mới <code>${this.escape(newDisplayCode)}</code>.</aside>`;
   }
 
   stale(tracker: DeliveryTrackerDocument): string {
-    return `⚠️ ${this.short(tracker)} đã ${DeliveryTrackerConstants.STALE_WARNING_DAYS}+ ngày không có cập nhật. Nếu không cần nữa, bấm 🔕 hoặc gửi /untrack.`;
+    return `<aside>⚠️ ${this.short(tracker)} đã <b>${DeliveryTrackerConstants.STALE_WARNING_DAYS}+ ngày</b> không có cập nhật.<br/>Nếu không cần nữa, bấm 🔕 hoặc gửi /untrack.</aside>`;
   }
 
   autoFailed(tracker: DeliveryTrackerDocument, days: number): string {
-    return `❌ ${this.short(tracker)} đã tự đóng sau ${days} ngày không có cập nhật.`;
+    return `<aside>❌ ${this.short(tracker)} đã tự đóng sau <b>${days} ngày</b> không có cập nhật.</aside>`;
   }
 
   // ─── Internals ────────────────────────────────────────────────
@@ -316,21 +376,23 @@ Gửi /track <code>MÃ_VẬN_ĐƠN ghi chú</code> để bắt đầu.`;
     tracker: DeliveryTrackerDocument,
     record: ITrackingRecord,
   ): string {
-    const lines = [`📌 <b>${this.escape(record.status)}</b>`];
+    const lines = [`<b>📌 ${this.escape(record.status)}</b>`];
     if (record.description) lines.push(this.escape(record.description));
     if (record.reason) lines.push(`⚠️ ${this.escape(record.reason)}`);
-    if (record.location) lines.push(`📍 ${this.escape(record.location)}`);
+    const meta: string[] = [];
+    if (record.location) meta.push(`📍 ${this.escape(record.location)}`);
     if (
       tracker.provider === DeliveryProvider.LEX &&
       record.rawData?.shippingProvider
     ) {
-      lines.push(`🚚 ${this.escape(record.rawData.shippingProvider)}`);
+      meta.push(`🚚 ${this.escape(record.rawData.shippingProvider)}`);
     }
-    lines.push(
+    meta.push(
       `🕒 ${this.time(record.timestamp, 'wdt', this.formatTimestamp(record.timestamp))}`,
     );
-    // Quoted so the latest event stands out from the collapsed history.
-    return `<blockquote>${lines.join('\n')}</blockquote>`;
+    lines.push(meta.join(' · '));
+    // A centred notice box so the latest event stands out.
+    return `<aside>${lines.join('<br/>')}</aside>`;
   }
 
   private formatTimestamp(unixSeconds: number): string {

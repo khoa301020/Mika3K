@@ -1,6 +1,7 @@
 import { SnsProvider } from '../types';
 import { BilibiliProvider } from './bilibili.provider';
 import { BlueskyProvider } from './bluesky.provider';
+import { FacebookProvider } from './facebook.provider';
 import { HoyolabProvider } from './hoyolab.provider';
 import { RedditProvider } from './reddit.provider';
 import { ThreadsProvider } from './threads.provider';
@@ -20,6 +21,7 @@ export const SNS_PROVIDERS: SnsProvider[] = [
   BilibiliProvider,
   ThreadsProvider,
   HoyolabProvider,
+  FacebookProvider,
 ];
 
 export interface SnsLink {

@@ -1,3 +1,4 @@
+import { editRich, sendRich } from '../../../core/telegram/telegram-rich';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Composer, Context, InlineKeyboard } from 'grammy';
@@ -106,34 +107,28 @@ export class TelegramNotifySettingsService implements OnModuleInit {
   panelText(s: QuietSettings): string {
     const pad = (n: number) => String(n).padStart(2, '0');
     const night = `${pad(QUIET_NIGHT_HOURS.start)}:00–${pad(QUIET_NIGHT_HOURS.end)}:00`;
-    return [
-      '🔔 <b>Âm báo cập nhật đơn trong chat này</b>',
-      '',
-      `${s.quietTransit ? '🔕' : '🔔'} Trung chuyển: <b>${s.quietTransit ? 'im lặng' : 'có âm báo'}</b>`,
-      '<i>Đang giao, đã giao, thất bại, hoàn hàng luôn có âm báo.</i>',
-      `${s.quietNight ? '🌙' : '☀️'} Ban đêm ${night}: <b>${s.quietNight ? 'im lặng tất cả' : 'bình thường'}</b>`,
-      '',
-      'Tin vẫn được gửi đầy đủ, chỉ không rung/kêu.',
-    ].join('\n');
+    return (
+      '<h4>🔔 Âm báo cập nhật đơn</h4>' +
+      '<table compact>' +
+      `<tr><td>${s.quietTransit ? '🔕' : '🔔'} Trung chuyển</td><td><b>${s.quietTransit ? 'im lặng' : 'có âm báo'}</b></td></tr>` +
+      `<tr><td>${s.quietNight ? '🌙' : '☀️'} Ban đêm ${night}</td><td><b>${s.quietNight ? 'im lặng tất cả' : 'bình thường'}</b></td></tr>` +
+      '</table>' +
+      '<footer>Mốc quan trọng (đang giao, đã giao, thất bại, hoàn hàng) luôn có âm báo. Tin vẫn gửi đầy đủ, chỉ không rung/kêu.</footer>'
+    );
   }
 
   panelKeyboard(s: QuietSettings): InlineKeyboard {
     return new InlineKeyboard()
       .text(
-        s.quietTransit ? '🔔 Bật âm trung chuyển' : '🔕 Im lặng trung chuyển',
+        s.quietTransit ? '🔔 Âm trung chuyển' : '🔕 Im trung chuyển',
         `${CB_TOGGLE}t`,
       )
-      .row()
-      .text(
-        s.quietNight ? '☀️ Tắt im lặng ban đêm' : '🌙 Im lặng ban đêm',
-        `${CB_TOGGLE}n`,
-      );
+      .text(s.quietNight ? '☀️ Âm ban đêm' : '🌙 Im lặng đêm', `${CB_TOGGLE}n`);
   }
 
   private async show(ctx: Context): Promise<void> {
     const s = await this.get(String(ctx.chat!.id));
-    await ctx.reply(this.panelText(s), {
-      parse_mode: 'HTML',
+    await sendRich(ctx.api, ctx.chat!.id, this.panelText(s), {
       reply_markup: this.panelKeyboard(s),
     });
   }
@@ -156,12 +151,11 @@ export class TelegramNotifySettingsService implements OnModuleInit {
     const current = await this.get(chatId);
     const next = await this.set(chatId, { [key]: !current[key] });
     await ctx.answerCallbackQuery({ text: 'Đã lưu' });
-    await ctx
-      .editMessageText(this.panelText(next), {
-        parse_mode: 'HTML',
-        reply_markup: this.panelKeyboard(next),
-      })
-      .catch((err) => this.logger.warn(`Could not refresh /silent: ${err}`));
+    const msg = ctx.callbackQuery?.message;
+    if (!msg) return;
+    await editRich(ctx.api, msg.chat.id, msg.message_id, this.panelText(next), {
+      reply_markup: this.panelKeyboard(next),
+    }).catch((err) => this.logger.warn(`Could not refresh /silent: ${err}`));
   }
 }
 

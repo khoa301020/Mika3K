@@ -207,10 +207,21 @@ export class HoyolabNotifyDto {
       { name: 'Tự nhập code', value: 'redeem' },
       { name: 'Nhiệm vụ ngày 21:00', value: 'dailyTasks' },
       { name: 'Stamina / expedition', value: 'stamina' },
+      { name: 'Việc tuần (tối Chủ nhật)', value: 'weekly' },
+      { name: 'Endgame sắp hết mùa', value: 'endgame' },
+      { name: 'Thu nhập tháng (ngày 1)', value: 'diary' },
       { name: 'Cookie hết hạn', value: 'cookie' },
     ],
   })
-  type?: 'all' | 'redeem' | 'dailyTasks' | 'stamina' | 'cookie';
+  type?:
+    | 'all'
+    | 'redeem'
+    | 'dailyTasks'
+    | 'stamina'
+    | 'cookie'
+    | 'weekly'
+    | 'endgame'
+    | 'diary';
 
   @BooleanOption({
     name: 'relink',
@@ -243,4 +254,36 @@ export class HoyolabLoginDto {
     max_length: 20,
   })
   remark: string;
+}
+
+export class HoyolabCharactersDto {
+  @StringOption({
+    name: 'target-game',
+    description: 'Game',
+    required: true,
+    choices: [
+      { name: 'Genshin Impact', value: 'genshin' },
+      { name: 'Honkai Star Rail', value: 'hsr' },
+    ],
+  })
+  target: 'genshin' | 'hsr';
+
+  @StringOption({
+    name: 'uid',
+    description: 'UID trong game (mặc định: tài khoản level cao nhất)',
+    required: false,
+  })
+  uid?: string;
+}
+
+export class HoyolabDiaryDto {
+  @IntegerOption({
+    name: 'month',
+    description:
+      'Tháng (1-12, mặc định tháng này; HoYoLAB giữ 3 tháng gần nhất)',
+    required: false,
+    min_value: 1,
+    max_value: 12,
+  })
+  month?: number;
 }

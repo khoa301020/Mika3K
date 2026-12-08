@@ -230,6 +230,7 @@ describe('delivery preview scenarios', () => {
   );
   const api = {
     sendMessage: jest.fn().mockResolvedValue({}),
+    sendRichMessage: jest.fn().mockResolvedValue({}),
     sendPhoto: jest.fn().mockResolvedValue({}),
     sendMediaGroup: jest.fn().mockResolvedValue([]),
   };
@@ -339,24 +340,28 @@ describe('delivery preview scenarios', () => {
   it('sends a photo update through the real notifiers to the owner only', async () => {
     const s = registry.get('delivery.photo')!;
     await s.send(await s.seed(), ['telegram', 'discord'], to);
-    expect(api.sendPhoto).toHaveBeenCalledTimes(1);
-    expect(api.sendPhoto.mock.calls[0][0]).toBe('222');
+    // Photos sit inside one rich message.
+    expect(api.sendRichMessage).toHaveBeenCalledTimes(1);
+    expect(api.sendRichMessage.mock.calls[0][0]).toBe('222');
+    expect(api.sendRichMessage.mock.calls[0][1].media).toHaveLength(1);
     expect(client.users.fetch).toHaveBeenCalledWith('111');
     expect(dmSend.mock.calls[0][0].files).toHaveLength(1);
     expect(trackerService.removeTelegramChatTargets).not.toHaveBeenCalled();
   });
 
-  it('sends an album as media group, then text', async () => {
+  it('sends several photos inside one rich message', async () => {
     const s = registry.get('delivery.album')!;
     await s.send(await s.seed(), ['telegram'], to);
-    expect(api.sendMediaGroup.mock.calls[0][1]).toHaveLength(3);
-    expect(api.sendMessage).toHaveBeenCalledTimes(1);
+    expect(api.sendRichMessage).toHaveBeenCalledTimes(1);
+    expect(api.sendRichMessage.mock.calls[0][1].media).toHaveLength(3);
+    expect(api.sendMediaGroup).not.toHaveBeenCalled();
   });
 
   it('neutralizes callback buttons on sent previews', async () => {
     const s = registry.get('delivery.stale')!;
     await s.send(await s.seed(), ['telegram'], to);
-    const kb = api.sendMessage.mock.calls[0][2].reply_markup as InlineKeyboard;
+    const kb = api.sendRichMessage.mock.calls[0][2]
+      .reply_markup as InlineKeyboard;
     const buttons = kb.inline_keyboard.flat();
     expect(buttons.some((b: any) => b.url)).toBe(true);
     for (const b of buttons as any[]) {
@@ -400,10 +405,8 @@ describe('preview helpers', () => {
   });
 
   it('telegramLayout mirrors the caption limit', () => {
-    expect(telegramLayout(0, 10)).toBe('sendMessage');
-    expect(telegramLayout(1, 1024)).toBe('sendPhoto + caption');
-    expect(telegramLayout(1, 1025)).toMatch(/caption quá/);
-    expect(telegramLayout(3, 10)).toMatch(/MediaGroup/);
+    expect(telegramLayout(0, 10)).toBe('sendRichMessage');
+    expect(telegramLayout(3, 10)).toBe('sendRichMessage, 3 ảnh trong tin');
   });
 
   it('neutralizeKeyboard keeps links', () => {

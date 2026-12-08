@@ -284,6 +284,13 @@ export class HoyolabService implements OnModuleInit {
     );
   }
 
+  async saveEndgameNotified(
+    userId: string,
+    sent: Record<string, number>,
+  ): Promise<void> {
+    await this.hoyolabModel.updateOne({ userId }, { endgameNotified: sent });
+  }
+
   async saveReminderState(
     userId: string,
     state: Record<string, IReminderState>,
@@ -418,7 +425,7 @@ export class HoyolabService implements OnModuleInit {
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/112.0.0.0 Safari/537.36 Edg/112.0.1722.46',
       'x-rpc-app_version': '1.5.0',
       'x-rpc-client_type': '5',
-      'x-rpc-language': 'en-us',
+      'x-rpc-language': HoYoLABConstants.LANGUAGE,
       DS: this.generateDS(),
       Cookie: cookie,
     };

@@ -1,3 +1,4 @@
+import { editRich, sendRich } from '../../../core/telegram/telegram-rich';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Composer, Context } from 'grammy';
 import { TelegramService } from '../../../core/telegram';
@@ -18,27 +19,31 @@ import {
   TELEGRAM_OWNER_PREFIX,
 } from '../notifiers/tracking-notifier';
 import { DeliveryTrackerDocument } from '../schemas/delivery-tracker.schema';
-import { TelegramTrackFormatter } from './telegram-track.formatter';
+import {
+  byLastUpdate,
+  TelegramTrackFormatter,
+} from './telegram-track.formatter';
 import { TelegramTrackerUiService } from './telegram-tracker-ui.service';
 
 const REFRESH_COOLDOWN_MS = 60_000;
 
-const HELP = [
-  '📦 <b>Theo dõi đơn hàng</b> (SPX, J&amp;T, GHN, LEX)',
-  '',
-  '/track <code>MÃ ghi chú</code> — theo dõi một đơn',
-  '   • nhiều đơn: <code>MÃ1 ghi chú; MÃ2 ghi chú</code>',
-  '   • thêm <code>--discord</code> để báo về Discord, <code>--both</code> để báo cả hai nơi',
-  '/list — các đơn đang theo dõi (trong nhóm: đơn của nhóm)',
-  '/remark <code>MÃ ghi chú mới</code> — đổi ghi chú',
-  '/untrack <code>MÃ</code> — bỏ theo dõi',
-  '/share <code>MÃ</code> — link mời người khác cùng nhận thông báo (chat riêng)',
-  '',
-  '👥 Trong nhóm, đơn thuộc về cả nhóm: ai cũng sửa, làm mới, bỏ theo dõi được.',
-  '🔗 /link — liên kết Discord · /unlink — hủy liên kết',
-  '🔳 /qr <code>on|off</code> — thả mã SPX vào chat là có QR và tự theo dõi (thêm <code>--no-tracking</code> để chỉ lấy QR)',
-  '🔕 /silent — im lặng cập nhật trung chuyển hoặc ban đêm',
-].join('\n');
+const HELP =
+  '<h3>📦 Theo dõi đơn hàng</h3><p>SPX, J&amp;T, GHN, LEX</p>' +
+  '<table compact>' +
+  '<tr><td>/track <code>MÃ ghi chú</code></td><td>Theo dõi một đơn · nhiều đơn: <code>MÃ1 ghi chú; MÃ2 ghi chú</code></td></tr>' +
+  '<tr><td>/list</td><td>Các đơn đang theo dõi (trong nhóm: đơn của nhóm)</td></tr>' +
+  '<tr><td>/remark <code>MÃ ghi chú</code></td><td>Đổi ghi chú</td></tr>' +
+  '<tr><td>/untrack <code>MÃ</code></td><td>Bỏ theo dõi</td></tr>' +
+  '<tr><td>/share <code>MÃ</code></td><td>Link mời cùng nhận thông báo (chat riêng)</td></tr>' +
+  '<tr><td>/qr <code>on|off</code></td><td>Thả mã SPX là có QR và tự theo dõi</td></tr>' +
+  '<tr><td>/silent</td><td>Im lặng trung chuyển / ban đêm</td></tr>' +
+  '<tr><td>/link · /unlink</td><td>Liên kết Discord</td></tr>' +
+  '</table>' +
+  '<details><summary>Mẹo</summary><ul>' +
+  '<li>Thêm <code>--discord</code> hoặc <code>--both</code> để báo về Discord</li>' +
+  '<li>Thả mã kèm <code>--notrack</code> để chỉ lấy QR</li>' +
+  '<li>Trong nhóm, đơn thuộc về cả nhóm: ai cũng sửa, làm mới, bỏ theo dõi được</li>' +
+  '</ul></details>';
 
 @Injectable()
 export class TelegramTrackCommands implements OnModuleInit {
@@ -188,10 +193,12 @@ export class TelegramTrackCommands implements OnModuleInit {
 
   // ─── Helpers ──────────────────────────────────────────────────
 
+  /** Replies as a rich message (Bot API 10.1). */
   private html(ctx: Context, text: string, extra: object = {}) {
-    return ctx.reply(text, {
-      parse_mode: 'HTML',
-      link_preview_options: { is_disabled: true },
+    return sendRich(ctx.api, ctx.chat!.id, text, {
+      ...(ctx.message?.message_thread_id
+        ? { message_thread_id: ctx.message.message_thread_id }
+        : {}),
       ...extra,
     });
   }
@@ -391,7 +398,7 @@ export class TelegramTrackCommands implements OnModuleInit {
   }
 
   private async list(ctx: Context, page = 0): Promise<void> {
-    const trackers = await this.scopeTrackers(ctx);
+    const trackers = (await this.scopeTrackers(ctx)).sort(byLastUpdate);
     const pages = Math.max(1, Math.ceil(trackers.length / 10));
     const safePage = Math.min(Math.max(page, 0), pages - 1);
     const text = this.fmt.list(trackers, safePage, this.isGroup(ctx));
@@ -399,9 +406,12 @@ export class TelegramTrackCommands implements OnModuleInit {
 
     if (ctx.callbackQuery) {
       await ctx.answerCallbackQuery();
-      await ctx
-        .editMessageText(text, { parse_mode: 'HTML', reply_markup })
-        .catch(() => undefined); // "message is not modified"
+      const msg = ctx.callbackQuery.message;
+      if (msg) {
+        await editRich(ctx.api, msg.chat.id, msg.message_id, text, {
+          reply_markup,
+        }).catch(() => undefined); // "message is not modified"
+      }
       return;
     }
     await this.html(ctx, text, { reply_markup });

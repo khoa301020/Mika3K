@@ -43,14 +43,22 @@ export function lineToRich(line: string): string {
 
 export function renderCardRich(card: IHoyoCard): string {
   const parts = [`# ${card.title}`];
-  for (const g of card.games) {
+  const notice = () =>
+    card.notice?.length
+      ? [card.notice.map((l) => `> ${lineToRich(l)}`).join('  \n')]
+      : [];
+  if (card.overview)
+    parts.push(card.overview.map(lineToRich).join('  \n'), ...notice(), '---');
+  card.games.forEach((g, i) => {
     const style = GAME_STYLE[g.game];
+    if (i) parts.push('---');
     parts.push(`## ${style.emoji} ${style.name}`);
     for (const a of g.accounts) {
       parts.push(`**${richEscape(a.nickname)}** · \`${a.uid}\``);
       parts.push(a.rich ?? a.lines.map(lineToRich).join('  \n'));
     }
-  }
+  });
   if (card.footer) parts.push('---', `_${lineToRich(card.footer)}_`);
+  if (!card.overview) parts.push(...notice());
   return parts.join('\n\n');
 }

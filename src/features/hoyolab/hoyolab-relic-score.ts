@@ -257,3 +257,39 @@ export function parseFribbelsScoring(src: string): IHsrWeights | null {
         );
   return { stats, parts };
 }
+
+/**
+ * Akasha-style build value over every substat: RV = rolls in % of a max
+ * roll, CV = 2 × CRIT Rate + CRIT DMG.
+ */
+export function buildValue(
+  game: TGame,
+  raw: Array<Array<[number, string | number]>>,
+): { rv: number; cv: number } {
+  const [cr, cd] = game === 'genshin' ? [20, 22] : [52, 53];
+  let rv = 0;
+  let cv = 0;
+  for (const subs of raw)
+    for (const [id, v] of subs) {
+      const n = parseFloat(String(v));
+      if (!Number.isFinite(n)) continue;
+      if (MAX_ROLL[game][id]) rv += (n / MAX_ROLL[game][id]) * 100;
+      if (id === cr) cv += 2 * n;
+      if (id === cd) cv += n;
+    }
+  return { rv: Math.round(rv), cv: Math.round(cv * 10) / 10 };
+}
+
+/** fribbels average over a whole HSR build: [slot, main stat id, subs]. */
+export function hsrBuildRating(
+  w: IHsrWeights,
+  pieces: Array<[number, number, TSub[]]>,
+): { pct: number; rating: string } | null {
+  if (!pieces.length) return null;
+  const pcts = pieces.map(
+    ([slot, main, subs]) => hsrRelicScore(w, slot, main, subs).pct,
+  );
+  const pct =
+    Math.round((pcts.reduce((x, y) => x + y, 0) / pcts.length) * 10) / 10;
+  return { pct, rating: hsrRating(pct) };
+}

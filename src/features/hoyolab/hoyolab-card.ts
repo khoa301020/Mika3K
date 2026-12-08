@@ -17,6 +17,13 @@ export interface IHoyoCard {
   title: string;
   games: IHoyoCardGame[];
   footer?: string;
+  /** Warnings shown apart from the game blocks (one line each). */
+  notice?: string[];
+  /**
+   * Summary lines. When set, the title, these lines and the notice get a
+   * card of their own, before the per-game cards.
+   */
+  overview?: string[];
 }
 
 export interface IHoyoCardGame {
@@ -28,6 +35,8 @@ export interface IHoyoCardAccount {
   nickname: string;
   uid: string;
   lines: string[];
+  /** Discord blocks shown with separators, replacing `lines`. */
+  sections?: string[];
   /** Telegram rich Markdown replacing `lines` (tables, details). */
   rich?: string;
 }
@@ -74,8 +83,9 @@ export function renderCardDiscord(card: IHoyoCard) {
   const containers = card.games.map((g, i) => {
     const style = GAME_STYLE[g.game];
     const c = new ContainerBuilder().setAccentColor(style.color);
-    const heading =
-      i === 0
+    const heading = card.overview
+      ? `### ${style.emoji} ${style.name}`
+      : i === 0
         ? `### ${card.title}\n-# ${style.emoji} ${style.name}`
         : `-# ${style.emoji} ${style.name}`;
     c.addTextDisplayComponents(new TextDisplayBuilder().setContent(heading));
@@ -86,6 +96,18 @@ export function renderCardDiscord(card: IHoyoCard) {
             .setDivider(true)
             .setSpacing(SeparatorSpacingSize.Small),
         );
+      if (a.sections) {
+        c.addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(accountHeader(a)),
+        );
+        for (const sec of a.sections)
+          c.addSeparatorComponents(
+            new SeparatorBuilder()
+              .setDivider(false)
+              .setSpacing(SeparatorSpacingSize.Small),
+          ).addTextDisplayComponents(new TextDisplayBuilder().setContent(sec));
+        return;
+      }
       c.addTextDisplayComponents(
         new TextDisplayBuilder().setContent(
           [accountHeader(a), ...a.lines].join('\n'),
@@ -98,7 +120,34 @@ export function renderCardDiscord(card: IHoyoCard) {
       );
     return c;
   });
-  return { components: containers, flags: MessageFlags.IsComponentsV2 };
+  const head: ContainerBuilder[] = [];
+  if (card.overview)
+    head.push(
+      new ContainerBuilder().addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+          [
+            `### ${card.title}`,
+            ...card.overview,
+            ...(card.notice ?? []).map((l) => `-# ${l}`),
+          ].join('\n'),
+        ),
+      ),
+    );
+  else if (card.notice?.length)
+    containers.push(
+      new ContainerBuilder().setAccentColor(0xf0b232).addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+          (card.games.length
+            ? ''
+            : `### ${card.title}
+`) + card.notice.join('\n'),
+        ),
+      ),
+    );
+  return {
+    components: [...head, ...containers],
+    flags: MessageFlags.IsComponentsV2,
+  };
 }
 
 /** Telegram HTML with the same structure. */

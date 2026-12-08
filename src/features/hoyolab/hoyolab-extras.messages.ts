@@ -1,5 +1,6 @@
 import type { THoyoGame } from './types/hoyolab';
 import {
+  GAME_STYLE,
   groupByGame,
   IHoyoCard,
   IHoyoCardAccount,
@@ -447,4 +448,149 @@ export function diaryRich(game: THoyoGame, diary: any): string | undefined {
       '</details>',
     );
   return parts.join('\n');
+}
+
+// ─── Current status (/hoyolab info) ──────────────────────────
+
+export interface IStatusInput {
+  /** Daily check-in claimed today; null when unknown. */
+  signed?: boolean | null;
+  /** Daily note; null when it could not be read. */
+  note?: any;
+  /** Endgame modes; empty for games without them. */
+  modes?: IEndgameMode[];
+}
+
+/** One account's daily, weekly and endgame state, done items included. */
+export function statusLines(
+  game: THoyoGame,
+  s: IStatusInput,
+  daily: (game: THoyoGame, note: any) => string | null,
+): string[] {
+  const lines: string[] = [];
+  if (s.signed != null)
+    lines.push(`✍️ Điểm danh: ${s.signed ? '✅ Đã nhận' : '❌ **Chưa nhận**'}`);
+  if (s.note) {
+    lines.push(daily(game, s.note) ?? '🎯 Nhiệm vụ ngày: ✅ Xong');
+    const week = weeklyItems(game, s.note);
+    lines.push(
+      week.length
+        ? `**Việc tuần**\n${week.map(([e, l, p]) => `${e} ${l} · ${p}`).join('\n')}`
+        : '🗓️ Việc tuần: ✅ Xong',
+    );
+  } else lines.push('-# Không đọc được note (cookie hoặc Battle Chronicle).');
+  if (s.modes?.length)
+    lines.push(
+      `**Endgame**\n${s.modes
+        .map((m) => {
+          const maxed = m.max !== null && m.cur !== null && m.cur >= m.max;
+          const progress = m.untouched
+            ? '⚠️ Chưa đánh'
+            : m.max !== null && m.cur !== null
+              ? `${maxed ? '✅ ' : ''}**${m.cur}/${m.max}★**`
+              : (m.detail ?? '');
+          return `${m.emoji} ${m.name} · ${progress} · hết <t:${m.end}:R>`;
+        })
+        .join('\n')}`,
+    );
+  return lines;
+}
+
+export function statusCard(entries: TEntry[]): IHoyoCard | null {
+  const withLines = entries.filter((e) => e.lines.length);
+  if (!withLines.length) return null;
+  return {
+    title: '📊 Tình trạng hiện tại',
+    games: groupByGame(withLines),
+  };
+}
+
+/** Telegram rich status: a "today + week" table, then the endgame table. */
+export function statusRich(
+  game: THoyoGame,
+  s: IStatusInput,
+  daily: (game: THoyoGame, note: any) => string | null,
+  nowSec = Math.floor(Date.now() / 1000),
+): string {
+  const rows: string[] = [];
+  if (s.signed != null)
+    rows.push(
+      `| ✍️ Điểm danh | ${s.signed ? '✅ Đã nhận' : '❌ **Chưa nhận**'} |`,
+    );
+  const parts: string[] = [];
+  if (s.note) {
+    const d = daily(game, s.note);
+    rows.push(
+      `| 🎯 Nhiệm vụ ngày | ${d ? cell(d.replace(/^\S+\s/, '')) : '✅ Xong'} |`,
+    );
+    const week = weeklyItems(game, s.note);
+    if (week.length)
+      week.forEach(([e, l, p]) =>
+        rows.push(`| ${e} ${cell(l)} | ${cell(p)} |`),
+      );
+    else rows.push('| 🗓️ Việc tuần | ✅ Xong |');
+  }
+  if (rows.length)
+    parts.push(['| Việc | Trạng thái |', '|:--|:--|', ...rows].join('\n'));
+  if (!s.note)
+    parts.push('_Không đọc được note (cookie hoặc Battle Chronicle)._');
+  if (s.modes?.length) parts.push(endgameRich(s.modes, nowSec));
+  return parts.join('\n\n');
+}
+
+/** What is left today/this week for one account; empty = all done. */
+export function statusPending(
+  s: IStatusInput,
+  daily: string | null,
+  weekly: number,
+): string[] {
+  const left: string[] = [];
+  if (s.signed === false) left.push('Điểm danh');
+  if (s.note && daily) left.push('Daily');
+  if (s.note && weekly) left.push('Việc tuần');
+  if (
+    s.modes?.some(
+      (m) => m.untouched || (m.max !== null && m.cur !== null && m.cur < m.max),
+    )
+  )
+    left.push('Endgame');
+  return left;
+}
+
+/** One overview line: game, account, done or what is left. */
+export const statusOverviewLine = (
+  game: THoyoGame,
+  nickname: string,
+  left: string[],
+) =>
+  `${GAME_STYLE[game].emoji} **${nickname}** · ${left.length ? `⏳ ${left.join(', ')}` : '✅ Done'}`;
+
+/** Discord status sections (today, week, endgame), shown with separators. */
+export function statusSections(
+  game: THoyoGame,
+  s: IStatusInput,
+  daily: (game: THoyoGame, note: any) => string | null,
+): string[] {
+  const today: string[] = [];
+  if (s.signed != null)
+    today.push(
+      `✍️ Điểm danh · ${s.signed ? '✅ Đã nhận' : '❌ **Chưa nhận**'}`,
+    );
+  if (s.note) today.push(daily(game, s.note) ?? '🎯 Nhiệm vụ ngày · ✅ Xong');
+  const out: string[] = [];
+  if (today.length) out.push(['-# HÔM NAY', ...today].join('\n'));
+  if (s.note) {
+    const week = weeklyItems(game, s.note);
+    out.push(
+      [
+        '-# VIỆC TUẦN',
+        ...(week.length
+          ? week.map(([e, l, p]) => `${e} ${l} · ${p}`)
+          : ['✅ Xong hết']),
+      ].join('\n'),
+    );
+  } else out.push('-# Không đọc được note (cookie hoặc Battle Chronicle).');
+  if (s.modes?.length)
+    out.push(['-# ENDGAME', ...endgameLines(s.modes)].join('\n'));
+  return out;
 }

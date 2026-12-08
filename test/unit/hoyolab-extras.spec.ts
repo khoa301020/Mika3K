@@ -1,0 +1,189 @@
+import {
+  goEfficiency,
+  hsrRating,
+  hsrRelicScore,
+  parseFribbelsScoring,
+  TSub,
+} from '../../src/features/hoyolab/hoyolab-relic-score';
+import {
+  endgameDue,
+  IEndgameMode,
+  timeLeft,
+  weeklyItems,
+  weeklyRich,
+} from '../../src/features/hoyolab/hoyolab-extras.messages';
+import {
+  IRosterEntry,
+  ROSTER_PAGE,
+  rosterPage,
+  rosterView,
+} from '../../src/features/hoyolab/hoyolab-characters.view';
+
+const FRIBBELS_AHA = `
+const scoring = (): ScoringMetadata => ({
+  stats: {
+    [Stats.ATK]: 0,
+    [Stats.ATK_P]: 0.5,
+    [Stats.SPD]: 1,
+    [Stats.CR]: 1,
+    [Stats.CD]: 1,
+  },
+  parts: {
+    [Parts.Body]: [
+      Stats.CR,
+      Stats.CD,
+    ],
+    [Parts.Feet]: [
+      Stats.SPD,
+    ],
+    [Parts.PlanarSphere]: [],
+    [Parts.LinkRope]: [],
+  },
+  presets: [],
+})`;
+
+describe('fribbels relic scoring', () => {
+  const w = parseFribbelsScoring(FRIBBELS_AHA)!;
+
+  it('parses weights and ideal main stats to HoYoLAB ids', () => {
+    expect(w.stats[51]).toBe(1);
+    expect(w.stats[33]).toBe(0.5);
+    expect(w.parts[3]).toEqual([52, 53]);
+    expect(w.parts[4]).toEqual([51]);
+    expect(w.parts[5]).toEqual([]);
+  });
+
+  it('scores a head like fribbels', () => {
+    const ahaOnly = parseFribbelsScoring(
+      FRIBBELS_AHA.replace('[Stats.ATK_P]: 0.5', '[Stats.ATK_P]: 0'),
+    )!;
+    // SPD 2 + CD 16.8% over an ideal of 6×CD + SPD + CR rolls: 42%.
+    const subs: TSub[] = [
+      [31, '16', 1],
+      [34, '19.9%', 4],
+      [51, '2', 1],
+      [53, '16.8%', 3],
+    ];
+    expect(hsrRelicScore(ahaOnly, 1, 27, subs)).toEqual({
+      pct: 42,
+      rating: 'A',
+    });
+  });
+
+  it('marks a wrong body main stat with ?', () => {
+    expect(hsrRelicScore(w, 3, 32, [[52, '3.2%', 1]]).rating).toBe('?');
+    // A weighted main stat (ATK% 0.5) counts as acceptable, as in fribbels.
+    expect(hsrRelicScore(w, 3, 33, [[52, '3.2%', 1]]).rating).not.toBe('?');
+  });
+
+  it('rates in 5% steps', () => {
+    expect(hsrRating(0)).toBe('?');
+    expect(hsrRating(48)).toBe('A+');
+    expect(hsrRating(52)).toBe('S');
+    expect(hsrRating(99)).toBe('WTF+');
+  });
+
+  it('returns null without a scoring block', () => {
+    expect(parseFribbelsScoring('export const x = 1')).toBeNull();
+  });
+});
+
+describe('genshin-optimizer efficiency', () => {
+  it('sums value / max roll for filtered substats', () => {
+    const subs: TSub[] = [
+      [20, '3.9%', 1],
+      [22, '15.5%', 2],
+      [28, '23', 1],
+    ];
+    expect(goEfficiency(subs, [20, 22])).toBe(300);
+    expect(goEfficiency(subs, [])).toBe(0);
+  });
+});
+
+describe('weekly items', () => {
+  it('shows a tick bar only for small counts', () => {
+    const [boss] = weeklyItems('genshin', {
+      remain_resin_discount_num: 1,
+      resin_discount_num_limit: 3,
+    });
+    expect(boss[2]).toBe('▰▰▱ còn **1/3** lượt');
+    const [universe] = weeklyItems('hsr', {
+      current_rogue_score: 4000,
+      max_rogue_score: 14000,
+    });
+    expect(universe[2]).toBe('**4,000/14,000**');
+  });
+
+  it('builds a rich table, or nothing when all done', () => {
+    expect(
+      weeklyRich('hsr', { weekly_cocoon_cnt: 3, weekly_cocoon_limit: 3 }),
+    ).toContain('| ⚔️ Echo of War |');
+    expect(weeklyRich('hsr', { weekly_cocoon_cnt: 0 })).toBeUndefined();
+  });
+});
+
+describe('endgame reminder', () => {
+  const now = 1_000_000;
+  const mode = (p: Partial<IEndgameMode>): IEndgameMode => ({
+    name: 'Abyss',
+    emoji: '🌀',
+    end: now + 86400,
+    cur: 30,
+    max: 36,
+    untouched: false,
+    ...p,
+  });
+
+  it('keeps modes ending within 3 days that are not maxed', () => {
+    expect(
+      endgameDue(
+        [
+          mode({}),
+          mode({ cur: 36 }),
+          mode({ end: now + 5 * 86400 }),
+          mode({ end: now - 1 }),
+          mode({ untouched: true, cur: 0 }),
+        ],
+        now,
+      ),
+    ).toHaveLength(2);
+  });
+
+  it('writes time left in words', () => {
+    expect(timeLeft(now + 2 * 86400 + 5 * 3600, now)).toBe('còn 2 ngày 5 giờ');
+    expect(timeLeft(now + 600, now)).toBe('còn 1 giờ');
+    expect(timeLeft(now - 1, now)).toBe('đã kết thúc');
+  });
+});
+
+describe('roster picker', () => {
+  const roster: IRosterEntry[] = Array.from({ length: 60 }, (_, i) => ({
+    id: String(i),
+    name: `C${i}`,
+    rarity: i % 2 ? 5 : 4,
+    level: 90,
+    cons: 0,
+    element: i < 40 ? 'Pyro' : 'Cryo',
+  }));
+
+  it('pages at 25 and filters by element', () => {
+    expect(rosterPage(roster, { page: 0 }).pages).toBe(3);
+    expect(rosterPage(roster, { page: 9 }).page).toBe(2);
+    const pyro = rosterPage(roster, { element: 'Pyro', page: 1 });
+    expect(pyro.total).toBe(40);
+    expect(pyro.items).toHaveLength(15);
+    expect(rosterPage(roster, { page: 0 }).items).toHaveLength(ROSTER_PAGE);
+  });
+
+  it('never puts more than 25 options in a menu', () => {
+    const json = JSON.stringify(
+      rosterView('genshin', { nickname: 'x', uid: '1' }, roster).components.map(
+        (c) => c.toJSON(),
+      ),
+    );
+    const menus = [...json.matchAll(/"options":\[(.*?)\]/g)];
+    for (const m of menus)
+      expect((m[1].match(/"value"/g) ?? []).length).toBeLessThanOrEqual(25);
+    expect(json).toContain('hoyoCharNext');
+  });
+});

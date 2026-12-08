@@ -13,6 +13,11 @@ import { HoyolabNotifier } from './hoyolab.notifier';
 import { HoyolabTelegramHandler } from './hoyolab.telegram';
 import { HoyolabCaptchaController } from './hoyolab-captcha.controller';
 import { HoyolabPreviewScenarios } from './hoyolab-preview.scenarios';
+import { HsrRelicSets } from './hoyolab-relic-sets.service';
+import { HsrScoringWeights } from './hoyolab-hsr-weights.service';
+import { HoyolabRecordService } from './hoyolab-record.service';
+import { HoyolabExtrasCron } from './hoyolab-extras.cron';
+import { HoyolabEmojiService } from './hoyolab-emoji.service';
 
 @Module({
   imports: [
@@ -29,6 +34,11 @@ import { HoyolabPreviewScenarios } from './hoyolab-preview.scenarios';
     HoyolabNotifier,
     HoyolabTelegramHandler,
     HoyolabPreviewScenarios,
+    HsrRelicSets,
+    HsrScoringWeights,
+    HoyolabRecordService,
+    HoyolabExtrasCron,
+    HoyolabEmojiService,
     HoYoLABConstants,
     ...HoyolabCommandProviders,
   ],

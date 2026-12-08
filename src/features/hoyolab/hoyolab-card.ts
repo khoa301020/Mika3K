@@ -28,6 +28,8 @@ export interface IHoyoCardAccount {
   nickname: string;
   uid: string;
   lines: string[];
+  /** Telegram rich Markdown replacing `lines` (tables, details). */
+  rich?: string;
 }
 
 export const GAME_STYLE: Record<

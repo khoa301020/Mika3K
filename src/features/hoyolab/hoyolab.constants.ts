@@ -70,6 +70,9 @@ export class HoYoLABConstants {
     zzz: 'https://public-operation-nap.hoyoverse.com/common/apicdkey/api/webExchangeCdkeyRisk',
   };
 
+  /** Names in game data (characters, items, sources): official Vietnamese. */
+  public static readonly LANGUAGE = 'vi-vn';
+
   /* HoYoLAB Main API */
   public static readonly BBS_API = 'https://bbs-api-os.hoyolab.com';
   public static readonly ACCOUNT_API = 'https://api-account-os.hoyolab.com';

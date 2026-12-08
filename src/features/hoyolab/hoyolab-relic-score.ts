@@ -259,12 +259,14 @@ export function parseFribbelsScoring(src: string): IHsrWeights | null {
 }
 
 /**
- * Akasha-style build value over every substat: RV = rolls in % of a max
- * roll, CV = 2 × CRIT Rate + CRIT DMG.
+ * Akasha-style build value: RV = rolls in % of a max roll over the useful
+ * substats (HoYoLAB recommendation; every substat when `useful` is empty),
+ * CV = 2 × CRIT Rate + CRIT DMG.
  */
 export function buildValue(
   game: TGame,
   raw: Array<Array<[number, string | number]>>,
+  useful: number[] = [],
 ): { rv: number; cv: number } {
   const [cr, cd] = game === 'genshin' ? [20, 22] : [52, 53];
   let rv = 0;
@@ -273,7 +275,8 @@ export function buildValue(
     for (const [id, v] of subs) {
       const n = parseFloat(String(v));
       if (!Number.isFinite(n)) continue;
-      if (MAX_ROLL[game][id]) rv += (n / MAX_ROLL[game][id]) * 100;
+      if (MAX_ROLL[game][id] && (!useful.length || useful.includes(id)))
+        rv += (n / MAX_ROLL[game][id]) * 100;
       if (id === cr) cv += 2 * n;
       if (id === cd) cv += n;
     }

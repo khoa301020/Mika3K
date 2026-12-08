@@ -259,9 +259,12 @@ export class HoyolabService implements OnModuleInit {
   }
 
   async getUserByTelegram(telegramId: string): Promise<HoyolabDocument | null> {
-    return (await this.hoyolabModel
-      .findOne({ telegramId })
-      .lean()) as HoyolabDocument | null;
+    // decryptDoc: cookies are stored encrypted, like getUserInfo.
+    return this.decryptDoc(
+      (await this.hoyolabModel
+        .findOne({ telegramId })
+        .lean()) as HoyolabDocument,
+    );
   }
 
   async linkTelegram(userId: string, telegramId: string): Promise<void> {

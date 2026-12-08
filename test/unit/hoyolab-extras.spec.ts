@@ -221,6 +221,17 @@ describe('status and build value', () => {
     ).toEqual({ rv: 200, cv: 15.6 });
   });
 
+  it('counts RV only over the useful substats', () => {
+    const subs = [
+      [
+        [20, '3.89%'],
+        [3, '5.83%'],
+      ],
+    ];
+    expect(RS.buildValue('genshin', subs, [20, 22]).rv).toBe(100);
+    expect(RS.buildValue('genshin', subs).rv).toBe(200);
+  });
+
   it('shows HSR rating instead of RV · CV, and sorts by it', () => {
     const a = {
       id: '1',

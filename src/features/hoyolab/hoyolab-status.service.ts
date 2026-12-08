@@ -250,6 +250,8 @@ export class HoyolabStatusService {
                 x.value,
               ]),
             ),
+            c.recommend_relic_property?.recommend_properties
+              ?.sub_property_list ?? [],
           ),
         );
       }

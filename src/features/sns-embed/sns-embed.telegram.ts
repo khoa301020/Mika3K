@@ -6,6 +6,8 @@ import { findSnsLinks, SNS_PROVIDERS } from './providers';
 import { SnsEmbedConstants } from './sns-embed.constants';
 import { SnsEmbedService } from './sns-embed.service';
 import { SnsTelegramSettingsService } from './sns-embed.telegram-settings';
+import { snsTelegramRich } from './sns-embed.telegram.rich';
+import { IFxEmbed } from './types';
 import {
   snsTelegramView,
   SnsTelegramView,
@@ -70,6 +72,9 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
       for (const [i, link] of links.entries()) {
         const data = await this.sns.resolve(link);
         if (!data) continue;
+        if (await this.sendRich(ctx, ctx.message.message_id, data, blur))
+          continue;
+        // Older path (photo/video + caption, album button) if rich fails.
         const view = await this.fitVideos(snsTelegramView(data));
         if (!blur) view.spoiler = false;
         await this.send(ctx, ctx.message.message_id, view, i);
@@ -122,6 +127,50 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
         ],
       ],
     };
+  }
+
+  /**
+   * The card as one rich message (Bot API 10.1): every media item in a
+   * slideshow, text, small stats footer and buttons. If Telegram refuses
+   * the media (a host it cannot fetch), the card goes again without it.
+   * Returns false when even that fails, so the caller can fall back.
+   */
+  async sendRich(
+    ctx: Context,
+    messageId: number,
+    data: IFxEmbed,
+    blur: boolean,
+  ): Promise<boolean> {
+    const sizes = await Promise.all(
+      (data.videos ?? []).map((v) => this.sns.checkVideoSize(v)),
+    );
+    const tooBigVideos = (data.videos ?? []).filter(
+      (_, i) => sizes[i] > TG_URL_VIDEO_MAX_BYTES,
+    );
+    const spoiler = Boolean(data.nsfw) && blur;
+    for (const noMedia of [false, true]) {
+      try {
+        await ctx.api.sendRichMessage(
+          ctx.chat!.id,
+          {
+            html: snsTelegramRich(data, { spoiler, noMedia, tooBigVideos }),
+            skip_entity_detection: true,
+          },
+          {
+            reply_parameters: {
+              message_id: messageId,
+              allow_sending_without_reply: true,
+            },
+          },
+        );
+        return true;
+      } catch (err: any) {
+        this.logger.warn(
+          `Rich SNS card failed${noMedia ? ' (no media)' : ''}: ${err?.description ?? String(err)}`,
+        );
+      }
+    }
+    return false;
   }
 
   /** Buttons under the card; "Xem album" sits next to "Mở trên …". */

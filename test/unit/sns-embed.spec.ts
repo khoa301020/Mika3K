@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ChannelType } from 'discord.js';
+import { dayjs } from '../../src/shared/utils/datetime.util';
 import {
   findSnsLinks,
   parseOgMeta,
@@ -617,5 +618,80 @@ describe('TikWM (TikTok backup for region-restricted videos)', () => {
       } as any,
     );
     expect(data?.author.handle).toBe('bevietnamese1');
+  });
+});
+
+describe('Facebook (facebed)', () => {
+  const html = readFileSync(
+    join(__dirname, '../fixtures/sns-embed/facebed-post.html'),
+    'utf8',
+  );
+  const url = 'https://www.facebook.com/100064521587252/posts/1574571481370223';
+
+  it('matches the usual post link shapes', () => {
+    for (const u of [
+      url,
+      'https://m.facebook.com/weibovietnam/posts/1574571481370223',
+      'https://www.facebook.com/share/p/1AbCdEf/',
+      'https://www.facebook.com/permalink.php?story_fbid=1&id=2',
+      'https://www.facebook.com/groups/123/posts/456/',
+    ])
+      expect(findSnsLinks(u)[0]?.provider.name).toBe('Facebook');
+  });
+
+  it('reels and group feed links (multi_permalinks → /posts/)', async () => {
+    const seen: string[] = [];
+    const fetcher = {
+      html: (u: string) => (seen.push(u), Promise.resolve(html)),
+      json: () => Promise.reject(new Error('unused')),
+    };
+    for (const u of [
+      'https://www.facebook.com/reel/1024237070740553',
+      'https://www.facebook.com/groups/750279539095674/?multi_permalinks=2485484378908506&hoisted_section_header_type=recently_seen',
+    ]) {
+      const [link] = findSnsLinks(u);
+      expect(link?.provider.name).toBe('Facebook');
+      await link.provider.resolve(link.url, fetcher);
+    }
+    expect(seen).toEqual([
+      'https://facebed.com/reel/1024237070740553',
+      'https://facebed.com/groups/750279539095674/posts/2485484378908506',
+    ]);
+  });
+
+  it('page, full text, image, time and stats from a live facebed page', async () => {
+    const [link] = findSnsLinks(url);
+    const e = await link.provider.resolve(url, {
+      html: (u: string) => {
+        expect(u).toBe(
+          'https://facebed.com/100064521587252/posts/1574571481370223',
+        );
+        return Promise.resolve(html);
+      },
+      json: () => Promise.reject(new Error('unused')),
+    });
+    expect(e).toMatchObject({
+      platform: 'Facebook',
+      author: {
+        name: 'Weibo Việt Nam',
+        url: 'https://www.facebook.com/weibovietnam',
+      },
+      url: 'https://www.facebook.com/weibovietnam/posts/1574571481370223',
+      stats: '👍 😢 12K · 💬 63 · 🔁 104',
+      timestamp: dayjs('2026-12-08T21:44:12+07:00').unix(),
+    });
+    expect(e!.description).toContain('TIN BUỒN');
+    expect(e!.images![0]).toContain('fbcdn.net');
+  });
+
+  it('a login wall is not a card', async () => {
+    const [link] = findSnsLinks(url);
+    const login =
+      '<meta property="og:title" content="Log in or sign up to view"/><meta property="og:description" content="See posts, photos and more on Facebook."/>';
+    const { SnsEmbedService } =
+      await import('../../src/features/sns-embed/sns-embed.service');
+    const svc = new SnsEmbedService({} as any, {} as any);
+    jest.spyOn(svc, 'html').mockResolvedValue(login);
+    expect(await svc.resolve(link)).toBeNull();
   });
 });

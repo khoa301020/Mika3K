@@ -64,6 +64,9 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
     c.on(['message:text', 'message:caption'], async (ctx, next) => {
       const text = ctx.message.text ?? ctx.message.caption ?? '';
       if (text.startsWith('/')) return next();
+      // Never embed bot output (ours, other embed bots, inline-bot posts):
+      // two embed bots answering each other would loop forever.
+      if (ctx.message.from?.is_bot || ctx.message.via_bot) return next();
       const links = this.links(text);
       if (!links.length) return next();
 

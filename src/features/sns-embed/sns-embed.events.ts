@@ -16,7 +16,16 @@ export class SnsEmbedEvents {
 
   @On('messageCreate')
   public async onSnsMessage(@Context() [message]: ContextOf<'messageCreate'>) {
-    if (message.author.bot) return;
+    // Never embed bot/webhook/app output (ours or another embed bot's):
+    // two embed bots answering each other would loop forever.
+    if (
+      message.author.bot ||
+      message.author.system ||
+      message.webhookId ||
+      message.applicationId ||
+      message.interactionMetadata
+    )
+      return;
     const type = message.channel.type;
     if (
       type !== ChannelType.GuildText &&
@@ -38,16 +47,23 @@ export class SnsEmbedEvents {
       for (const link of links) {
         const data = await this.snsService.resolve(link);
         if (!data) continue;
-        if (!suppressed) {
+        // The source message is never deleted. Its own link preview is hidden
+        // only once our card is actually posted; on any failure it stays.
+        const sent = await message
+          .reply(
+            await this.snsService.buildReply(data, {
+              premiumTier: message.guild?.premiumTier,
+              nsfwAllowed: allowsNsfw(message.channel),
+            }),
+          )
+          .catch((err) => {
+            this.logger.warn(`SNS reply failed: ${err?.message ?? err}`);
+            return null;
+          });
+        if (sent && !suppressed) {
           await message.suppressEmbeds(true).catch(() => {});
           suppressed = true;
         }
-        await message.reply(
-          await this.snsService.buildReply(data, {
-            premiumTier: message.guild?.premiumTier,
-            nsfwAllowed: allowsNsfw(message.channel),
-          }),
-        );
       }
     } catch (err) {
       this.logger.error('SNS embed error', err);

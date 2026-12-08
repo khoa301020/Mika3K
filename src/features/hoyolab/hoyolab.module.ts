@@ -18,6 +18,7 @@ import { HsrScoringWeights } from './hoyolab-hsr-weights.service';
 import { HoyolabRecordService } from './hoyolab-record.service';
 import { HoyolabExtrasCron } from './hoyolab-extras.cron';
 import { HoyolabEmojiService } from './hoyolab-emoji.service';
+import { HoyolabStatusService } from './hoyolab-status.service';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { HoyolabEmojiService } from './hoyolab-emoji.service';
     HoyolabRecordService,
     HoyolabExtrasCron,
     HoyolabEmojiService,
+    HoyolabStatusService,
     HoYoLABConstants,
     ...HoyolabCommandProviders,
   ],

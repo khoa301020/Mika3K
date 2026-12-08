@@ -258,6 +258,12 @@ export class HoyolabService implements OnModuleInit {
     return next;
   }
 
+  async getUserByTelegram(telegramId: string): Promise<HoyolabDocument | null> {
+    return (await this.hoyolabModel
+      .findOne({ telegramId })
+      .lean()) as HoyolabDocument | null;
+  }
+
   async linkTelegram(userId: string, telegramId: string): Promise<void> {
     await this.hoyolabModel.updateOne({ userId }, { telegramId });
   }
@@ -356,6 +362,30 @@ export class HoyolabService implements OnModuleInit {
   }
 
   /** Daily check-in for one game account. Returns the API body. */
+  /** Whether today's check-in is claimed (null if unknown). */
+  async signedToday(game: THoyoGame, cookie: string): Promise<boolean | null> {
+    const target = HoYoLABConstants.REDEEM_TARGET[game];
+    try {
+      const res = await this.httpService.get(
+        HoYoLABConstants.DAILY_INFO_API(game),
+        {
+          headers: {
+            cookie,
+            referer: 'https://act.hoyolab.com/',
+            ...(target.signGame ? { 'x-rpc-signgame': target.signGame } : {}),
+          },
+        },
+      );
+      const body = res.data ?? {};
+      if (isCookieExpiredRetcode(body.retcode))
+        throw new HoyolabCookieExpiredError(body.retcode);
+      return typeof body.data?.is_sign === 'boolean' ? body.data.is_sign : null;
+    } catch (e) {
+      if (e instanceof HoyolabCookieExpiredError) throw e;
+      return null;
+    }
+  }
+
   async dailySign(
     game: THoyoGame,
     cookie: string,

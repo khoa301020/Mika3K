@@ -99,6 +99,16 @@ export class TelegramTrackCommands implements OnModuleInit {
         },
         { command: 'nsfw', description: 'Che ảnh NSFW trong embed: on|off' },
         { command: 'link', description: 'Liên kết tài khoản Discord' },
+        {
+          command: 'status',
+          description: 'HoYoLAB: tình trạng daily, tuần, endgame',
+        },
+        { command: 'characters', description: 'HoYoLAB: nhân vật và build' },
+        { command: 'endgame', description: 'HoYoLAB: tiến độ endgame mùa này' },
+        {
+          command: 'diary',
+          description: 'HoYoLAB: thu nhập tháng (số tháng tuỳ chọn)',
+        },
         { command: 'help', description: 'Hướng dẫn' },
       ])
       .catch((err) =>

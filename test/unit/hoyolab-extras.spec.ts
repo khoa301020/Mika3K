@@ -166,12 +166,12 @@ describe('roster picker', () => {
     element: i < 40 ? 'Pyro' : 'Cryo',
   }));
 
-  it('pages at 25 and filters by element', () => {
-    expect(rosterPage(roster, { page: 0 }).pages).toBe(3);
-    expect(rosterPage(roster, { page: 9 }).page).toBe(2);
-    const pyro = rosterPage(roster, { element: 'Pyro', page: 1 });
+  it('pages at 10 and filters by element', () => {
+    expect(rosterPage(roster, { page: 0 }).pages).toBe(6);
+    expect(rosterPage(roster, { page: 9 }).page).toBe(5);
+    const pyro = rosterPage(roster, { element: 'Pyro', page: 3 });
     expect(pyro.total).toBe(40);
-    expect(pyro.items).toHaveLength(15);
+    expect(pyro.items).toHaveLength(10);
     expect(rosterPage(roster, { page: 0 }).items).toHaveLength(ROSTER_PAGE);
   });
 
@@ -185,5 +185,62 @@ describe('roster picker', () => {
     for (const m of menus)
       expect((m[1].match(/"value"/g) ?? []).length).toBeLessThanOrEqual(25);
     expect(json).toContain('hoyoCharNext');
+  });
+});
+
+describe('status and build value', () => {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const X = require('../../src/features/hoyolab/hoyolab-extras.messages');
+  const RS = require('../../src/features/hoyolab/hoyolab-relic-score');
+  const V = require('../../src/features/hoyolab/hoyolab-characters.view');
+  const S = require('../../src/features/hoyolab/hoyolab-status.service');
+
+  it('lists what is left, or Done', () => {
+    const modes = [{ name: 'A', emoji: '', end: 0, cur: 36, max: 36 }];
+    expect(X.statusPending({ signed: true, note: {}, modes }, null, 0)).toEqual(
+      [],
+    );
+    expect(
+      X.statusPending(
+        { signed: false, note: {}, modes: [{ ...modes[0], cur: 1 }] },
+        'x',
+        2,
+      ),
+    ).toEqual(['Điểm danh', 'Daily', 'Việc tuần', 'Endgame']);
+    expect(X.statusOverviewLine('genshin', 'Ab', [])).toContain('✅ Done');
+  });
+
+  it('computes Genshin RV and CV over every substat', () => {
+    expect(
+      RS.buildValue('genshin', [
+        [
+          [20, '3.89%'],
+          [22, '7.77%'],
+        ],
+      ]),
+    ).toEqual({ rv: 200, cv: 15.6 });
+  });
+
+  it('shows HSR rating instead of RV · CV, and sorts by it', () => {
+    const a = {
+      id: '1',
+      name: 'a',
+      rarity: 5,
+      level: 80,
+      cons: 0,
+      element: 'x',
+      rating: 'S',
+      ratingPct: 55,
+    };
+    const b = { ...a, id: '2', rating: 'B', ratingPct: 30 };
+    expect(V.rvcv(a)).toBe('S 55%');
+    expect(V.rvcv({ ...a, rating: undefined, rv: 2980, cv: 260.4 })).toBe(
+      '2980% · 260.4',
+    );
+    expect(V.sortRoster([b, a]).map((c: any) => c.id)).toEqual(['1', '2']);
+  });
+
+  it('groups dead-cookie remarks on one line', () => {
+    expect(S.cookieInvalidNotice(['a', 'b'])[0]).toBe('⚠️ a, b');
   });
 });

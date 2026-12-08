@@ -57,7 +57,8 @@ export function setElementEmojis(
   Object.assign(CUSTOM_EMOJI, map);
 }
 /** Unicode element emoji (Telegram, fallback). */
-const elU = (e?: string) => ELEMENT_EMOJI[String(e).toLowerCase()] ?? '▫️';
+export const elU = (e?: string) =>
+  ELEMENT_EMOJI[String(e).toLowerCase()] ?? '▫️';
 /** Discord text emoji: the bot's own icon once synced. */
 const el = (e?: string) => {
   const c = CUSTOM_EMOJI[String(e).toLowerCase()];
@@ -84,7 +85,8 @@ const ELEMENT_NAME: Record<string, string> = {
   quantum: 'Lượng Tử',
   imaginary: 'Số Ảo',
 };
-const elementName = (e: string) => ELEMENT_NAME[String(e).toLowerCase()] ?? e;
+export const elementName = (e: string) =>
+  ELEMENT_NAME[String(e).toLowerCase()] ?? e;
 const stars = (n: number) => '★'.repeat(n);
 const sep = () =>
   new SeparatorBuilder()
@@ -103,6 +105,12 @@ export interface IRosterEntry {
   weapon?: string;
   /** Refinement / Superimposition. */
   refine?: number;
+  /** Build value over all substats (see buildValue). */
+  rv?: number;
+  cv?: number;
+  /** HSR fribbels build rating, e.g. "S" at 56.3%. */
+  rating?: string;
+  ratingPct?: number;
 }
 
 export const genshinRoster = (list: any): IRosterEntry[] =>
@@ -129,13 +137,17 @@ export const hsrRoster = (info: any): IRosterEntry[] =>
     refine: c.equip?.rank,
   }));
 
-/** Highest rarity, then constellation, then level. */
+const buildScore = (c: IRosterEntry) =>
+  c.ratingPct ?? (c.rv ?? 0) + (c.cv ?? 0);
+
+/** Highest rarity, then level, then build (HSR rating, else RV + CV). */
 export const sortRoster = (r: IRosterEntry[]) =>
   [...r].sort(
-    (a, b) => b.rarity - a.rarity || b.cons - a.cons || b.level - a.level,
+    (a, b) =>
+      b.rarity - a.rarity || b.level - a.level || buildScore(b) - buildScore(a),
   );
 
-const consLabel = (game: 'genshin' | 'hsr', n: number) =>
+export const consLabel = (game: 'genshin' | 'hsr', n: number) =>
   game === 'genshin' ? `C${n}` : `E${n}`;
 const refineLabel = (game: 'genshin' | 'hsr', n?: number) =>
   n ? (game === 'genshin' ? `R${n}` : `S${n}`) : '';
@@ -148,8 +160,8 @@ export const ROSTER_IDS = {
   next: 'hoyoCharNext',
   back: 'hoyoCharBack',
 } as const;
-/** Discord allows 25 options per select menu. */
-export const ROSTER_PAGE = 25;
+/** Characters per roster page (select menus allow 25). */
+export const ROSTER_PAGE = 10;
 const ALL = 'all';
 
 export interface IRosterFilter {
@@ -233,9 +245,26 @@ export function rosterView(
           100,
         ),
         value: c.id,
-        description: `${stars(c.rarity)} ${c.weapon ?? ''}`.slice(0, 100),
+        description: `${stars(c.rarity)} ${c.weapon ?? ''} · ${rvcv(c)}`.slice(
+          0,
+          100,
+        ),
         emoji: elOption(c.element),
       })),
+    );
+  const start = page * ROSTER_PAGE;
+  container
+    .addSeparatorComponents(sep())
+    .addTextDisplayComponents(
+      text(
+        [
+          ...items.map(
+            (c, i) =>
+              `\`${String(start + i + 1).padStart(2)}\` ${el(c.element)} **${c.name}** · ${consLabel(game, c.cons)} · Lv.${c.level}\n-# ${c.weapon ?? '—'}${c.refine ? ` ${refineLabel(game, c.refine)}` : ''} · ${game === 'hsr' ? 'Rating' : 'RV · CV'} **${rvcv(c)}**`,
+          ),
+          `-# Trang ${page + 1}/${pages} · ${total} nhân vật · ${game === 'hsr' ? 'Rating: điểm di vật theo fribbels' : 'RV: tổng lượt roll dòng phụ · CV: 2×CR + CD'}`,
+        ].join('\n'),
+      ),
     );
   container.addActionRowComponents(
     new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(elementMenu),
@@ -757,3 +786,11 @@ export function characterRich(game: 'genshin' | 'hsr', d: IDetail): string {
     );
   return blocks.filter(Boolean).join('\n\n');
 }
+
+/** Build column: HSR rating "S 56.3%", else RV · CV "2980% · 260.4". */
+export const rvcv = (c: IRosterEntry) =>
+  c.rating
+    ? `${c.rating} ${c.ratingPct}%`
+    : c.rv == null
+      ? '—'
+      : `${c.rv}% · ${c.cv}`;

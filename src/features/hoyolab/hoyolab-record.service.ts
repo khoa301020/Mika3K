@@ -128,12 +128,16 @@ export class HoyolabRecordService {
     });
   }
 
-  /** Genshin build of one character (character/detail). */
-  genshinCharacter(a: IHoYoLABGameAccount, cookie: string, id: string) {
+  /** Genshin builds of one or more characters (character/detail). */
+  genshinCharacter(
+    a: IHoYoLABGameAccount,
+    cookie: string,
+    id: string | string[],
+  ) {
     return this.call(`${RECORD}/genshin/api/character/detail`, cookie, {
       role_id: a.game_uid,
       server: a.region,
-      character_ids: [Number(id)],
+      character_ids: [id].flat().map(Number),
     });
   }
 

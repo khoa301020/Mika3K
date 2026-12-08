@@ -1,3 +1,4 @@
+import { sendRich } from '../../../core/telegram/telegram-rich';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Composer, Context, InlineKeyboard, InputFile } from 'grammy';
@@ -201,13 +202,18 @@ export class TelegramQrHandler implements OnModuleInit {
 
     const hint =
       enabled && isGroup && !(await this.canReadGroup(ctx))
-        ? '\n\n⚠️ Bot chưa đọc được tin nhắn thường trong nhóm này. Cho bot làm admin, hoặc tắt Group Privacy của bot trong @BotFather rồi thêm lại bot vào nhóm.'
+        ? '<aside>⚠️ Bot chưa đọc được tin nhắn thường trong nhóm này. Cho bot làm admin, hoặc tắt Group Privacy của bot trong @BotFather rồi thêm lại bot vào nhóm.</aside>'
         : '';
-    await ctx.reply(
+    await sendRich(
+      ctx.api,
+      ctx.chat!.id,
       enabled
-        ? `✅ Đã bật: tin nhắn có mã SPX sẽ được trả lời bằng mã QR. Viết ghi chú ngay sau mã (ví dụ <code>SPXVN… Tai nghe</code>) để bấm 📦 là theo dõi luôn.${hint}`
-        : '⏹ Đã tắt tạo QR trong chat này.',
-      { parse_mode: 'HTML' },
+        ? '<p>✅ <b>Đã bật QR</b>: tin nhắn có mã SPX sẽ được trả lời bằng mã QR và tự theo dõi.</p>' +
+            '<ul><li>Ghi chú viết ngay sau mã: <code>SPXVN… Tai nghe</code></li>' +
+            '<li>Thêm <code>--notrack</code> để chỉ lấy QR</li>' +
+            '<li>QR được ghim tới khi hãng lấy hàng</li></ul>' +
+            hint
+        : '<p>⏹ Đã tắt tạo QR trong chat này.</p>',
     );
   }
 

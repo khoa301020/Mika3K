@@ -113,7 +113,9 @@ function setup() {
       },
     } as any);
   const sent = () =>
-    calls.filter((c) => c.method === 'sendMessage').map((c) => c.payload);
+    calls
+      .filter((c) => ['sendMessage', 'sendRichMessage'].includes(c.method))
+      .map((c) => c.payload);
   return { users, groups, handled, message, approve, botJoins, sent };
 }
 

@@ -1,3 +1,4 @@
+import { sendRich } from '../../../core/telegram/telegram-rich';
 import { Inject, Injectable, OnModuleInit, Optional } from '@nestjs/common';
 import { AttachmentBuilder, Client } from 'discord.js';
 import { InlineKeyboard, InputFile } from 'grammy';
@@ -689,9 +690,7 @@ export class DeliveryPreviewScenarios implements OnModuleInit {
     m: { text: string; keyboard?: InlineKeyboard; discord: any },
   ): Promise<void> {
     if (platforms.includes('telegram')) {
-      await this.requireTelegram().sendMessage(to.telegramChatId!, m.text, {
-        parse_mode: 'HTML',
-        link_preview_options: { is_disabled: true },
+      await sendRich(this.requireTelegram(), to.telegramChatId!, m.text, {
         reply_markup: m.keyboard ? neutralizeKeyboard(m.keyboard) : undefined,
       });
     }
@@ -760,11 +759,9 @@ export function makePhotos(value: unknown): TrackingPhoto[] {
 }
 
 /** How Telegram will lay out an update (mirrors the notifier). */
-export function telegramLayout(photos: number, textLength: number): string {
-  if (!photos) return 'sendMessage';
-  if (photos === 1 && textLength <= 1024) return 'sendPhoto + caption';
-  if (photos === 1) return 'sendPhoto, rồi sendMessage (caption quá 1024)';
-  return 'sendMediaGroup, rồi sendMessage';
+export function telegramLayout(photos: number, _textLength?: number): string {
+  if (!photos) return 'sendRichMessage';
+  return `sendRichMessage, ${Math.min(photos, 10)} ảnh trong tin`;
 }
 
 /** Discord payload as plain JSON (builders serialized, files by name). */

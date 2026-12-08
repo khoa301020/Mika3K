@@ -1,3 +1,4 @@
+import { sendRich } from './telegram-rich';
 import {
   Injectable,
   Logger,
@@ -44,8 +45,8 @@ const describe = (u: Pick<TelegramUser, 'userId' | 'username' | 'name'>) =>
  * approval.
  */
 export const PIN_RIGHT_HINT =
-  '📌 Để bot hoạt động đầy đủ (ghim mã QR chờ lấy hàng), chủ nhóm hãy ' +
-  'thêm bot làm <b>quản trị viên</b> với quyền <b>Ghim tin nhắn</b>.';
+  '<aside>📌 Để bot hoạt động đầy đủ (ghim mã QR chờ lấy hàng), chủ nhóm hãy ' +
+  'thêm bot làm <b>quản trị viên</b> với quyền <b>Ghim tin nhắn</b>.</aside>';
 
 /** Admin with the pin right (the creator always has it). */
 function canPin(member: ChatMember): boolean {
@@ -246,11 +247,9 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
     // Added without the pin right, or lost it: say how to fix it.
     const lostPin = !wasIn || canPin(update.old_chat_member);
     if (isIn && lostPin && !canPin(update.new_chat_member)) {
-      await ctx.api
-        .sendMessage(chatId, PIN_RIGHT_HINT, { parse_mode: 'HTML' })
-        .catch((err) =>
-          this.logger.debug(`Pin hint not sent to ${chatId}: ${String(err)}`),
-        );
+      await sendRich(ctx.api, chatId, PIN_RIGHT_HINT).catch((err) =>
+        this.logger.debug(`Pin hint not sent to ${chatId}: ${String(err)}`),
+      );
     }
   }
 
@@ -398,12 +397,11 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
     this.statusCache.set(user.userId, 'pending');
 
     if (!inGroup) {
-      await ctx
-        .reply(
-          `🔒 Bot này cần chủ bot duyệt. Đã gửi yêu cầu, ID của bạn: <code>${user.userId}</code>`,
-          { parse_mode: 'HTML' },
-        )
-        .catch(() => undefined);
+      await sendRich(
+        ctx.api,
+        ctx.chat!.id,
+        `<aside>🔒 Bot này cần <b>chủ bot duyệt</b> trước khi dùng.<br/>Đã gửi yêu cầu, ID của bạn: <code>${user.userId}</code></aside>`,
+      ).catch(() => undefined);
     }
     if (!this.ownerId) return;
     const text = ctx.message?.text ?? ctx.message?.caption ?? '';

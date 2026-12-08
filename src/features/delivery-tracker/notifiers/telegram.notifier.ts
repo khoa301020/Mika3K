@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { GrammyError, InlineKeyboard, InputFile } from 'grammy';
-import { InputMediaPhoto } from 'grammy/types';
 import { TelegramService } from '../../../core/telegram';
+import { sendRich } from '../../../core/telegram/telegram-rich';
 import { DeliveryTrackerService } from '../delivery-tracker.service';
 import type { IBroadcastTarget } from '../delivery-tracker.types';
 import { TelegramNotifySettingsService } from '../telegram/telegram-notify-settings.service';
@@ -32,9 +32,6 @@ export function neutralizeKeyboard(kb: InlineKeyboard): InlineKeyboard {
     ),
   );
 }
-
-/** Telegram allows at most 1024 caption characters. */
-const CAPTION_LIMIT = 1024;
 
 @Injectable()
 export class TelegramTrackingNotifier implements TrackingNotifier {
@@ -154,44 +151,34 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
     const disable_notification = await this.notifySettings
       .isSilent(chatId, event)
       .catch(() => false);
-    const textOptions = {
-      parse_mode: 'HTML' as const,
-      link_preview_options: { is_disabled: true },
+    const options = {
       reply_markup: keyboard,
       disable_notification,
     };
-
     if (event.kind !== 'update' || !event.photos.length) {
-      await api.sendMessage(chatId, text, textOptions);
+      await sendRich(api, chatId, text, options);
       return;
     }
 
-    // Delivery photos. A single photo carries the text and buttons;
-    // albums cannot have buttons, so the text follows as its own message.
+    // Delivery photos sit inside the message, under the event.
     const photos = event.photos.slice(0, 10);
-    if (photos.length === 1 && text.length <= CAPTION_LIMIT) {
-      await api.sendPhoto(
-        chatId,
-        new InputFile(photos[0].buffer, photos[0].filename),
-        {
-          caption: text,
-          parse_mode: 'HTML',
-          reply_markup: keyboard,
-          disable_notification,
-        },
-      );
-      return;
-    }
-    const media: InputMediaPhoto[] = photos.map((p) => ({
-      type: 'photo',
-      media: new InputFile(p.buffer, p.filename),
+    const media = photos.map((p, i) => ({
+      id: `p${i}`,
+      media: {
+        type: 'photo' as const,
+        media: new InputFile(p.buffer, p.filename),
+      },
     }));
-    if (media.length === 1) {
-      await api.sendPhoto(chatId, media[0].media, { disable_notification });
-    } else {
-      await api.sendMediaGroup(chatId, media, { disable_notification });
-    }
-    await api.sendMessage(chatId, text, textOptions);
+    const figures = media
+      .map((m) => `<figure><img src="tg://photo?id=${m.id}"/></figure>`)
+      .join('');
+    await sendRich(
+      api,
+      chatId,
+      `${text}${figures}<p><i>📸 Ảnh giao hàng</i></p>`,
+      options,
+      media,
+    );
   }
 
   private render(event: TrackingEvent): string {

@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Composer, Context } from 'grammy';
 import { TelegramService } from '../../core/telegram';
+import { sendRich } from '../../core/telegram/telegram-rich';
 import { SnsTelegramSettingsService } from '../sns-embed/sns-embed.telegram-settings';
 import { NHentaiService } from './nhentai.service';
 import {
@@ -105,8 +106,10 @@ export class NHentaiTelegramHandler implements OnModuleInit {
   ): Promise<void> {
     for (const withCover of [true, false]) {
       try {
-        await ctx.replyWithRichMessage(
-          { html: nhentaiTelegramRichHtml(view, { withCover, spoilerCover }) },
+        await sendRich(
+          ctx.api,
+          ctx.chat!.id,
+          nhentaiTelegramRichHtml(view, { withCover, spoilerCover }),
           { reply_parameters },
         );
         return;

@@ -11,6 +11,8 @@ export interface IHoYoLABUser {
   cookieString: string;
   /** Set once we DM'd that this cookie expired; cleared on save. */
   cookieExpiredNotifiedAt?: Date | null;
+  /** cookie_token_v2 rejected by redeem (-1071); check-in/notes still run. */
+  redeemTokenExpiredAt?: Date | null;
   gameAccounts: Array<IHoYoLABGameAccount>;
 }
 

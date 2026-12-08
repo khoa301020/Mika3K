@@ -101,6 +101,7 @@ export class HoyolabService implements OnModuleInit {
       remark,
       cookieString: encryptCookie(cookie),
       cookieExpiredNotifiedAt: null,
+      redeemTokenExpiredAt: null,
       gameAccounts: selectedAccounts.map((account) =>
         Object.assign(account, {
           game: Object.entries(HoYoLABConstants.REDEEM_TARGET).find(
@@ -215,6 +216,39 @@ export class HoyolabService implements OnModuleInit {
       { $set: { 'hoyoUsers.$.cookieExpiredNotifiedAt': new Date() } },
     );
     return res.modifiedCount > 0;
+  }
+
+  /** Like markCookieExpired, for the redeem-only cookie_token. */
+  async markRedeemTokenExpired(
+    userId: string,
+    remark: string,
+  ): Promise<boolean> {
+    const res = await this.hoyolabModel.updateOne(
+      {
+        userId,
+        hoyoUsers: {
+          $elemMatch: { remark, redeemTokenExpiredAt: { $in: [null] } },
+        },
+      },
+      { $set: { 'hoyoUsers.$.redeemTokenExpiredAt': new Date() } },
+    );
+    return res.modifiedCount > 0;
+  }
+
+  /** Is the ltoken half of this cookie alive? (retcode 0 = yes) */
+  async ltokenAlive(cookie: string): Promise<boolean | null> {
+    if (!cookie) return false;
+    try {
+      const res = await this.httpService.get(
+        HoYoLABConstants.HOYOLAB_GET_USER,
+        { headers: { cookie }, timeout: 15000 },
+      );
+      const code = res.data?.retcode;
+      if (code === 0) return true;
+      return isCookieExpiredRetcode(code) ? false : null;
+    } catch {
+      return null; // network: unknown
+    }
   }
 
   async clearCookieExpired(userId: string, remark: string): Promise<void> {

@@ -18,6 +18,7 @@ import { HoYoLABConstants } from './hoyolab.constants';
 import {
   evaluateReminders,
   isCookieExpiredRetcode,
+  isRedeemLoginRetcode,
   IReminderState,
   NOTE_GAMES,
   TNoteGame,
@@ -54,6 +55,52 @@ export class HoyolabCron {
     );
   }
 
+  async notifyRedeemTokenExpired(
+    user: HoyolabDocument,
+    hoyoUser: IHoYoLABUser,
+  ) {
+    const remark = hoyoUser.remark ?? '';
+    if (
+      !(await this.hoyolabService.markRedeemTokenExpired(user.userId, remark))
+    )
+      return;
+    await this.notifier.send(
+      user,
+      'cookie',
+      `🎁 Tự nhập code cho **${remark}** đang tạm dừng: HoYoLAB đã làm mới \`cookie_token_v2\` trên trình duyệt nên bản bot đang giữ không dùng để redeem được nữa.
+` +
+        'Điểm danh và nhắc nhở **vẫn chạy bình thường**. Muốn bật lại tự nhập code, lưu cookie mới bằng `/hoyolab save` (cùng remark).',
+    );
+  }
+
+  /**
+   * Accounts flagged as expired get re-checked with ltoken; if HoYoLAB says
+   * the cookie is fine (false alarm or the user logged back in), resume.
+   */
+  async revalidateExpiredCookies() {
+    const users = await this.hoyolabService.getAllUsers();
+    for (const user of users)
+      for (const hoyoUser of user.hoyoUsers ?? []) {
+        if (!hoyoUser.cookieExpiredNotifiedAt) continue;
+        // Dead ltoken but stoken available: refreshFromStoken also clears the flag.
+        if (await this.hoyolabService.refreshFromStoken(user.userId, hoyoUser))
+          continue;
+        if (
+          (await this.hoyolabService.ltokenAlive(hoyoUser.cookieString)) ===
+          true
+        ) {
+          await this.hoyolabService.clearCookieExpired(
+            user.userId,
+            hoyoUser.remark ?? '',
+          );
+          this.logger.log(
+            `Cookie ${user.userId}/${hoyoUser.remark} is alive again, resumed.`,
+          );
+        }
+        await sleep(1500);
+      }
+  }
+
   @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT, { timeZone: 'Asia/Ho_Chi_Minh' })
   async handleDailySign() {
     if (this.isSigning) return;
@@ -72,6 +119,7 @@ export class HoyolabCron {
       for (const user of users) {
         for (const hoyoUser of user.hoyoUsers ?? []) {
           if (hoyoUser.cookieExpiredNotifiedAt) continue;
+          await this.hoyolabService.keepLtokenAlive(user.userId, hoyoUser);
           // One sign per game per HoYoLAB account; the cookie covers all UIDs.
           const games = new Set(
             (hoyoUser.gameAccounts ?? [])
@@ -115,6 +163,7 @@ export class HoyolabCron {
   }
 
   async runReminders() {
+    await this.revalidateExpiredCookies();
     const users = await this.hoyolabService.getAllUsers();
     for (const user of users) {
       const settings = this.hoyolabService.getReminderSettings(user);
@@ -201,7 +250,18 @@ export class HoyolabCron {
 
       for (const hoyoUser of user.hoyoUsers ?? []) {
         if (hoyoUser.cookieExpiredNotifiedAt) continue;
+        if (hoyoUser.redeemTokenExpiredAt) {
+          // App-login accounts can mint a new cookie_token; others wait for /hoyolab save.
+          if (
+            !(await this.hoyolabService.refreshFromStoken(
+              user.userId,
+              hoyoUser,
+            ))
+          )
+            continue;
+        }
         let expired = false;
+        let redeemLogin = false;
         for (const account of hoyoUser.gameAccounts ?? []) {
           const game = account.game as THoyoGame;
           const codes = active.get(game);
@@ -218,14 +278,32 @@ export class HoyolabCron {
           };
           const final: string[] = [];
           for (const c of todo) {
-            const res = await this.hoyolabService.redeemOne(
+            let res = await this.hoyolabService.redeemOne(
               account,
               hoyoUser.cookieString,
               c.code,
             );
             await sleep(5555);
+            if (
+              isRedeemLoginRetcode(res.retcode) &&
+              (await this.hoyolabService.refreshFromStoken(
+                user.userId,
+                hoyoUser,
+              ))
+            ) {
+              res = await this.hoyolabService.redeemOne(
+                account,
+                hoyoUser.cookieString,
+                c.code,
+              );
+              await sleep(5555);
+            }
             if (isCookieExpiredRetcode(res.retcode)) {
               expired = true;
+              break;
+            }
+            if (isRedeemLoginRetcode(res.retcode)) {
+              redeemLogin = true;
               break;
             }
             if (!isTransientRedeem(res.retcode)) final.push(c.code);
@@ -240,9 +318,11 @@ export class HoyolabCron {
           }
           await this.hoyolabService.addTriedCodes(user.userId, key, final);
           reports.push(report);
-          if (expired) break;
+          if (expired || redeemLogin) break;
         }
         if (expired) await this.notifyCookieExpired(user, hoyoUser);
+        else if (redeemLogin)
+          await this.notifyRedeemTokenExpired(user, hoyoUser);
       }
 
       const card = buildRedeemSummary(reports);

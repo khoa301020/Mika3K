@@ -234,3 +234,13 @@ export class HoyolabRunJobDto {
   })
   job: 'autoRedeem' | 'dailyTasks' | 'reminders' | 'dailySign';
 }
+
+export class HoyolabLoginDto {
+  @StringOption({
+    name: 'remark',
+    description: 'Tên gợi nhớ cho tài khoản (trùng remark cũ = thay thế)',
+    required: true,
+    max_length: 20,
+  })
+  remark: string;
+}

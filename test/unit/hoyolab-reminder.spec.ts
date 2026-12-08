@@ -123,3 +123,14 @@ describe('hoyolab cookie crypto', () => {
     expect(() => decryptCookie(enc, other)).toThrow();
   });
 });
+
+describe('redeem login retcode', () => {
+  it('-1071 stops redeeming only, not the whole cookie', () => {
+    const {
+      isRedeemLoginRetcode,
+    } = require('../../src/features/hoyolab/hoyolab-reminder.logic');
+    expect(isRedeemLoginRetcode(-1071)).toBe(true);
+    expect(isCookieExpiredRetcode(-1071)).toBe(false);
+    expect(isCookieExpiredRetcode(-100)).toBe(true);
+  });
+});

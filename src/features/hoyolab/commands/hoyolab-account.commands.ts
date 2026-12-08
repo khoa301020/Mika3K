@@ -52,6 +52,34 @@ export function notifyRoutesText(
   ].join('\n');
 }
 
+/** Select menu for the game accounts of one HoYoLAB login (save & login). */
+export function accountSelectRow(
+  remark: string,
+  gameAccounts: Array<IHoYoLABGameAccount>,
+) {
+  const maxLevel = Math.max(...gameAccounts.map((a) => a.level));
+  return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId('hoyoSelectAccount')
+      .setPlaceholder(`Select account for ${remark} (multiple choices)`)
+      .setMinValues(1)
+      .setMaxValues(gameAccounts.length)
+      .addOptions(
+        gameAccounts.slice(0, 25).map((gameAccount) => {
+          const game = Object.entries(HoYoLABConstants.REDEEM_TARGET).find(
+            ([, value]) => value.prefix === gameAccount.game_biz.split('_')[0],
+          )?.[0] as THoyoGame;
+          return {
+            label: `[${gameAccount.game_uid}] (${gameAccount.nickname}) - Lv. ${gameAccount.level}`,
+            description: `${(game || 'Unknown').toUpperCase()} - ${gameAccount.region_name}`,
+            value: gameAccount.game_uid,
+            default: gameAccount.level === maxLevel,
+          };
+        }),
+      ),
+  );
+}
+
 export const HOYOLAB_COOKIE_GUIDE = [
   '**Lấy cookie HoYoLAB** (cookie quan trọng là HttpOnly nên `document.cookie` không lấy được):',
   '',
@@ -112,33 +140,7 @@ export class HoyolabAccountCommands {
       const gameAccounts: Array<IHoYoLABGameAccount> =
         res.data?.data?.list || res.data?.list;
 
-      const gameAccountsSelectComponent = new StringSelectMenuBuilder()
-        .setCustomId('hoyoSelectAccount')
-        .setPlaceholder(`Select account for **${remark}** (multiple choices)`)
-        .setMinValues(1)
-        .setMaxValues(gameAccounts.length)
-        .addOptions(
-          gameAccounts.map((gameAccount) => {
-            const game = Object.entries(HoYoLABConstants.REDEEM_TARGET).find(
-              ([, value]) =>
-                value.prefix === gameAccount.game_biz.split('_')[0],
-            )?.[0] as THoyoGame;
-            const isMaxLevel =
-              Math.max(...gameAccounts.map((a) => a.level)) ===
-              gameAccount.level;
-            return {
-              label: `[${gameAccount.game_uid}] (${gameAccount.nickname}) - Lv. ${gameAccount.level}`,
-              description: `${(game || 'Unknown').toUpperCase()} - ${gameAccount.region_name}`,
-              value: gameAccount.game_uid,
-              default: isMaxLevel,
-            };
-          }),
-        );
-
-      const rowSelectAccount =
-        new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-          gameAccountsSelectComponent,
-        );
+      const rowSelectAccount = accountSelectRow(remark, gameAccounts);
 
       return interaction.editReply({
         content: `Select account for **${remark}** (multiple choices)`,
@@ -162,6 +164,7 @@ export class HoyolabAccountCommands {
       remark: string;
       cookie: string;
       listAccounts: Array<IHoYoLABGameAccount>;
+      app?: { stoken: string; mid: string };
     }>(`${interaction.user.id}-hoyolab`);
 
     if (!cachedHoyoInfo) {
@@ -182,6 +185,7 @@ export class HoyolabAccountCommands {
       cachedHoyoInfo.remark,
       cachedHoyoInfo.cookie,
       selectedAccounts,
+      cachedHoyoInfo.app,
     );
 
     if (!user)

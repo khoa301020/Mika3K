@@ -8,8 +8,10 @@ import { HoyolabCron } from './hoyolab.cron';
 import { HoyolabEmbeds } from './hoyolab.embeds';
 import { Hoyolab, HoyolabSchema } from './hoyolab.schema';
 import { HoyolabService } from './hoyolab.service';
+import { HoyolabAuthService } from './hoyolab-auth.service';
 import { HoyolabNotifier } from './hoyolab.notifier';
 import { HoyolabTelegramHandler } from './hoyolab.telegram';
+import { HoyolabCaptchaController } from './hoyolab-captcha.controller';
 import { HoyolabPreviewScenarios } from './hoyolab-preview.scenarios';
 
 @Module({
@@ -18,8 +20,10 @@ import { HoyolabPreviewScenarios } from './hoyolab-preview.scenarios';
     AppHttpModule,
     AppCacheModule,
   ],
+  controllers: [HoyolabCaptchaController],
   providers: [
     HoyolabService,
+    HoyolabAuthService,
     HoyolabEmbeds,
     HoyolabCron,
     HoyolabNotifier,

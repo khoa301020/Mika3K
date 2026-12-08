@@ -167,6 +167,13 @@ export function evaluateReminders(
 }
 
 /** retcodes HoYoLAB uses for a dead or logged-out cookie. */
-export const COOKIE_EXPIRED_RETCODES = new Set([-100, -1071, 10001, 10103]);
+export const COOKIE_EXPIRED_RETCODES = new Set([-100, 10001, 10103]);
 export const isCookieExpiredRetcode = (code: unknown): boolean =>
   typeof code === 'number' && COOKIE_EXPIRED_RETCODES.has(code);
+
+/**
+ * Redeem answers -1071 when cookie_token_v2 is stale. HoYoLAB web rotates
+ * that token while ltoken_v2 (check-in, notes) keeps working, so this only
+ * stops redeeming, not the whole account.
+ */
+export const isRedeemLoginRetcode = (code: unknown): boolean => code === -1071;

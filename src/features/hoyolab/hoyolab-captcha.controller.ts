@@ -15,20 +15,11 @@ export interface ICaptchaChallenge {
   aigis: IAigisChallenge;
 }
 
-/**
- * Public base URL the captcha link points to: HOYOLAB_PUBLIC_URL, then
- * ADMIN_DASHBOARD_URL, then the first host Northflank injects in NF_HOSTS.
- */
-export function captchaBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
-  const explicit = (env.HOYOLAB_PUBLIC_URL || env.ADMIN_DASHBOARD_URL || '')
+/** Public base URL the captcha link points to. */
+export const captchaBaseUrl = () =>
+  (process.env.HOYOLAB_PUBLIC_URL || process.env.ADMIN_DASHBOARD_URL || '')
     .trim()
     .replace(/\/+$/, '');
-  if (explicit) return explicit;
-  const host = env.NF_HOSTS?.split(',')
-    .map((h) => h.trim())
-    .find(Boolean);
-  return host ? `https://${host}` : '';
-}
 
 const PAGE = (
   challenge: IAigisChallenge,

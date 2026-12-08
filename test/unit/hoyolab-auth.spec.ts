@@ -1,4 +1,3 @@
-import { captchaBaseUrl } from '../../src/features/hoyolab/hoyolab-captcha.controller';
 import { createHash } from 'crypto';
 import {
   appLoginDS,
@@ -97,15 +96,5 @@ describe('hoyolab app login helpers', () => {
       'cookie_token_v2=NEW; account_id_v2=1; account_mid_v2=M; ltoken_v2=LT; ltuid_v2=1; ltmid_v2=M',
     );
     expect(patchCookie('a=1', { b: '2' })).toBe('a=1; b=2');
-  });
-
-  it('picks the captcha base URL', () => {
-    expect(captchaBaseUrl({ HOYOLAB_PUBLIC_URL: 'https://a.x/' })).toBe(
-      'https://a.x',
-    );
-    expect(
-      captchaBaseUrl({ NF_HOSTS: 'p01--bot--abc.code.run,example.com' }),
-    ).toBe('https://p01--bot--abc.code.run');
-    expect(captchaBaseUrl({})).toBe('');
   });
 });

@@ -13,6 +13,7 @@ import type {
   IRedeemResult,
 } from './types/hoyolab';
 import * as crypto from 'crypto';
+import { HoyolabAuthService, patchCookie } from './hoyolab-auth.service';
 import {
   decryptCookie,
   encryptCookie,
@@ -41,7 +42,86 @@ export class HoyolabService implements OnModuleInit {
     private readonly hoyolabModel: Model<HoyolabDocument>,
     private readonly httpService: AppHttpService,
     private readonly cacheService: AppCacheService,
+    private readonly auth: HoyolabAuthService,
   ) {}
+
+  /**
+   * Mint a fresh cookie_token_v2 (and ltoken_v2) from the stored stoken and
+   * save it. Returns the new plain cookie, or null without stoken / on error.
+   */
+  async refreshFromStoken(
+    userId: string,
+    hoyoUser: IHoYoLABUser,
+  ): Promise<string | null> {
+    if (!hoyoUser.stoken || !hoyoUser.mid) return null;
+    try {
+      const tokens = await this.auth.tokensByStoken(
+        hoyoUser.stoken,
+        hoyoUser.mid,
+      );
+      if (!tokens.cookieToken) return null;
+      const cookie = patchCookie(hoyoUser.cookieString, {
+        cookie_token_v2: tokens.cookieToken,
+        ltoken_v2: tokens.ltoken,
+      });
+      await this.hoyolabModel.updateOne(
+        { userId, 'hoyoUsers.remark': hoyoUser.remark },
+        {
+          $set: {
+            'hoyoUsers.$.cookieString': encryptCookie(cookie),
+            'hoyoUsers.$.redeemTokenExpiredAt': null,
+            'hoyoUsers.$.cookieExpiredNotifiedAt': null,
+          },
+        },
+      );
+      hoyoUser.cookieString = cookie;
+      hoyoUser.redeemTokenExpiredAt = null;
+      return cookie;
+    } catch (e) {
+      this.logger.warn(
+        `stoken refresh ${userId}/${hoyoUser.remark}: ${(e as Error)?.message}`,
+      );
+      return null;
+    }
+  }
+
+  /**
+   * Keep ltoken_v2 alive like the website does: verifyLToken answers with a
+   * renewed ltoken in Set-Cookie. Saved only when it changes.
+   */
+  async keepLtokenAlive(userId: string, hoyoUser: IHoYoLABUser): Promise<void> {
+    try {
+      const res = await this.httpService.post(
+        'https://passport-api-sg.hoyolab.com/account/ma-passport/token/verifyLToken',
+        {},
+        {
+          headers: {
+            cookie: hoyoUser.cookieString,
+            'x-rpc-app_id': 'c9oqaq3s3gu8',
+            'x-rpc-client_type': '4',
+            origin: 'https://www.hoyolab.com',
+            referer: 'https://www.hoyolab.com/',
+          },
+          validateStatus: () => true,
+        },
+      );
+      if (res.data?.retcode !== 0) return;
+      const set = ([] as string[]).concat(res.headers?.['set-cookie'] ?? []);
+      const fresh = set
+        .map((c) => /^ltoken_v2=([^;]+)/.exec(c)?.[1])
+        .find(Boolean);
+      if (!fresh || hoyoUser.cookieString.includes(`ltoken_v2=${fresh}`))
+        return;
+      const cookie = patchCookie(hoyoUser.cookieString, { ltoken_v2: fresh });
+      await this.hoyolabModel.updateOne(
+        { userId, 'hoyoUsers.remark': hoyoUser.remark },
+        { $set: { 'hoyoUsers.$.cookieString': encryptCookie(cookie) } },
+      );
+      hoyoUser.cookieString = cookie;
+    } catch {
+      // Best effort.
+    }
+  }
 
   /** Encrypt cookies still stored raw by older versions. Idempotent. */
   async onModuleInit(): Promise<void> {
@@ -67,6 +147,13 @@ export class HoyolabService implements OnModuleInit {
   private decryptDoc<T extends HoyolabDocument | null>(doc: T): T {
     if (!doc?.hoyoUsers) return doc;
     for (const u of doc.hoyoUsers) {
+      if (u.stoken && isEncryptedCookie(u.stoken)) {
+        try {
+          u.stoken = decryptCookie(u.stoken);
+        } catch {
+          u.stoken = null;
+        }
+      }
       if (!isEncryptedCookie(u.cookieString)) continue;
       try {
         u.cookieString = decryptCookie(u.cookieString);
@@ -96,10 +183,13 @@ export class HoyolabService implements OnModuleInit {
     remark: string,
     cookie: string,
     selectedAccounts: Array<IHoYoLABGameAccount>,
+    app?: { stoken: string; mid: string },
   ): Promise<HoyolabDocument> {
     const hoyoUser: IHoYoLABUser = {
       remark,
       cookieString: encryptCookie(cookie),
+      stoken: app ? encryptCookie(app.stoken) : null,
+      mid: app?.mid ?? null,
       cookieExpiredNotifiedAt: null,
       redeemTokenExpiredAt: null,
       gameAccounts: selectedAccounts.map((account) =>
@@ -379,8 +469,14 @@ export class HoyolabService implements OnModuleInit {
       });
 
       for (const account of redeemAccounts) {
-        const { retcode: resultCode, message: resultMessage } =
+        let { retcode: resultCode, message: resultMessage } =
           await this.redeemOne(account, hoyoUser.cookieString, code);
+        if (
+          resultCode === -1071 &&
+          (await this.refreshFromStoken(user.userId, hoyoUser))
+        )
+          ({ retcode: resultCode, message: resultMessage } =
+            await this.redeemOne(account, hoyoUser.cookieString, code));
 
         result[result.length - 1].accounts.push({
           nickname: account.nickname,

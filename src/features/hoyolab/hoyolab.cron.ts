@@ -82,6 +82,9 @@ export class HoyolabCron {
     for (const user of users)
       for (const hoyoUser of user.hoyoUsers ?? []) {
         if (!hoyoUser.cookieExpiredNotifiedAt) continue;
+        // Dead ltoken but stoken available: refreshFromStoken also clears the flag.
+        if (await this.hoyolabService.refreshFromStoken(user.userId, hoyoUser))
+          continue;
         if (
           (await this.hoyolabService.ltokenAlive(hoyoUser.cookieString)) ===
           true
@@ -116,6 +119,7 @@ export class HoyolabCron {
       for (const user of users) {
         for (const hoyoUser of user.hoyoUsers ?? []) {
           if (hoyoUser.cookieExpiredNotifiedAt) continue;
+          await this.hoyolabService.keepLtokenAlive(user.userId, hoyoUser);
           // One sign per game per HoYoLAB account; the cookie covers all UIDs.
           const games = new Set(
             (hoyoUser.gameAccounts ?? [])
@@ -245,8 +249,17 @@ export class HoyolabCron {
       const reports: IRedeemAccountReport[] = [];
 
       for (const hoyoUser of user.hoyoUsers ?? []) {
-        if (hoyoUser.cookieExpiredNotifiedAt || hoyoUser.redeemTokenExpiredAt)
-          continue;
+        if (hoyoUser.cookieExpiredNotifiedAt) continue;
+        if (hoyoUser.redeemTokenExpiredAt) {
+          // App-login accounts can mint a new cookie_token; others wait for /hoyolab save.
+          if (
+            !(await this.hoyolabService.refreshFromStoken(
+              user.userId,
+              hoyoUser,
+            ))
+          )
+            continue;
+        }
         let expired = false;
         let redeemLogin = false;
         for (const account of hoyoUser.gameAccounts ?? []) {
@@ -265,12 +278,26 @@ export class HoyolabCron {
           };
           const final: string[] = [];
           for (const c of todo) {
-            const res = await this.hoyolabService.redeemOne(
+            let res = await this.hoyolabService.redeemOne(
               account,
               hoyoUser.cookieString,
               c.code,
             );
             await sleep(5555);
+            if (
+              isRedeemLoginRetcode(res.retcode) &&
+              (await this.hoyolabService.refreshFromStoken(
+                user.userId,
+                hoyoUser,
+              ))
+            ) {
+              res = await this.hoyolabService.redeemOne(
+                account,
+                hoyoUser.cookieString,
+                c.code,
+              );
+              await sleep(5555);
+            }
             if (isCookieExpiredRetcode(res.retcode)) {
               expired = true;
               break;

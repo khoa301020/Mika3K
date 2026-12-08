@@ -64,3 +64,93 @@ export const nhentaiTelegramCaption = (view: NHentaiView): string => {
 
 export const nhentaiTelegramKeyboard = (view: NHentaiView): InlineKeyboard =>
   new InlineKeyboard().url('📖 Đọc', view.url);
+
+/** 244702 → "245K", 1200000 → "1.2M". */
+const compactCount = (n: number): string =>
+  new Intl.NumberFormat('en-US', {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(n);
+
+const attr = (s: string): string => escapeHtml(s).replace(/"/g, '&quot;');
+
+/**
+ * Rich message (Bot API 10.1, Rich HTML), no 1024-char caption limit:
+ *   cover, linked heading, original title,
+ *   a compact table of the gallery's facts, every tag in a collapsible
+ *   section, and the Read button inside the message.
+ * Pass `withCover: false` when Telegram cannot fetch the cover.
+ */
+export const nhentaiTelegramRichHtml = (
+  view: NHentaiView,
+  {
+    withCover = true,
+    spoilerCover = false,
+    countTag = 'sub',
+  }: {
+    withCover?: boolean;
+    /** Blur the cover: for chats that have not allowed NSFW. */
+    spoilerCover?: boolean;
+    /** How tag counts are set: small raised or lowered text. */
+    countTag?: 'sup' | 'sub';
+  } = {},
+): string => {
+  const byKey = new Map(view.tagFields.map((f) => [f.key, f.value]));
+  const value = (k: NHentaiViewField['key']) => {
+    const v = byKey.get(k);
+    return v && v !== 'none' ? v : null;
+  };
+
+  const rows: Array<[string, string]> = [
+    ['Code', `<code>${view.id}</code>`],
+    ['Pages', String(view.pages)],
+    ['Favorites', `♥ ${view.favorites.toLocaleString('en-US')}`],
+  ];
+  for (const [k, label] of INFO_FIELDS) {
+    const v = value(k);
+    if (v) rows.push([label, escapeHtml(v)]);
+  }
+  if (view.uploadedAt) {
+    const unix = Math.floor(view.uploadedAt.getTime() / 1000);
+    rows.push([
+      'Uploaded',
+      `<tg-time unix="${unix}" format="d">${view.uploadedAt.toISOString().slice(0, 10)}</tg-time>`,
+    ]);
+  }
+
+  const parts: string[] = [];
+  if (withCover) {
+    parts.push(
+      `<figure><img src="${attr(view.coverUrl)}"${spoilerCover ? ' tg-spoiler' : ''}/></figure>`,
+    );
+  }
+  parts.push(
+    `<h3><a href="${attr(view.url)}">${escapeHtml(view.title)}</a></h3>`,
+  );
+  if (view.originalTitle) {
+    parts.push(`<p><i>${escapeHtml(view.originalTitle)}</i></p>`);
+  }
+  parts.push(
+    '<table compact>' +
+      rows
+        .map(([k, v]) => `<tr><th align="left">${k}</th><td>${v}</td></tr>`)
+        .join('') +
+      '</table>',
+  );
+  const tags = view.tagFields.find((f) => f.key === 'tag')?.items ?? [];
+  if (tags.length) {
+    const list = tags
+      .map(
+        (t) =>
+          `<i>${escapeHtml(t.name)}</i>${t.count ? ` <${countTag}>${compactCount(t.count)}</${countTag}>` : ''}`,
+      )
+      .join(' · ');
+    parts.push(
+      `<details><summary>Tags (${tags.length})</summary><p>${list}</p></details>`,
+    );
+  }
+  parts.push(
+    `<p><tg-button type="url" style="primary" url="${attr(view.url)}">📖 Đọc</tg-button></p>`,
+  );
+  return parts.join('');
+};

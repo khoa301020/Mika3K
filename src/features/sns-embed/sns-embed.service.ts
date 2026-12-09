@@ -69,6 +69,7 @@ export class SnsEmbedService implements SnsFetcher {
     const warnings: string[] = [];
     let files: AttachmentBuilder[] = [];
     let videoUrls: string[] = [];
+    let videoRefs: string[] = [];
 
     if (hideMedia) {
       warnings.push(SnsEmbedConstants.NSFW_NOTICE);
@@ -89,6 +90,9 @@ export class SnsEmbedService implements SnsFetcher {
       // Too big for an upload (or size unknown): Discord streams it from
       // the URL instead, like the link-fixer sites do.
       videoUrls = data.videos.filter((_, i) => checked[i] === null);
+      videoRefs = data.videos.map((url, i) =>
+        checked[i] ? `attachment://${checked[i].name}` : url,
+      );
     }
 
     return {
@@ -98,6 +102,7 @@ export class SnsEmbedService implements SnsFetcher {
         {
           attachmentNames: files.map((f) => f.name ?? ''),
           videoUrls,
+          videoRefs,
           warning: warnings.join('\n') || undefined,
         },
       ),

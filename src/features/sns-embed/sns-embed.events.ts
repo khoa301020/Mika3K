@@ -77,7 +77,7 @@ export class SnsEmbedEvents {
     if (!link) {
       return interaction.reply({
         content:
-          '❌ No supported link (Twitter/X, TikTok, Reddit, Bluesky, Bilibili, Threads, HoYoLAB) in this message.',
+          '❌ No supported link (Twitter/X, TikTok, Reddit, Bluesky, Bilibili, Threads, HoYoLAB, Facebook, Instagram) in this message.',
         flags: MessageFlags.Ephemeral,
       });
     }

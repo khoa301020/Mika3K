@@ -1,6 +1,6 @@
 import { dayjs } from '../../shared/utils/datetime.util';
 import { escapeHtml, platformLabel } from './sns-embed.telegram.view';
-import { IFxEmbed } from './types';
+import { IFxEmbed, orderedMedia } from './types';
 
 /** Rich messages hold at most 50 media. */
 export const TG_RICH_MEDIA_MAX = 50;
@@ -81,18 +81,17 @@ export function snsTelegramRich(
   );
   const items = noMedia
     ? []
-    : [
-        ...(data.videos ?? []).map((v, i) =>
+    : orderedMedia(
+        data,
+        (data.videos ?? []).map((v, i) =>
           covers[i] === null
             ? `<video src="${attr(v)}"${blur}></video>`
             : covers[i]
               ? `<img src="${attr(covers[i]!)}"${blur}/>`
               : '',
         ),
-        ...(data.images ?? []).map((u) => `<img src="${attr(u)}"${blur}/>`),
-      ]
-        .filter(Boolean)
-        .slice(0, TG_RICH_MEDIA_MAX);
+        (data.images ?? []).map((u) => `<img src="${attr(u)}"${blur}/>`),
+      ).slice(0, TG_RICH_MEDIA_MAX);
   const media =
     items.length > 1
       ? `<tg-slideshow>${items.join('')}</tg-slideshow>`
@@ -112,9 +111,20 @@ export function snsTelegramRich(
     : '';
   const footer = data.stats ? `<footer>${richText(data.stats)}</footer>` : '';
 
+  // Too big for Telegram and no cover to show instead. In a carousel it is
+  // left out with a note; a post that is just that video keeps its button.
+  const slides = (data.videos?.length ?? 0) + (data.images?.length ?? 0);
+  const carousel = slides > 1;
+  const dropped =
+    noMedia || !carousel ? 0 : covers.filter((c) => c === '').length;
+  const notice = dropped
+    ? `<p><i>⚠️ ${dropped} video quá 20 MB nên không hiển thị được, xem trực tiếp trên ${escapeHtml(platformLabel(data))}.</i></p>`
+    : '';
+
   const buttons = [
     `<tg-button type="url" url="${attr(data.url)}">Mở trên ${escapeHtml(platformLabel(data))}</tg-button>`,
     ...tooBigVideos
+      .filter((v) => !carousel || covers[(data.videos ?? []).indexOf(v)])
       .slice(0, 2)
       .map(
         (v, i) =>
@@ -125,6 +135,7 @@ export function snsTelegramRich(
     head,
     title,
     media,
+    notice,
     tags,
     body,
     footer,

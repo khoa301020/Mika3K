@@ -16,7 +16,7 @@ import {
   V2TopLevelComponent,
 } from '../../shared/components-v2';
 import { SnsEmbedConstants } from './sns-embed.constants';
-import { IFxEmbed } from './types';
+import { IFxEmbed, orderedMedia } from './types';
 
 /** At most 4 galleries of 10 items keeps the message well under 40 components. */
 const MAX_MEDIA_ITEMS = MEDIA_GALLERY_MAX_ITEMS * 4;
@@ -26,6 +26,11 @@ export interface FxSnsMessageOptions {
   attachmentNames?: string[];
   /** Videos Discord streams from their URL (not uploaded). */
   videoUrls?: string[];
+  /**
+   * What to show for each of data.videos (same index): an attachment://
+   * name or the URL. Used with data.order to keep a mixed gallery in order.
+   */
+  videoRefs?: string[];
   /** Warning shown above the card (e.g. videos skipped for size). */
   warning?: string;
 }
@@ -69,7 +74,12 @@ export function footerLine(data: IFxEmbed): string {
 export const FxSnsMessage = (
   data: IFxEmbed,
   _client?: Client,
-  { attachmentNames = [], videoUrls = [], warning }: FxSnsMessageOptions = {},
+  {
+    attachmentNames = [],
+    videoUrls = [],
+    videoRefs,
+    warning,
+  }: FxSnsMessageOptions = {},
 ): V2TopLevelComponent[] => {
   const budget = new TextBudget();
   const components: V2TopLevelComponent[] = [];
@@ -118,11 +128,14 @@ export const FxSnsMessage = (
         .addTextDisplayComponents(new TextDisplayBuilder().setContent(fields));
   }
 
-  const media = [
-    ...attachmentNames.map((name) => `attachment://${name}`),
-    ...videoUrls,
-    ...(data.images ?? []),
-  ];
+  const media =
+    data.order && videoRefs
+      ? orderedMedia(data, videoRefs)
+      : [
+          ...attachmentNames.map((name) => `attachment://${name}`),
+          ...videoUrls,
+          ...(data.images ?? []),
+        ];
   const shown = media.slice(0, MAX_MEDIA_ITEMS);
   for (const group of chunk(shown, MEDIA_GALLERY_MAX_ITEMS))
     container.addMediaGalleryComponents(mediaGallery(group));

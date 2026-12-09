@@ -22,6 +22,11 @@ export interface IFxEmbed {
   timestamp?: number;
   /** Platform label in the footer, e.g. "𝕏". Defaults to the source. */
   platform?: string;
+  /**
+   * Slide order of a mixed gallery: 'image' / 'video' per slide, taking the
+   * next item of `images` / `videos`. Absent = videos first, then images.
+   */
+  order?: ('image' | 'video')[];
   /** Post flagged NSFW by its platform: media is hidden outside NSFW channels. */
   nsfw?: boolean;
 }
@@ -35,6 +40,33 @@ export interface IFxAuthor {
   /** Where it was posted, shown as "<name> on <context>" (e.g. a subreddit). */
   context?: { text: string; url?: string };
   icon_url?: string;
+}
+
+/**
+ * Media in slide order: `data.order` when given, else videos then images.
+ * `videoRefs` replaces each video (same index) with what to show for it;
+ * '' or null drops that video.
+ */
+export function orderedMedia(
+  data: Pick<IFxEmbed, 'order' | 'images' | 'videos'>,
+  videoRefs: (string | null | undefined)[] = data.videos ?? [],
+  imageRefs: string[] = data.images ?? [],
+): string[] {
+  const order = data.order ?? [
+    ...videoRefs.map(() => 'video' as const),
+    ...imageRefs.map(() => 'image' as const),
+  ];
+  let v = 0;
+  let i = 0;
+  const out: string[] = [];
+  for (const kind of order) {
+    const ref = kind === 'video' ? videoRefs[v++] : imageRefs[i++];
+    if (ref) out.push(ref);
+  }
+  // Anything the order did not cover still shows, after it.
+  for (; v < videoRefs.length; v++) if (videoRefs[v]) out.push(videoRefs[v]!);
+  for (; i < imageRefs.length; i++) if (imageRefs[i]) out.push(imageRefs[i]);
+  return out;
 }
 
 export type TEmbedType = 'tweet' | 'user';

@@ -73,7 +73,7 @@ describe('findSnsLinks', () => {
     expect(findSnsLinks('https://notreddit.com/r/a/comments/b')).toHaveLength(
       0,
     );
-    expect(findSnsLinks('https://www.instagram.com/p/abc/')).toHaveLength(0);
+    expect(findSnsLinks('https://www.notinstagram.com/p/abc/')).toHaveLength(0);
   });
 
   it('every provider regex is non-global (global ones break .match groups)', () => {
@@ -694,5 +694,58 @@ describe('Facebook (facebed)', () => {
     const svc = new SnsEmbedService({} as any, {} as any);
     jest.spyOn(svc, 'html').mockResolvedValue(login);
     expect(await svc.resolve(link)).toBeNull();
+  });
+});
+
+describe('Instagram (uuinstagram)', () => {
+  const page =
+    '<meta name="twitter:title" content="@peko.hello"/><meta property="og:site_name" content="InstaFix"/><meta property="og:description" content="Marin top 💖"/><meta property="og:video" content="/videos/Dbrnw4ujxk2/1"/>';
+
+  it('caption, author and carousel slides sorted into images and videos', async () => {
+    const { instagramProvider } =
+      await import('../../src/features/sns-embed/providers/instagram.provider');
+    const cdn: Record<string, string> = {
+      '1': 'https://scontent.cdninstagram.com/a.jpg?x=1',
+      '2': 'https://scontent.cdninstagram.com/b.mp4?x=2',
+    };
+    const ig = instagramProvider((u) =>
+      Promise.resolve(cdn[u.split('/').pop()!] ?? null),
+    );
+    const url =
+      'https://www.instagram.com/p/Dbrnw4ujxk2/?jplx=NW1xeXQ3MGl5aTly';
+    expect(findSnsLinks(url)[0]?.provider.name).toBe('Instagram');
+    const e = await ig.resolve(url, {
+      html: (u: string) => {
+        expect(u).toBe('https://uuinstagram.com/p/Dbrnw4ujxk2/');
+        return Promise.resolve(page);
+      },
+      json: () => Promise.reject(new Error('unused')),
+    });
+    expect(e).toMatchObject({
+      platform: 'Instagram',
+      author: {
+        name: 'peko.hello',
+        url: 'https://www.instagram.com/peko.hello/',
+      },
+      description: 'Marin top 💖',
+      images: [cdn['1']],
+      videos: [cdn['2']],
+      order: ['image', 'video'],
+    });
+    const { orderedMedia } = await import('../../src/features/sns-embed/types');
+    expect(
+      orderedMedia({
+        order: ['image', 'video', 'image'],
+        images: ['i1', 'i2'],
+        videos: ['v1'],
+      }),
+    ).toEqual(['i1', 'v1', 'i2']);
+  });
+
+  it('matches reels too', () => {
+    expect(
+      findSnsLinks('https://www.instagram.com/reel/C1a2B3c4D5e/')[0]?.provider
+        .name,
+    ).toBe('Instagram');
   });
 });

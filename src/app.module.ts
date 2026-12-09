@@ -18,6 +18,7 @@ import { PixivModule } from './features/pixiv/pixiv.module';
 import { QuoteModule } from './features/quote';
 import { SnsEmbedModule } from './features/sns-embed/sns-embed.module';
 import { ReminderModule } from './features/reminder/reminder.module';
+import { SteamFreeModule } from './features/steam-free/steam-free.module';
 import { SyosetuModule } from './features/syosetu/syosetu.module';
 import { AppCacheModule } from './shared/cache';
 import { EmbedModule } from './shared/embed';
@@ -51,6 +52,7 @@ import { AppSchedulerModule } from './shared/scheduler';
     MinigamesModule,
     NHentaiModule,
     SyosetuModule,
+    SteamFreeModule,
     SnsEmbedModule,
     PixivModule,
     DeliveryTrackerModule,

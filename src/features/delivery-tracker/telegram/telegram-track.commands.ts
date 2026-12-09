@@ -112,6 +112,10 @@ export class TelegramTrackCommands implements OnModuleInit {
         { command: 'remind', description: 'Nhắc việc: mai 9h đi chợ' },
         { command: 'reminders', description: 'Các nhắc việc của bạn' },
         { command: 'unremind', description: 'Xoá nhắc việc: số' },
+        {
+          command: 'steamfree',
+          description: 'Báo game Steam miễn phí: on|off',
+        },
         { command: 'help', description: 'Hướng dẫn' },
       ])
       .catch((err) =>

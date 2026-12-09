@@ -146,10 +146,20 @@ export class HoyolabTelegramHandler implements OnModuleInit {
     c.command('hoyoroll', (ctx) =>
       this.run(ctx, async (user, chat) => {
         const arg = ctx.match.trim().toLowerCase();
-        const only = arg === 'genshin' || arg === 'hsr' ? arg : undefined;
+        const only =
+          arg === 'genshin' || arg === 'hsr' || arg === 'zzz' ? arg : undefined;
         const { card, error } = await this.status.pulls(user, only);
         if (!card) return ctx.reply(this.plain(error!), { parse_mode: 'HTML' });
-        await this.notifier.toTelegram(chat, card);
+        // One message per account: a long history must not hit the size cap.
+        const parts = card.games.flatMap((g) =>
+          g.accounts.map((a) => ({ game: g.game, a })),
+        );
+        for (const [i, p] of parts.entries())
+          await this.notifier.toTelegram(chat, {
+            title: card.title,
+            games: [{ game: p.game, accounts: [p.a] }],
+            notice: i === parts.length - 1 ? card.notice : undefined,
+          });
       }),
     );
     c.command('characters', (ctx) =>

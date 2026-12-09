@@ -239,18 +239,27 @@ export class HoyolabExtrasCommands {
 
   @Subcommand({
     name: 'roll',
-    description: 'Pity, tỉ lệ 50/50 và 5★ gần đây (Genshin / Star Rail)',
+    description: 'Pity, tỉ lệ 50/50 và 5★ gần đây (Genshin / Star Rail / ZZZ)',
   })
   public async pulls(
     @Context() [interaction]: SlashCommandContext,
     @Options() dto: HoyolabPullsDto,
   ) {
     await interaction.deferReply();
-    const { views, card, error } = await this.status.pulls(
+    const { views, card, notice, error } = await this.status.pulls(
       await this.hoyolabService.getUserInfo(interaction.user.id),
       dto.target,
     );
     if (!card) return interaction.editReply({ content: error! });
-    return interaction.editReply(pullsDiscord(views) as any);
+    // One message per account: Components V2 caps text per message.
+    for (const [i, v] of views.entries()) {
+      const body = pullsDiscord(
+        [v],
+        i === views.length - 1 ? notice : undefined,
+        i === 0,
+      ) as any;
+      if (i === 0) await interaction.editReply(body);
+      else await interaction.followUp(body);
+    }
   }
 }

@@ -34,13 +34,17 @@ const sep = (divider = true) =>
     .setSpacing(SeparatorSpacingSize.Small);
 
 /** Components V2: one container per account, one section per banner. */
-export function pullsDiscord(views: IPullsView[], notice?: string[]) {
+export function pullsDiscord(
+  views: IPullsView[],
+  notice?: string[],
+  withTitle = true,
+) {
   const containers = views.map((v, i) => {
     const style = GAME_STYLE[v.game];
     const c = new ContainerBuilder().setAccentColor(style.color);
     c.addTextDisplayComponents(
       text(
-        `${i === 0 ? '### 🎲 Lịch sử roll (6 tháng gần nhất)\n' : ''}-# ${style.emoji} ${style.name} · **${v.nickname}** · \`${v.uid}\``,
+        `${i === 0 && withTitle ? '### 🎲 Lịch sử roll (6 tháng gần nhất)\n' : ''}-# ${style.emoji} ${style.name} · **${v.nickname}** · \`${v.uid}\``,
       ),
     );
     if (!v.banners.length)

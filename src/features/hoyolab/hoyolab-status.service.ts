@@ -4,10 +4,11 @@ import { HoyolabRecordService } from './hoyolab-record.service';
 import {
   bannerLines,
   HoyolabPullsService,
+  TPullsGame,
   IBannerStats,
 } from './hoyolab-pulls.service';
 import { IPullsView, PULLS_FOOTER, pullsRich } from './hoyolab-pulls.view';
-import { groupByGame } from './hoyolab-card';
+import { GAME_STYLE, groupByGame } from './hoyolab-card';
 import { HsrRelicSets } from './hoyolab-relic-sets.service';
 import { HsrScoringWeights } from './hoyolab-hsr-weights.service';
 import { dailyTaskStatus } from './hoyolab-messages';
@@ -167,12 +168,16 @@ export class HoyolabStatusService {
   }
 
   /** Pity, 50/50 and recent 5★ per banner (Genshin / Star Rail). */
-  async pulls(user: HoyolabDocument | null, only?: TRosterGame) {
+  async pulls(user: HoyolabDocument | null, only?: TPullsGame) {
     const views: IPullsView[] = [];
+    const notice: string[] = [];
     let error: unknown;
-    for (const game of ['genshin', 'hsr'] as const) {
+    for (const game of ['genshin', 'hsr', 'zzz'] as const) {
       if (only && only !== game) continue;
-      for (const a of this.accounts(user, game))
+      const accounts = this.accounts(user, game);
+      if (!accounts.length)
+        notice.push(`Không có tài khoản ${GAME_STYLE[game].name}.`);
+      for (const a of accounts)
         try {
           const banners = await this.pullsSvc.stats(game, a, a.cookie);
           if (game === 'genshin') await this.giIcons(a, banners);
@@ -188,9 +193,10 @@ export class HoyolabStatusService {
       return {
         views,
         card: null,
+        notice,
         error: error
           ? failText(error)
-          : '❌ Không có tài khoản Genshin / Star Rail.',
+          : `❌ ${notice.join(' ') || 'Không có tài khoản game.'}`,
       };
     const card: IHoyoCard = {
       title: '🎲 Lịch sử roll (6 tháng gần nhất)',
@@ -202,13 +208,12 @@ export class HoyolabStatusService {
           lines: v.banners.length
             ? v.banners.map(bannerLines)
             : ['Chưa có lượt roll nào.'],
-          rich:
-            pullsRich(v.banners) +
-            (v === views.at(-1) ? `\n\n<sub>${PULLS_FOOTER}</sub>` : ''),
+          rich: pullsRich(v.banners) + `\n\n<sub>${PULLS_FOOTER}</sub>`,
         })),
       ),
     };
-    return { views, card, error: null };
+    if (notice.length) card.notice = notice;
+    return { views, card, notice, error: null };
   }
 
   /** Genshin log has no icons: borrow them from the roster (owned only). */

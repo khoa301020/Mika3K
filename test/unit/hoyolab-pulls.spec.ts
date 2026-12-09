@@ -7,11 +7,9 @@ import {
 
 const log = (seq: Array<string | 3>) =>
   seq.map((x) =>
-    x === 3
-      ? { name: 'Trash', rank_type: '3' }
-      : { name: x, rank_type: '5' },
+    x === 3 ? { name: 'Trash', rank_type: '3' } : { name: x, rank_type: '5' },
   );
-const isUp = (n: string) => !GI_STANDARD_5.includes(n);
+const isUp = (it: { name: string }) => !GI_STANDARD_5.includes(it.name);
 
 describe('bannerFromLog', () => {
   it('counts pity, 50/50 and guarantees in order', () => {

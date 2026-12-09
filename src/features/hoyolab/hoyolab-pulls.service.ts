@@ -13,7 +13,7 @@ export interface IFiveStar {
   icon?: string;
   /** Server time "YYYY-MM-DD HH:mm:ss" (Genshin). */
   time?: string;
-  /** Star Rail: start of the banner phase it came from (unix s). */
+  /** Star Rail: roll time floored to the hour (unix s, from the id). */
   phase?: number;
 }
 
@@ -28,7 +28,7 @@ export interface IBannerStats {
   fiveStars: IFiveStar[];
 }
 
-export type TPullsGame = 'genshin' | 'hsr';
+export type TPullsGame = 'genshin' | 'hsr' | 'zzz';
 
 const CACHE_MS = 30 * 60 * 1000;
 const PAGE_DELAY_MS = 350;
@@ -39,6 +39,51 @@ const GEN_AUTHKEY =
 const GI_LOG =
   'https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getGachaLog';
 const HSR_API = 'https://sg-act-public-api.hoyolab.com';
+const ZZZ_LOG =
+  'https://public-operation-nap-sg.hoyoverse.com/common/gacha_record/api/getGachaLog';
+
+type TLogItem = {
+  id: string;
+  item_id?: string;
+  name: string;
+  rank_type: string;
+  time?: string;
+};
+
+/** ZZZ standard S-rank agents by item_id (losing the 50/50 gives one). */
+export const ZZZ_STANDARD_S = ['1021', '1041', '1101', '1141', '1181', '1211'];
+
+/** ZZZ log: S rank is rank_type "4". */
+/** ZZZ standard S-rank W-Engines by item_id. */
+export const ZZZ_STANDARD_S_ENGINE = [
+  '14102',
+  '14104',
+  '14110',
+  '14114',
+  '14118',
+  '14121',
+];
+
+/** Genshin standard 5★ weapons (English names; the vi log has no item_id). */
+export const GI_STANDARD_WEAPONS = [
+  "Amos' Bow",
+  'Aquila Favonia',
+  'Lost Prayer to the Sacred Winds',
+  'Primordial Jade Winged-Spear',
+  'Skyward Atlas',
+  'Skyward Blade',
+  'Skyward Harp',
+  'Skyward Pride',
+  'Skyward Spine',
+  "Wolf's Gravestone",
+];
+
+const ZZZ_BANNERS = [
+  { type: 2, label: 'Kênh độc quyền', hardPity: 90, fiftyFifty: true },
+  { type: 3, label: 'Kênh W-Engine', hardPity: 80, fiftyFifty: true },
+  { type: 1, label: 'Kênh vĩnh viễn', hardPity: 90, fiftyFifty: false },
+  { type: 5, label: 'Kênh Bangboo', hardPity: 80, fiftyFifty: false },
+];
 
 /** Genshin standard-pool 5★ characters: losing the 50/50 gives one of these. */
 export const GI_STANDARD_5 = [
@@ -54,7 +99,7 @@ export const GI_STANDARD_5 = [
 
 const GI_BANNERS = [
   { type: 301, label: 'Sự kiện nhân vật', hardPity: 90, fiftyFifty: true },
-  { type: 302, label: 'Sự kiện vũ khí', hardPity: 80, fiftyFifty: false },
+  { type: 302, label: 'Sự kiện vũ khí', hardPity: 80, fiftyFifty: true },
   { type: 500, label: 'Ước nguyện tập lục', hardPity: 90, fiftyFifty: false },
   { type: 200, label: 'Ước nguyện vĩnh viễn', hardPity: 90, fiftyFifty: false },
 ];
@@ -95,7 +140,9 @@ export class HoyolabPullsService {
     const out =
       game === 'genshin'
         ? await this.genshin(a, cookie)
-        : await this.hsr(a, cookie);
+        : game === 'zzz'
+          ? await this.zzz(a, cookie)
+          : await this.hsr(a, cookie);
     await this.cache.set(key, out, CACHE_MS);
     return out;
   }
@@ -112,7 +159,7 @@ export class HoyolabPullsService {
 
   // ── Genshin ─────────────────────────────────────────────────────────────
 
-  private async genshin(a: IHoYoLABGameAccount, cookie: string) {
+  private async authkey(a: IHoYoLABGameAccount, cookie: string) {
     const res = await this.http.post(
       GEN_AUTHKEY,
       {
@@ -125,34 +172,52 @@ export class HoyolabPullsService {
     );
     const authkey = this.check(res.data, 'genAuthKey')?.authkey;
     if (!authkey) throw new Error('genAuthKey: no authkey');
+    return authkey as string;
+  }
+
+  private async genshin(a: IHoYoLABGameAccount, cookie: string) {
+    const authkey = await this.authkey(a, cookie);
     const out: IBannerStats[] = [];
     for (const b of GI_BANNERS) {
-      const items = await this.genshinLog(authkey, b.type);
+      const items = await this.authLog(GI_LOG, `gacha_type=${b.type}`, authkey);
       if (!items.length) continue;
-      out.push(
-        bannerFromLog(
-          b.label,
-          b.hardPity,
-          items.reverse(),
-          b.fiftyFifty ? (n) => !GI_STANDARD_5.includes(n) : null,
-        ),
-      );
+      let isUp: ((it: TLogItem) => boolean) | null = null;
+      if (b.type === 301) isUp = (it) => !GI_STANDARD_5.includes(it.name);
+      else if (b.type === 302) {
+        // Localized weapon names are unknown: read the 5★ ids in English.
+        const en = await this.authLog(
+          GI_LOG,
+          `gacha_type=${b.type}`,
+          authkey,
+          'en-us',
+        );
+        const standard = new Set(
+          en
+            .filter(
+              (x) =>
+                x.rank_type === '5' && GI_STANDARD_WEAPONS.includes(x.name),
+            )
+            .map((x) => x.id),
+        );
+        isUp = (it) => !standard.has(it.id);
+      }
+      out.push(bannerFromLog(b.label, b.hardPity, items.reverse(), isUp));
     }
     return out;
   }
 
   /** Every item of one banner type, newest first. */
-  private async genshinLog(authkey: string, type: number) {
-    const items: Array<{
-      id: string;
-      name: string;
-      rank_type: string;
-      time: string;
-    }> = [];
+  private async authLog(
+    base: string,
+    query: string,
+    authkey: string,
+    lang = 'vi-vn',
+  ) {
+    const items: TLogItem[] = [];
     let endId = '0';
     for (let page = 0; page < 200; page++) {
       const url =
-        `${GI_LOG}?authkey_ver=1&sign_type=2&lang=vi-vn&size=20&gacha_type=${type}` +
+        `${base}?authkey_ver=1&sign_type=2&lang=${lang}&size=20&${query}` +
         `&end_id=${endId}&authkey=${encodeURIComponent(authkey)}`;
       const list = this.check((await this.http.get(url)).data, 'getGachaLog')
         ?.list as any[];
@@ -163,6 +228,37 @@ export class HoyolabPullsService {
       await sleep(PAGE_DELAY_MS);
     }
     return items;
+  }
+
+  // ── Zenless Zone Zero ──────────────────────────────────────────────────
+
+  private async zzz(a: IHoYoLABGameAccount, cookie: string) {
+    const authkey = await this.authkey(a, cookie);
+    const out: IBannerStats[] = [];
+    for (const b of ZZZ_BANNERS) {
+      const items = await this.authLog(
+        ZZZ_LOG,
+        `game_biz=${a.game_biz}&real_gacha_type=${b.type}`,
+        authkey,
+      );
+      if (!items.length) continue;
+      out.push(
+        bannerFromLog(
+          b.label,
+          b.hardPity,
+          items.reverse(),
+          b.fiftyFifty
+            ? (it) =>
+                !(
+                  b.type === 3 ? ZZZ_STANDARD_S_ENGINE : ZZZ_STANDARD_S
+                ).includes(String(it.item_id))
+            : null,
+          '4',
+        ),
+      );
+      await sleep(PAGE_DELAY_MS);
+    }
+    return out;
   }
 
   // ── Star Rail ───────────────────────────────────────────────────────────
@@ -255,16 +351,17 @@ export class HoyolabPullsService {
 export function bannerFromLog(
   label: string,
   hardPity: number,
-  items: Array<{ name: string; rank_type: string; time?: string }>,
-  isUp: ((name: string) => boolean) | null,
+  items: Array<Partial<TLogItem> & { name: string; rank_type: string }>,
+  isUp: ((it: any) => boolean) | null,
+  topRank = '5',
 ): IBannerStats {
   const fiveStars: IFiveStar[] = [];
   let since = 0;
   let lost = false;
   for (const it of items) {
     since++;
-    if (it.rank_type !== '5') continue;
-    const up = isUp ? isUp(it.name) : null;
+    if (it.rank_type !== topRank) continue;
+    const up = isUp ? isUp(it) : null;
     fiveStars.push({
       name: it.name,
       pulls: since,
@@ -304,12 +401,22 @@ const shortTime = (t?: string) => {
   return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}` : null;
 };
 
-/** Genshin roll time, or the Star Rail banner phase. */
+/** Roll time: Genshin/ZZZ log time, Star Rail id hour. */
 export function rowTime(f: IFiveStar): string | null {
   return (
     shortTime(f.time) ??
     (f.phase
-      ? `đợt ${new Date(f.phase * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })}`
+      ? new Date(f.phase * 1000)
+          .toLocaleString('en-GB', {
+            day: '2-digit',
+            month: '2-digit',
+            year: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+            timeZone: 'Asia/Ho_Chi_Minh',
+          })
+          .replace(',', '')
       : null)
   );
 }

@@ -109,6 +109,9 @@ export class TelegramTrackCommands implements OnModuleInit {
           command: 'diary',
           description: 'HoYoLAB: thu nhập tháng (số tháng tuỳ chọn)',
         },
+        { command: 'remind', description: 'Nhắc việc: mai 9h đi chợ' },
+        { command: 'reminders', description: 'Các nhắc việc của bạn' },
+        { command: 'unremind', description: 'Xoá nhắc việc: số' },
         { command: 'help', description: 'Hướng dẫn' },
       ])
       .catch((err) =>

@@ -17,6 +17,7 @@ import { NHentaiModule } from './features/nhentai/nhentai.module';
 import { PixivModule } from './features/pixiv/pixiv.module';
 import { QuoteModule } from './features/quote';
 import { SnsEmbedModule } from './features/sns-embed/sns-embed.module';
+import { ReminderModule } from './features/reminder/reminder.module';
 import { SyosetuModule } from './features/syosetu/syosetu.module';
 import { AppCacheModule } from './shared/cache';
 import { EmbedModule } from './shared/embed';
@@ -53,6 +54,7 @@ import { AppSchedulerModule } from './shared/scheduler';
     SnsEmbedModule,
     PixivModule,
     DeliveryTrackerModule,
+    ReminderModule,
 
     // API
     ApiModule,

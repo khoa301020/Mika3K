@@ -1,5 +1,10 @@
 import type { THoyoGame } from './types/hoyolab';
 import {
+  extractStamina,
+  STAMINA_LABEL,
+  type TNoteGame,
+} from './hoyolab-reminder.logic';
+import {
   GAME_STYLE,
   groupByGame,
   IHoyoCard,
@@ -461,6 +466,30 @@ export interface IStatusInput {
   modes?: IEndgameMode[];
 }
 
+/** Current energy (resin / trailblaze power / battery): label and "cur/max · full in". */
+export function energyParts(
+  game: THoyoGame,
+  note: any,
+  nowSec: number,
+  relative: (end: number, nowSec: number) => string,
+): [string, string] | null {
+  if (!(game in STAMINA_LABEL)) return null;
+  const st = extractStamina(game as TNoteGame, note);
+  if (!st) return null;
+  const full = st.current >= st.max;
+  const eta = full
+    ? ' · ⚠️ Đầy'
+    : st.secondsToFull
+      ? ` · đầy ${relative(nowSec + st.secondsToFull, nowSec)}`
+      : '';
+  return [
+    STAMINA_LABEL[game as TNoteGame],
+    `**${st.current}/${st.max}**${eta}`,
+  ];
+}
+
+const discordRel = (end: number) => `<t:${end}:R>`;
+
 /** One account's daily, weekly and endgame state, done items included. */
 export function statusLines(
   game: THoyoGame,
@@ -471,6 +500,13 @@ export function statusLines(
   if (s.signed != null)
     lines.push(`✍️ Điểm danh: ${s.signed ? '✅ Đã nhận' : '❌ **Chưa nhận**'}`);
   if (s.note) {
+    const en = energyParts(
+      game,
+      s.note,
+      Math.floor(Date.now() / 1000),
+      discordRel,
+    );
+    if (en) lines.push(`⚡ ${en[0]}: ${en[1]}`);
     lines.push(daily(game, s.note) ?? '🎯 Nhiệm vụ ngày: ✅ Xong');
     const week = weeklyItems(game, s.note);
     lines.push(
@@ -519,6 +555,8 @@ export function statusRich(
     );
   const parts: string[] = [];
   if (s.note) {
+    const en = energyParts(game, s.note, nowSec, timeLeft);
+    if (en) rows.push(`| ⚡ ${cell(en[0])} | ${cell(en[1])} |`);
     const d = daily(game, s.note);
     rows.push(
       `| 🎯 Nhiệm vụ ngày | ${d ? cell(d.replace(/^\S+\s/, '')) : '✅ Xong'} |`,
@@ -576,7 +614,16 @@ export function statusSections(
     today.push(
       `✍️ Điểm danh · ${s.signed ? '✅ Đã nhận' : '❌ **Chưa nhận**'}`,
     );
-  if (s.note) today.push(daily(game, s.note) ?? '🎯 Nhiệm vụ ngày · ✅ Xong');
+  if (s.note) {
+    const en = energyParts(
+      game,
+      s.note,
+      Math.floor(Date.now() / 1000),
+      discordRel,
+    );
+    if (en) today.push(`⚡ ${en[0]} · ${en[1]}`);
+    today.push(daily(game, s.note) ?? '🎯 Nhiệm vụ ngày · ✅ Xong');
+  }
   const out: string[] = [];
   if (today.length) out.push(['-# HÔM NAY', ...today].join('\n'));
   if (s.note) {

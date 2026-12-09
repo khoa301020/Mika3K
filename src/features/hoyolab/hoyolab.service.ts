@@ -254,7 +254,17 @@ export class HoyolabService implements OnModuleInit {
     const doc = await this.hoyolabModel.findOne({ userId }).lean();
     if (!doc) return null;
     const next = patch(this.getReminderSettings(doc));
-    await this.hoyolabModel.updateOne({ userId }, { reminders: next });
+    // New thresholds change when notes are worth reading: drop checkAt.
+    const reminderState = Object.fromEntries(
+      Object.entries(doc.reminderState ?? {}).map(([k, v]) => [
+        k,
+        { ...v, checkAt: undefined },
+      ]),
+    );
+    await this.hoyolabModel.updateOne(
+      { userId },
+      { reminders: next, reminderState },
+    );
     return next;
   }
 

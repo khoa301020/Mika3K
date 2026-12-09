@@ -21,6 +21,8 @@ export interface IReminderState {
   stamina?: boolean;
   expeditions?: boolean;
   realmCurrency?: boolean;
+  /** Unix seconds: skip reading the note before this (see nextCheckAt). */
+  checkAt?: number;
 }
 
 export const DEFAULT_REMINDER_SETTINGS: IReminderSettings = {
@@ -104,6 +106,44 @@ export function realmCurrencyCapped(game: TNoteGame, note: any): boolean {
   return cur !== null && max !== null && max > 0 && cur >= max;
 }
 
+const MIN_CHECK_SEC = 25 * 60;
+const MAX_CHECK_SEC = 3 * 3600;
+
+/**
+ * When the note is next worth reading: shortly before stamina reaches the
+ * alert threshold, expeditions finish or Realm Currency caps (hoyo-buddy
+ * style), between 25 min and 3 h from now. Avoids polling every 30 min
+ * while nothing can trigger.
+ */
+export function nextCheckAt(
+  game: TNoteGame,
+  note: any,
+  settings: IReminderSettings,
+  nowSec = Math.floor(Date.now() / 1000),
+): number {
+  const waits: number[] = [];
+  const s = extractStamina(game, note);
+  if (s && s.secondsToFull !== null && s.max > s.current) {
+    const t = staminaThreshold(game, s.max, settings);
+    if (s.current < t)
+      waits.push((s.secondsToFull * (t - s.current)) / (s.max - s.current));
+  }
+  if (settings.expeditions && game !== 'zzz') {
+    const left = (note?.expeditions ?? [])
+      .map((e: any) => num(e?.remained_time ?? e?.remaining_time))
+      .filter((n: number | null): n is number => n !== null && n > 0);
+    if (left.length) waits.push(Math.max(...left));
+  }
+  if (settings.realmCurrency && game === 'genshin') {
+    const t = num(note?.home_coin_recovery_time);
+    if (t !== null && t > 0) waits.push(t);
+  }
+  const wait = waits.length ? Math.min(...waits) - 10 * 60 : MAX_CHECK_SEC;
+  return (
+    nowSec + Math.round(Math.min(MAX_CHECK_SEC, Math.max(MIN_CHECK_SEC, wait)))
+  );
+}
+
 export interface IReminderEvaluation {
   alerts: string[];
   next: IReminderState;
@@ -163,6 +203,7 @@ export function evaluateReminders(
     next.realmCurrency = capped;
   }
 
+  next.checkAt = nextCheckAt(game, note, settings, nowSec);
   return { alerts, next };
 }
 
@@ -177,3 +218,22 @@ export const isCookieExpiredRetcode = (code: unknown): boolean =>
  * stops redeeming, not the whole account.
  */
 export const isRedeemLoginRetcode = (code: unknown): boolean => code === -1071;
+
+/**
+ * Whether to try reviving an expired login now: every 30 min for the first
+ * 2 h, then every 2 h until a day has passed, every 6 h until 3 days, then
+ * once a day.
+ */
+export function revalidateDue(
+  expiredAt: Date | string,
+  lastTry: number | undefined,
+  now = Date.now(),
+): boolean {
+  if (lastTry === undefined) return true;
+  const age = now - new Date(expiredAt).getTime();
+  const h = 3600_000;
+  const gap =
+    age < 2 * h ? h / 2 : age < 24 * h ? 2 * h : age < 72 * h ? 6 * h : 24 * h;
+  // 1 min slack: cron ticks are not exactly 30 min apart.
+  return now - lastTry >= gap - 60_000;
+}

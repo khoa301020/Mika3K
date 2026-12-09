@@ -24,6 +24,7 @@ import {
   TNoteGame,
 } from './hoyolab-reminder.logic';
 import type { IHoYoLABUser, THoyoGame } from './types/hoyolab';
+import { revalidateDue } from './hoyolab-reminder.logic';
 import type { HoyolabDocument } from './hoyolab.schema';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -41,6 +42,8 @@ export class HoyolabCron {
   private isReminding = false;
   private isAutoRedeeming = false;
   private isDailyChecking = false;
+  /** Last re-login attempt per expired HoYoLAB login (userId:remark). */
+  private readonly lastRevalidate = new Map<string, number>();
 
   /** DM once per expiry; repeats are suppressed until the cookie is saved again. */
   async notifyCookieExpired(user: HoyolabDocument, hoyoUser: IHoYoLABUser) {
@@ -82,6 +85,16 @@ export class HoyolabCron {
     for (const user of users)
       for (const hoyoUser of user.hoyoUsers ?? []) {
         if (!hoyoUser.cookieExpiredNotifiedAt) continue;
+        // Back off: re-logging in every 30 min looks like abuse.
+        const key = `${user.userId}:${hoyoUser.remark}`;
+        if (
+          !revalidateDue(
+            hoyoUser.cookieExpiredNotifiedAt,
+            this.lastRevalidate.get(key),
+          )
+        )
+          continue;
+        this.lastRevalidate.set(key, Date.now());
         // Dead ltoken but stoken available: refreshFromStoken also clears the flag.
         if (await this.hoyolabService.refreshFromStoken(user.userId, hoyoUser))
           continue;
@@ -180,6 +193,8 @@ export class HoyolabCron {
           const game = account.game as TNoteGame;
           if (!NOTE_GAMES.includes(game)) continue;
           const key = `${game}:${account.game_uid}`;
+          // Nothing can trigger before checkAt: skip the request.
+          if ((prevState[key]?.checkAt ?? 0) > Date.now() / 1000) continue;
           try {
             const res = await this.hoyolabService.getNote(
               account,

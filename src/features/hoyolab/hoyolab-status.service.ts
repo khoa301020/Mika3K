@@ -1,6 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { HoyolabCookieExpiredError, HoyolabService } from './hoyolab.service';
 import { HoyolabRecordService } from './hoyolab-record.service';
+import {
+  bannerLines,
+  HoyolabPullsService,
+  TPullsGame,
+  IBannerStats,
+} from './hoyolab-pulls.service';
+import { IPullsView, PULLS_FOOTER, pullsRich } from './hoyolab-pulls.view';
+import { GAME_STYLE, groupByGame } from './hoyolab-card';
 import { HsrRelicSets } from './hoyolab-relic-sets.service';
 import { HsrScoringWeights } from './hoyolab-hsr-weights.service';
 import { dailyTaskStatus } from './hoyolab-messages';
@@ -62,11 +70,14 @@ export const failText = (e: unknown) =>
  */
 @Injectable()
 export class HoyolabStatusService {
+  private readonly logger = new Logger(HoyolabStatusService.name);
+
   constructor(
     private readonly hoyolabService: HoyolabService,
     private readonly record: HoyolabRecordService,
     private readonly relicSets: HsrRelicSets,
     private readonly weights: HsrScoringWeights,
+    private readonly pullsSvc: HoyolabPullsService,
   ) {}
 
   /** Accounts of one game with a live cookie, highest level first. */
@@ -154,6 +165,69 @@ export class HoyolabStatusService {
           ? failText(error)
           : '❌ Không có dữ liệu endgame.',
     };
+  }
+
+  /** Pity, 50/50 and recent 5★ per banner (Genshin / Star Rail). */
+  async pulls(user: HoyolabDocument | null, only?: TPullsGame) {
+    const views: IPullsView[] = [];
+    const notice: string[] = [];
+    let error: unknown;
+    for (const game of ['genshin', 'hsr', 'zzz'] as const) {
+      if (only && only !== game) continue;
+      const accounts = this.accounts(user, game);
+      if (!accounts.length)
+        notice.push(`Không có tài khoản ${GAME_STYLE[game].name}.`);
+      for (const a of accounts)
+        try {
+          const banners = await this.pullsSvc.stats(game, a, a.cookie);
+          if (game === 'genshin') await this.giIcons(a, banners);
+          views.push({ game, nickname: a.nickname, uid: a.game_uid, banners });
+        } catch (e) {
+          this.logger.warn(
+            `pulls ${game} ${a.game_uid}: ${(e as Error)?.message}`,
+          );
+          error = e;
+        }
+    }
+    if (!views.length)
+      return {
+        views,
+        card: null,
+        notice,
+        error: error
+          ? failText(error)
+          : `❌ ${notice.join(' ') || 'Không có tài khoản game.'}`,
+      };
+    const card: IHoyoCard = {
+      title: '🎲 Lịch sử roll (6 tháng gần nhất)',
+      games: groupByGame(
+        views.map((v) => ({
+          game: v.game,
+          nickname: v.nickname,
+          uid: v.uid,
+          lines: v.banners.length
+            ? v.banners.map(bannerLines)
+            : ['Chưa có lượt roll nào.'],
+          rich: pullsRich(v.banners) + `\n\n<sub>${PULLS_FOOTER}</sub>`,
+        })),
+      ),
+    };
+    if (notice.length) card.notice = notice;
+    return { views, card, notice, error: null };
+  }
+
+  /** Genshin log has no icons: borrow them from the roster (owned only). */
+  private async giIcons(a: TAccount, banners: IBannerStats[]) {
+    const five = banners.flatMap((b) => b.fiveStars);
+    if (!five.length) return;
+    try {
+      const list: any[] =
+        (await this.record.genshinCharacters(a, a.cookie))?.list ?? [];
+      const icon = new Map(list.map((c) => [c.name, c.icon]));
+      for (const f of five) f.icon ??= icon.get(f.name);
+    } catch {
+      /* thumbnails are optional */
+    }
   }
 
   /** Income of `month` (this year, or last year for a later month). */
@@ -250,6 +324,8 @@ export class HoyolabStatusService {
                 x.value,
               ]),
             ),
+            c.recommend_relic_property?.recommend_properties
+              ?.sub_property_list ?? [],
           ),
         );
       }

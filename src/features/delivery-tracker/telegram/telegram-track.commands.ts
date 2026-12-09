@@ -104,10 +104,18 @@ export class TelegramTrackCommands implements OnModuleInit {
           description: 'HoYoLAB: tình trạng daily, tuần, endgame',
         },
         { command: 'characters', description: 'HoYoLAB: nhân vật và build' },
+        { command: 'hoyoroll', description: 'HoYoLAB: pity và 50/50' },
         { command: 'endgame', description: 'HoYoLAB: tiến độ endgame mùa này' },
         {
           command: 'diary',
           description: 'HoYoLAB: thu nhập tháng (số tháng tuỳ chọn)',
+        },
+        { command: 'remind', description: 'Nhắc việc: mai 9h đi chợ' },
+        { command: 'reminders', description: 'Các nhắc việc của bạn' },
+        { command: 'unremind', description: 'Xoá nhắc việc: số' },
+        {
+          command: 'steamfree',
+          description: 'Báo game Steam miễn phí: on|off',
         },
         { command: 'help', description: 'Hướng dẫn' },
       ])

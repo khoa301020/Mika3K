@@ -28,7 +28,7 @@ export const FacebookProvider = ogProvider({
   name: 'Facebook',
   color: 0x0866ff,
   regex:
-    /https?:\/\/(?:(?:www|m|web|mbasic)\.)?facebook\.com\/(?:[\w.-]+\/posts\/[\w-]+|share\/[pvr]\/[\w-]+|permalink\.php\?[^\s<>]+|story\.php\?[^\s<>]+|reel\/\d+|watch\/?\?v=\d+|groups\/[\w.-]+\/(?:(?:posts|permalink)\/[\w-]+|\?[^\s<>]*multi_permalinks=\d+))[^\s<>]*/i,
+    /https?:\/\/(?:(?:www|m|web|mbasic)\.)?facebook\.com\/(?:[\w.-]+\/posts\/[\w-]+|share\/(?:[pvr]\/)?[\w-]+|permalink\.php\?[^\s<>]+|story\.php\?[^\s<>]+|reel\/\d+|watch\/?\?v=\d+|groups\/[\w.-]+\/(?:(?:posts|permalink)\/[\w-]+|\?[^\s<>]*multi_permalinks=\d+))[^\s<>]*/i,
   toFixUrl: (url) => {
     // Group feed links (?multi_permalinks=X) hit facebed's login wall; the
     // /groups/{gid}/posts/{X} form resolves.

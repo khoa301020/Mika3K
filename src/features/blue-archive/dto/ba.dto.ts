@@ -140,3 +140,28 @@ export class BaNotifyDto {
   })
   action: 'on' | 'off';
 }
+
+export class BaRemindDto {
+  @StringOption({
+    name: 'server',
+    description: 'Server to remind about (default: all)',
+    required: false,
+    choices: [
+      { name: 'All', value: 'all' },
+      { name: 'JP', value: 'jp' },
+      { name: 'Global', value: 'global' },
+    ],
+  })
+  server?: string;
+
+  @StringOption({
+    name: 'action',
+    description: 'Turn reminders on or off (empty: show status)',
+    required: false,
+    choices: [
+      { name: 'On', value: 'on' },
+      { name: 'Off', value: 'off' },
+    ],
+  })
+  action?: 'on' | 'off';
+}

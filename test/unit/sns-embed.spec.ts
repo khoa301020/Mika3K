@@ -633,6 +633,7 @@ describe('Facebook (facebed)', () => {
       url,
       'https://m.facebook.com/weibovietnam/posts/1574571481370223',
       'https://www.facebook.com/share/p/1AbCdEf/',
+      'https://www.facebook.com/share/1EWtwGnZUZ/',
       'https://www.facebook.com/permalink.php?story_fbid=1&id=2',
       'https://www.facebook.com/groups/123/posts/456/',
     ])

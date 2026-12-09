@@ -32,8 +32,6 @@ import {
   THoyolabNotifyVia,
 } from '../hoyolab.notifier';
 import { randomBytes } from 'crypto';
-import { HoyolabStatusService } from '../hoyolab-status.service';
-import { renderCardDiscord } from '../hoyolab-card';
 import { STAMINA_LABEL, NOTE_GAMES } from '../hoyolab-reminder.logic';
 
 const VIA_LABEL: Record<THoyolabNotifyVia, string> = {
@@ -109,7 +107,6 @@ export class HoyolabAccountCommands {
     private readonly cacheService: AppCacheService,
     private readonly httpService: AppHttpService,
     private readonly telegram: TelegramService,
-    private readonly status: HoyolabStatusService,
   ) {}
 
   @Subcommand({ name: 'save', description: 'Save Mihoyo cookie token' })
@@ -209,23 +206,7 @@ export class HoyolabAccountCommands {
       });
 
     const embed = this.hoyolabEmbeds.info(user as any);
-    await interaction.editReply(toV2({ embeds: [embed] }));
-    // Live status of every game account (daily, weekly, endgame).
-    try {
-      const card = await this.status.card(user);
-      if (!card) return;
-      const payload = renderCardDiscord(card);
-      return interaction.followUp({
-        ...payload,
-        flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
-      } as any);
-    } catch (e) {
-      this.logger.warn(`status: ${(e as Error)?.message}`);
-      return interaction.followUp({
-        content: '❌ Không lấy được tình trạng hiện tại, thử lại sau.',
-        flags: [MessageFlags.Ephemeral],
-      });
-    }
+    return interaction.editReply(toV2({ embeds: [embed] }));
   }
 
   @Subcommand({ name: 'note', description: 'Get HoYoLAB game note' })

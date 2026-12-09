@@ -221,6 +221,17 @@ describe('status and build value', () => {
     ).toEqual({ rv: 200, cv: 15.6 });
   });
 
+  it('counts RV only over the useful substats', () => {
+    const subs = [
+      [
+        [20, '3.89%'],
+        [3, '5.83%'],
+      ],
+    ];
+    expect(RS.buildValue('genshin', subs, [20, 22]).rv).toBe(100);
+    expect(RS.buildValue('genshin', subs).rv).toBe(200);
+  });
+
   it('shows HSR rating instead of RV · CV, and sorts by it', () => {
     const a = {
       id: '1',
@@ -242,5 +253,57 @@ describe('status and build value', () => {
 
   it('groups dead-cookie remarks on one line', () => {
     expect(S.cookieInvalidNotice(['a', 'b'])[0]).toBe('⚠️ a, b');
+  });
+});
+
+describe('request pacing', () => {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const L = require('../../src/features/hoyolab/hoyolab-reminder.logic');
+  const settings = { ...L.DEFAULT_REMINDER_SETTINGS };
+  const now = 1_000_000;
+
+  it('waits until stamina nears the threshold, within 25 min–3 h', () => {
+    // 100/200 resin, full in 96000 s; threshold 190 → 86400 s → capped 3 h
+    const far = {
+      current_resin: 100,
+      max_resin: 200,
+      resin_recovery_time: '96000',
+    };
+    expect(L.nextCheckAt('genshin', far, settings, now)).toBe(now + 3 * 3600);
+    // 185/200, full in 7200 s; threshold 190 → 2400 s − 10 min = 1800 s
+    const near = {
+      current_resin: 185,
+      max_resin: 200,
+      resin_recovery_time: '7200',
+    };
+    expect(L.nextCheckAt('genshin', near, settings, now)).toBe(now + 1800);
+    // Already past the threshold: re-arm check later, not every tick
+    const full = {
+      current_resin: 200,
+      max_resin: 200,
+      resin_recovery_time: '0',
+    };
+    expect(L.nextCheckAt('genshin', full, settings, now)).toBe(now + 3 * 3600);
+  });
+
+  it('checks sooner for expeditions finishing', () => {
+    const note = {
+      current_resin: 0,
+      max_resin: 200,
+      resin_recovery_time: '96000',
+      expeditions: [{ remained_time: '600' }, { remained_time: '3000' }],
+    };
+    expect(L.nextCheckAt('genshin', note, settings, now)).toBe(now + 2400);
+  });
+
+  it('backs off re-login of expired cookies', () => {
+    const h = 3600_000;
+    const at = new Date(0);
+    expect(L.revalidateDue(at, undefined, h)).toBe(true);
+    expect(L.revalidateDue(at, 0.5 * h, 1 * h)).toBe(true);
+    expect(L.revalidateDue(at, 10 * h, 11 * h)).toBe(false);
+    expect(L.revalidateDue(at, 10 * h, 12 * h)).toBe(true);
+    expect(L.revalidateDue(at, 100 * h, 110 * h)).toBe(false);
+    expect(L.revalidateDue(at, 100 * h, 124 * h)).toBe(true);
   });
 });

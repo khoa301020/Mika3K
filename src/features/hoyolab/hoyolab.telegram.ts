@@ -143,6 +143,15 @@ export class HoyolabTelegramHandler implements OnModuleInit {
         await this.notifier.toTelegram(chat, card);
       }),
     );
+    c.command('hoyoroll', (ctx) =>
+      this.run(ctx, async (user, chat) => {
+        const arg = ctx.match.trim().toLowerCase();
+        const only = arg === 'genshin' || arg === 'hsr' ? arg : undefined;
+        const { card, error } = await this.status.pulls(user, only);
+        if (!card) return ctx.reply(this.plain(error!), { parse_mode: 'HTML' });
+        await this.notifier.toTelegram(chat, card);
+      }),
+    );
     c.command('characters', (ctx) =>
       this.run(ctx, async (user) => {
         const accounts = (['genshin', 'hsr'] as const).flatMap((g) =>

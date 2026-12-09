@@ -287,3 +287,16 @@ export class HoyolabDiaryDto {
   })
   month?: number;
 }
+
+export class HoyolabPullsDto {
+  @StringOption({
+    name: 'target-game',
+    description: 'Game (mặc định: cả hai)',
+    required: false,
+    choices: [
+      { name: 'Genshin Impact', value: 'genshin' },
+      { name: 'Honkai Star Rail', value: 'hsr' },
+    ],
+  })
+  target?: 'genshin' | 'hsr';
+}

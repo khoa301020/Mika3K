@@ -104,6 +104,7 @@ export class TelegramTrackCommands implements OnModuleInit {
           description: 'HoYoLAB: tình trạng daily, tuần, endgame',
         },
         { command: 'characters', description: 'HoYoLAB: nhân vật và build' },
+        { command: 'hoyoroll', description: 'HoYoLAB: pity và 50/50' },
         { command: 'endgame', description: 'HoYoLAB: tiến độ endgame mùa này' },
         {
           command: 'diary',

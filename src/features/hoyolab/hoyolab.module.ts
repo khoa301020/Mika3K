@@ -19,6 +19,7 @@ import { HoyolabRecordService } from './hoyolab-record.service';
 import { HoyolabExtrasCron } from './hoyolab-extras.cron';
 import { HoyolabEmojiService } from './hoyolab-emoji.service';
 import { HoyolabStatusService } from './hoyolab-status.service';
+import { HoyolabPullsService } from './hoyolab-pulls.service';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { HoyolabStatusService } from './hoyolab-status.service';
     HoyolabExtrasCron,
     HoyolabEmojiService,
     HoyolabStatusService,
+    HoyolabPullsService,
     HoYoLABConstants,
     ...HoyolabCommandProviders,
   ],

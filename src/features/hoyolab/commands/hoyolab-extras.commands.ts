@@ -14,7 +14,11 @@ import {
   Subcommand,
 } from 'necord';
 import { AppCacheService } from '../../../shared/cache';
-import { HoyolabCharactersDto, HoyolabDiaryDto } from '../dto/hoyolab.dto';
+import {
+  HoyolabCharactersDto,
+  HoyolabDiaryDto,
+  HoyolabPullsDto,
+} from '../dto/hoyolab.dto';
 import { HoyolabService } from '../hoyolab.service';
 import {
   characterView,
@@ -24,6 +28,7 @@ import {
   rosterView,
 } from '../hoyolab-characters.view';
 import { renderCardDiscord } from '../hoyolab-card';
+import { pullsDiscord } from '../hoyolab-pulls.view';
 import {
   failText,
   HoyolabStatusService,
@@ -230,5 +235,22 @@ export class HoyolabExtrasCommands {
     );
     if (!card) return interaction.editReply({ content: error! });
     return interaction.editReply(renderCardDiscord(card) as any);
+  }
+
+  @Subcommand({
+    name: 'roll',
+    description: 'Pity, tỉ lệ 50/50 và 5★ gần đây (Genshin / Star Rail)',
+  })
+  public async pulls(
+    @Context() [interaction]: SlashCommandContext,
+    @Options() dto: HoyolabPullsDto,
+  ) {
+    await interaction.deferReply();
+    const { views, card, error } = await this.status.pulls(
+      await this.hoyolabService.getUserInfo(interaction.user.id),
+      dto.target,
+    );
+    if (!card) return interaction.editReply({ content: error! });
+    return interaction.editReply(pullsDiscord(views) as any);
   }
 }

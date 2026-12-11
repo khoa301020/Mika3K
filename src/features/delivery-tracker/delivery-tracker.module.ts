@@ -18,7 +18,6 @@ import { TRACKING_NOTIFIERS } from './notifiers/tracking-notifier';
 import { TrackingNotifierService } from './notifiers/tracking-notifier.service';
 import { TelegramTrackCommands } from './telegram/telegram-track.commands';
 import { TelegramTrackFormatter } from './telegram/telegram-track.formatter';
-import { GhnProvider } from './providers/ghn/ghn.provider';
 import { JntProvider } from './providers/jnt/jnt.provider';
 import { LexProvider } from './providers/lex/lex.provider';
 import { SpxProvider } from './providers/spx/spx.provider';
@@ -83,7 +82,6 @@ import {
     TelegramNotifySettingsService,
     SpxProvider,
     JntProvider,
-    GhnProvider,
     LexProvider,
     ProviderHealthService,
     // Registers dashboard scenarios only when the admin dashboard is on.

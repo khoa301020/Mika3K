@@ -52,20 +52,20 @@ describe('ProviderHealthService', () => {
     const { service, sent } = setup();
     for (let i = 0; i < PROVIDER_FAILURE_THRESHOLD * 2; i++) {
       service.recordFailure(
-        DeliveryProvider.GHN,
+        DeliveryProvider.SPX,
         new Error('Invalid order code'),
       );
     }
     service.recordFailure(
-      DeliveryProvider.GHN,
+      DeliveryProvider.SPX,
       new TypeError('x of undefined'),
     );
-    service.recordSuccess(DeliveryProvider.GHN);
+    service.recordSuccess(DeliveryProvider.SPX);
     await flush();
     expect(sent).toHaveLength(0);
-    const ghn = service.snapshot().find((p) => p.provider === 'GHN');
-    expect(ghn?.status).toBe('ok');
-    expect(ghn?.consecutiveFailures).toBe(0);
+    const spx = service.snapshot().find((p) => p.provider === 'SPX');
+    expect(spx?.status).toBe('ok');
+    expect(spx?.consecutiveFailures).toBe(0);
   });
 
   it('reports untouched providers as unknown', () => {

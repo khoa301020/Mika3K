@@ -1,5 +1,4 @@
 import { DeliveryStatus } from '../../src/features/delivery-tracker/delivery-tracker.types';
-import { GhnProvider } from '../../src/features/delivery-tracker/providers/ghn/ghn.provider';
 import { JntProvider } from '../../src/features/delivery-tracker/providers/jnt/jnt.provider';
 import { SpxProvider } from '../../src/features/delivery-tracker/providers/spx/spx.provider';
 import { fixtureJson, fixtureText } from './helpers';
@@ -90,70 +89,6 @@ describe('SpxProvider', () => {
     const p = new SpxProvider(http({}) as any);
     expect(p.detectProvider('spxvn0123')).toBe(true);
     expect(p.detectProvider('GYP8X3D4')).toBe(false);
-  });
-});
-
-describe('GhnProvider', () => {
-  const load = async (name: string) => {
-    const client = http(fixtureJson(`ghn/response-example-${name}.json`));
-    const p = new GhnProvider(client as any);
-    const records = await p.fetchTracking('GYP8X3D4');
-    return { p, records, client };
-  };
-
-  it('maps the regular sample newest first', async () => {
-    const { p, records, client } = await load('regular');
-    expect(client.post.mock.calls[0][1]).toEqual({ order_code: 'GYP8X3D4' });
-    expect(records).toHaveLength(29);
-    expect(records[0]).toMatchObject({
-      code: 'DELIVER_IN_TRIP',
-      trackingUrl: 'https://donhang.ghn.vn/?order_code=GYP8X3D4',
-      status: 'Giao hàng thành công',
-      description: 'Đơn hàng được giao thành công tại xxxx Quận Cẩm Lệ Đà Nẵng',
-      timestamp: Math.floor(Date.parse('2026-01-11T08:41:56.211Z') / 1000),
-      location: null, // executor only shown while delivering
-    });
-    for (let i = 1; i < records.length; i++) {
-      expect(records[i - 1].timestamp).toBeGreaterThanOrEqual(
-        records[i].timestamp,
-      );
-    }
-    expect(p.resolveStatus(records)).toBe(DeliveryStatus.DELIVERED);
-  });
-
-  it('shows the shipper only for delivering events', async () => {
-    const { records } = await load('regular');
-    const delivering = records.find((r) => r.rawData.status === 'delivering')!;
-    expect(delivering.location).toBe('Shipper xxxx Tiến - xxxx 7318');
-    expect(
-      records
-        .filter((r) => r.rawData.status !== 'delivering')
-        .every((r) => r.location === null),
-    ).toBe(true);
-  });
-
-  it('resolves an ongoing sample as in transit', async () => {
-    const { p, records } = await load('ongoing');
-    expect(records[0].description).toBe(
-      'Đơn hàng lưu tại Kho Trung Chuyển Hồ Chí Minh 01',
-    );
-    expect(p.resolveStatus(records)).toBe(DeliveryStatus.IN_TRANSIT);
-  });
-
-  it('falls back to status_name without an address and throws without logs', async () => {
-    const log = {
-      action_code: 'A',
-      status: 'picking',
-      status_name: 'Đang lấy hàng',
-      action_at: '2026-01-01T00:00:00Z',
-    };
-    const p = new GhnProvider(http({ data: { tracking_logs: [log] } }) as any);
-    const [r] = await p.fetchTracking('GYP8X3D4');
-    expect(r.description).toBe('Đang lấy hàng');
-    expect(p.resolveStatus([r])).toBe(DeliveryStatus.PENDING);
-    await expect(
-      new GhnProvider(http({ data: null }) as any).fetchTracking('X'),
-    ).rejects.toThrow('Invalid order code');
   });
 });
 

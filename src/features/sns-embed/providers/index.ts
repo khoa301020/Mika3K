@@ -3,6 +3,7 @@ import { BilibiliProvider } from './bilibili.provider';
 import { BlueskyProvider } from './bluesky.provider';
 import { FacebookProvider } from './facebook.provider';
 import { HoyolabProvider } from './hoyolab.provider';
+import { InstagramProvider } from './instagram.provider';
 import { RedditProvider } from './reddit.provider';
 import { ThreadsProvider } from './threads.provider';
 import { TiktokProvider } from './tiktok.provider';
@@ -11,7 +12,7 @@ import { TwitterProvider } from './twitter.provider';
 /**
  * Every supported platform. To add one: write `<name>.provider.ts` (usually
  * `ogProvider({ name, color, regex, toFixUrl })`) and list it here.
- * Instagram is left out on purpose: InstaFix is archived.
+ * Instagram goes through uuinstagram, one of the InstaFix instances still up.
  */
 export const SNS_PROVIDERS: SnsProvider[] = [
   TwitterProvider,
@@ -22,6 +23,7 @@ export const SNS_PROVIDERS: SnsProvider[] = [
   ThreadsProvider,
   HoyolabProvider,
   FacebookProvider,
+  InstagramProvider,
 ];
 
 export interface SnsLink {

@@ -28,7 +28,7 @@ import { TelegramTrackerUiService } from './telegram-tracker-ui.service';
 const REFRESH_COOLDOWN_MS = 60_000;
 
 const HELP =
-  '<h3>📦 Theo dõi đơn hàng</h3><p>SPX, J&amp;T, GHN, LEX</p>' +
+  '<h3>📦 Theo dõi đơn hàng</h3><p>SPX, J&amp;T, LEX</p>' +
   '<table compact>' +
   '<tr><td>/track <code>MÃ ghi chú</code></td><td>Theo dõi một đơn · nhiều đơn: <code>MÃ1 ghi chú; MÃ2 ghi chú</code></td></tr>' +
   '<tr><td>/list</td><td>Các đơn đang theo dõi (trong nhóm: đơn của nhóm)</td></tr>' +
@@ -257,7 +257,7 @@ export class TelegramTrackCommands implements OnModuleInit {
     if (!provider) {
       await this.html(
         ctx,
-        `❌ <code>${this.fmt.escape(code)}</code>: không nhận ra hãng vận chuyển (hỗ trợ SPX, J&amp;T, GHN, LEX).`,
+        `❌ <code>${this.fmt.escape(code)}</code>: không nhận ra hãng vận chuyển (hỗ trợ SPX, J&amp;T, LEX).`,
       );
       return null;
     }

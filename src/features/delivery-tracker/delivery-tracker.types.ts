@@ -14,6 +14,7 @@ export enum DeliveryStatus {
 export enum DeliveryProvider {
   SPX = 'SPX',
   JNT = 'J&T',
+  /** Legacy: GHN tracking was removed (captcha); kept so old records stay valid. */
   GHN = 'GHN',
   LEX = 'LEX',
 }

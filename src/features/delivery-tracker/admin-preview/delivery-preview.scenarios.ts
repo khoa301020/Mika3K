@@ -173,7 +173,7 @@ const EVENT_PRESETS: EventPreset[] = [
     label: 'Lâu không cập nhật',
     description: 'TrackingEvent stale (Telegram có bàn phím tracker).',
     kind: 'stale',
-    defaults: { carrier: 'GHN', sample: 'ongoing' },
+    defaults: { carrier: 'SPX', sample: 'ongoing' },
   },
   {
     id: 'delivery.autoFailed',

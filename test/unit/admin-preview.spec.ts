@@ -306,7 +306,7 @@ describe('delivery preview scenarios', () => {
     }
   });
 
-  it.each(['SPX', 'GHN', 'J&T'])(
+  it.each(['SPX', 'J&T'])(
     'maps the %s sample through the real provider',
     async (carrier) => {
       const s = registry.get('delivery.update')!;

@@ -17,7 +17,6 @@ import type {
   IBroadcastTarget,
   ITrackingRecord,
 } from './delivery-tracker.types';
-import { GhnProvider } from './providers/ghn/ghn.provider';
 import { JntProvider } from './providers/jnt/jnt.provider';
 import { LexProvider } from './providers/lex/lex.provider';
 import { SpxProvider } from './providers/spx/spx.provider';
@@ -39,16 +38,10 @@ export class DeliveryTrackerHelper {
     private readonly client: Client,
     private readonly spxProvider: SpxProvider,
     private readonly jntProvider: JntProvider,
-    private readonly ghnProvider: GhnProvider,
     private readonly lexProvider: LexProvider,
     private readonly health: ProviderHealthService,
   ) {
-    this.providers = [
-      this.spxProvider,
-      this.jntProvider,
-      this.ghnProvider,
-      this.lexProvider,
-    ];
+    this.providers = [this.spxProvider, this.jntProvider, this.lexProvider];
   }
 
   // ─── Provider Utilities ───────────────────────────────────────

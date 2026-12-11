@@ -1,23 +1,20 @@
 import { DeliveryProvider, DeliveryStatus } from '../delivery-tracker.types';
 import type { ITrackingRecord } from '../delivery-tracker.types';
-import { GhnProvider } from '../providers/ghn/ghn.provider';
 import { JntProvider } from '../providers/jnt/jnt.provider';
 import { SpxProvider } from '../providers/spx/spx.provider';
 /* eslint-disable @typescript-eslint/no-require-imports -- samples load lazily */
 import type { ITrackerProvider } from '../providers/tracker-provider.interface';
 
-export const SAMPLE_CARRIERS = ['SPX', 'GHN', 'J&T'] as const;
+export const SAMPLE_CARRIERS = ['SPX', 'J&T'] as const;
 export type SampleCarrier = (typeof SAMPLE_CARRIERS)[number];
 
 export const SAMPLE_NAMES: Record<SampleCarrier, string[]> = {
   SPX: ['ongoing', 'regular', 'return-midway'],
-  GHN: ['ongoing', 'regular'],
   'J&T': ['regular'],
 };
 
 export const SAMPLE_CODES: Record<SampleCarrier, string> = {
   SPX: 'SPXVN000000000001',
-  GHN: 'GHNPREVIEW01',
   'J&T': '860000000001',
 };
 
@@ -56,17 +53,6 @@ export async function loadSample(
       return {
         provider,
         providerName: DeliveryProvider.SPX,
-        records: await provider.fetchTracking(code),
-        meta: {},
-      };
-    }
-    case 'GHN': {
-      const { GHN_SAMPLES } =
-        require('./samples/ghn') as typeof import('./samples/ghn');
-      const provider = new GhnProvider(stubHttp(pick(GHN_SAMPLES)));
-      return {
-        provider,
-        providerName: DeliveryProvider.GHN,
         records: await provider.fetchTracking(code),
         meta: {},
       };

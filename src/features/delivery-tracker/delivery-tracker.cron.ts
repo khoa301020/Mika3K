@@ -11,6 +11,20 @@ import { DeliveryTrackerDocument } from './schemas/delivery-tracker.schema';
 import { TrackingPhoto } from './notifiers/tracking-notifier';
 import { TrackingNotifierService } from './notifiers/tracking-notifier.service';
 
+/** Same event again: nothing the reader has not already been told. */
+export function isRepeatRecord(
+  prev: ITrackingRecord,
+  next: ITrackingRecord,
+): boolean {
+  return (
+    prev.status === next.status &&
+    prev.description === next.description &&
+    (prev.location ?? null) === (next.location ?? null) &&
+    (prev.reason ?? '') === (next.reason ?? '') &&
+    !next.photoUrls?.length
+  );
+}
+
 @Injectable()
 export class DeliveryTrackerCron {
   private readonly logger = new Logger(DeliveryTrackerCron.name);
@@ -296,8 +310,15 @@ export class DeliveryTrackerCron {
     );
 
     // Broadcast each new record to approved targets (oldest first for chronological order)
+    // Records are newest first; the one before the oldest new record is the
+    // latest already known. A record that only repeats it (same status, text,
+    // place and reason, e.g. Cainiao's hourly "in transit") is saved silently.
     const chronologicalRecords = [...newRecords].reverse();
+    let previous: ITrackingRecord | undefined = doc.records[0];
     for (const record of chronologicalRecords) {
+      const repeat = previous && isRepeatRecord(previous, record);
+      previous = record;
+      if (repeat) continue;
       const recordStatus = this.trackerHelper.resolveStatus(doc.provider, [
         record,
       ]);

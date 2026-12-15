@@ -307,3 +307,17 @@ describe('request pacing', () => {
     expect(L.revalidateDue(at, 100 * h, 124 * h)).toBe(true);
   });
 });
+
+describe('endgame stages', () => {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const X = require('../../src/features/hoyolab/hoyolab-extras.messages');
+  it('reaches 3d, 2d, 1d, 6h in turn', () => {
+    const end = 1_000_000;
+    expect(X.endgameStage(end, end - 4 * 86400)).toBe(-1);
+    expect(X.endgameStage(end, end - 2.5 * 86400)).toBe(0);
+    expect(X.endgameStage(end, end - 1.5 * 86400)).toBe(1);
+    expect(X.endgameStage(end, end - 0.5 * 86400)).toBe(2);
+    expect(X.endgameStage(end, end - 3 * 3600)).toBe(3);
+    expect(X.endgameStage(end, end + 1)).toBe(-1);
+  });
+});

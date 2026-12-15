@@ -278,7 +278,9 @@ export function endgameCard(
   return {
     title: reminder ? '⏳ Endgame sắp hết mùa' : '🏆 Endgame mùa này',
     games: groupByGame(withLines),
-    footer: reminder ? 'Nhắc khi còn 3 ngày, chỉ chế độ chưa max' : undefined,
+    footer: reminder
+      ? 'Nhắc khi còn 3 ngày, 2 ngày, 1 ngày và 6 giờ, chỉ chế độ chưa max'
+      : undefined,
   };
 }
 
@@ -640,4 +642,17 @@ export function statusSections(
   if (s.modes?.length)
     out.push(['-# ENDGAME', ...endgameLines(s.modes)].join('\n'));
   return out;
+}
+
+/** Endgame reminder stages: seconds left at which to remind. */
+export const ENDGAME_STAGES = [3 * 86400, 2 * 86400, 86400, 6 * 3600];
+
+/** Tightest stage already reached (index into ENDGAME_STAGES), or -1. */
+export function endgameStage(end: number, nowSec: number): number {
+  const left = end - nowSec;
+  let stage = -1;
+  ENDGAME_STAGES.forEach((s, i) => {
+    if (left > 0 && left <= s) stage = i;
+  });
+  return stage;
 }

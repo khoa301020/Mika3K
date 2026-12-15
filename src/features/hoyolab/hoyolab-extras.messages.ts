@@ -656,3 +656,28 @@ export function endgameStage(end: number, nowSec: number): number {
   });
   return stage;
 }
+
+/**
+ * When to look at an account's endgame again: the next stage boundary of
+ * any unfinished mode (e.g. 2 d 6 h left → in 1 d 6 h, at "1 day left"),
+ * or in a day when nothing is pending (to see new seasons). A stage less
+ * than 12 h away is skipped (2 d 6 h left → straight to "1 day left"),
+ * except the last one.
+ */
+export function endgameNextCheck(
+  modes: IEndgameMode[],
+  nowSec: number,
+): number {
+  const times: number[] = [];
+  for (const m of modes) {
+    const maxed = m.max !== null && m.cur !== null && m.cur >= m.max;
+    if ((maxed && !m.untouched) || m.end <= nowSec) continue;
+    const t = ENDGAME_STAGES.map((s) => m.end - s).find(
+      (x, i) =>
+        x > nowSec &&
+        (x - nowSec >= 12 * 3600 || i === ENDGAME_STAGES.length - 1),
+    );
+    if (t !== undefined) times.push(t);
+  }
+  return times.length ? Math.min(...times) : nowSec + 86400;
+}

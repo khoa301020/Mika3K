@@ -14,7 +14,7 @@ import {
   endgameCard,
   endgameDue,
   endgameStage,
-  ENDGAME_STAGES,
+  endgameNextCheck,
   endgameLines,
   endgameRich,
   genshinEndgame,
@@ -99,67 +99,49 @@ export class HoyolabExtrasCron {
     }
   }
 
-  // Hourly; each unfinished mode is reminded at 3 days, 2 days, 1 day and
-  // 6 hours left. Accounts are only fetched when a known season end is
-  // about to cross a stage (or once a day, to learn new seasons).
+  // Hourly tick, but each game account is only fetched at its own
+  // scheduled time: when the next reminder stage (3 days, 2 days, 1 day,
+  // 6 hours left) of an unfinished mode is reached, else once a day.
   @Cron('0 0 * * * *', TZ)
   handleEndgame() {
     return this.once('endgame', () => this.runEndgame());
   }
 
-  /** Earliest known season end per account (game:uid), from the last fetch. */
-  private readonly endgameEnds = new Map<string, number[]>();
-
-  private endgameFetchDue(key: string, nowSec: number, hour: number) {
-    const ends = this.endgameEnds.get(key);
-    if (!ends || hour === 20) return true;
-    return ends.some((end) => {
-      const left = end - nowSec;
-      return ENDGAME_STAGES.some((s) => left > s - 3600 && left <= s);
-    });
-  }
-
   async runEndgame() {
     const now = Math.floor(Date.now() / 1000);
-    const hour = Number(
-      new Date().toLocaleString('en-US', {
-        timeZone: TZ.timeZone,
-        hour: 'numeric',
-        hour12: false,
-      }),
-    );
     for (const user of await this.users('endgame')) {
+      // Past entries are spent (stage sent for an ended season, or a
+      // schedule that is now due): drop them.
       const sent = Object.fromEntries(
         Object.entries(user.endgameNotified ?? {}).filter(([, e]) => e > now),
       );
+      const before = JSON.stringify(sent);
       const entries = [];
       for (const { a, cookie } of liveAccounts(user)) {
-        const acc = `${a.game}:${a.game_uid}`;
-        if (!this.endgameFetchDue(acc, now, hour)) continue;
+        const nextKey = `next:${a.game}:${a.game_uid}`;
+        if (sent[nextKey]) continue;
         const modes = await this.endgameModes(a, cookie);
-        this.endgameEnds.set(
-          acc,
-          modes.map((m) => m.end),
-        );
+        await sleep(1500);
         const due = endgameDue(modes, now).filter((m) => {
           const stage = endgameStage(m.end, now);
           return stage >= 0 && !sent[`${this.endgameKey(a, m)}:${stage}`];
         });
-        await sleep(1500);
-        if (!due.length) continue;
         for (const m of due)
           for (let i = 0; i <= endgameStage(m.end, now); i++)
             sent[`${this.endgameKey(a, m)}:${i}`] = m.end;
-        entries.push({
-          game: a.game as THoyoGame,
-          nickname: a.nickname,
-          uid: a.game_uid,
-          lines: endgameLines(due),
-          rich: endgameRich(due, now),
-        });
+        sent[nextKey] = endgameNextCheck(modes, now);
+        if (due.length)
+          entries.push({
+            game: a.game as THoyoGame,
+            nickname: a.nickname,
+            uid: a.game_uid,
+            lines: endgameLines(due),
+            rich: endgameRich(due, now),
+          });
       }
       const card = endgameCard(entries, true);
-      if (card && (await this.notifier.send(user, 'endgame', card)))
+      if (card && !(await this.notifier.send(user, 'endgame', card))) continue;
+      if (JSON.stringify(sent) !== before)
         await this.hoyolabService.saveEndgameNotified(user.userId, sent);
     }
   }

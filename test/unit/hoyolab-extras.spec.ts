@@ -321,3 +321,31 @@ describe('endgame stages', () => {
     expect(X.endgameStage(end, end + 1)).toBe(-1);
   });
 });
+
+describe('endgame schedule', () => {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const X = require('../../src/features/hoyolab/hoyolab-extras.messages');
+  const d = 86400;
+  const now = 10 * d;
+  const mode = (left: number, cur = 1, max: number | null = 36) => ({
+    name: 'A',
+    emoji: '',
+    end: now + left,
+    cur,
+    max,
+  });
+  it('waits for the next stage of an unfinished mode', () => {
+    // 2 d 6 h left → next check at "1 day left", 1 d 6 h from now
+    expect(X.endgameNextCheck([mode(2 * d + 6 * 3600)], now)).toBe(
+      now + d + 6 * 3600,
+    );
+    // 1 d left exactly reached → next at 6 h left, 18 h from now
+    expect(X.endgameNextCheck([mode(d)], now)).toBe(now + 18 * 3600);
+    // 10 days left → at 3 days left
+    expect(X.endgameNextCheck([mode(10 * d)], now)).toBe(now + 7 * d);
+  });
+  it('ignores maxed modes and falls back to a day', () => {
+    expect(X.endgameNextCheck([mode(2 * d, 36)], now)).toBe(now + d);
+    expect(X.endgameNextCheck([], now)).toBe(now + d);
+  });
+});

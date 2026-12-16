@@ -503,6 +503,21 @@ export class DeliveryTrackerService {
     );
   }
 
+  async setPickupRemindedDays(id: string, days: number): Promise<void> {
+    await this.trackerModel.updateOne(
+      { _id: id },
+      { $set: { pickupRemindedDays: days } },
+    );
+  }
+
+  async mutePickupReminder(id: string): Promise<void> {
+    if (!/^[a-f0-9]{24}$/i.test(id)) return;
+    await this.trackerModel.updateOne(
+      { _id: id },
+      { $set: { pickupReminderMuted: true } },
+    );
+  }
+
   async getTrackerById(id: string): Promise<DeliveryTrackerDocument | null> {
     if (!/^[a-f0-9]{24}$/i.test(id)) return null;
     return (await this.trackerModel.findById(id).lean()) as any;

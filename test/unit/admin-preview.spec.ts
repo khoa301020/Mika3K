@@ -290,6 +290,7 @@ describe('delivery preview scenarios', () => {
       'delivery.album',
       'delivery.displaySwap',
       'delivery.stale',
+      'delivery.awaitingPickup',
       'delivery.autoFailed',
       'delivery.info',
       'delivery.list',
@@ -460,7 +461,7 @@ describe('AdminPreviewModule wiring', () => {
       providers: [DeliveryPreviewScenarios, ...stubs],
     }).compile();
     m.get(DeliveryPreviewScenarios).onModuleInit();
-    expect(m.get(AdminPreviewRegistry).list()).toHaveLength(12);
+    expect(m.get(AdminPreviewRegistry).list()).toHaveLength(13);
     expect(m.get(AdminPreviewController)).toBeDefined();
   });
 });

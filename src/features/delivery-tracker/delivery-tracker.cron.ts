@@ -10,6 +10,29 @@ import { ITrackerProvider } from './providers/tracker-provider.interface';
 import { DeliveryTrackerDocument } from './schemas/delivery-tracker.schema';
 import { TrackingPhoto } from './notifiers/tracking-notifier';
 import { TrackingNotifierService } from './notifiers/tracking-notifier.service';
+import { isAwaitingPickup } from './telegram/telegram-qr-pin.service';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whole days since the code was added, when a pickup reminder is due: the
+ * carrier has not picked it up, reminders are on, and a new whole day has
+ * passed since the last one. Otherwise null.
+ */
+export function pickupReminderDays(
+  doc: Pick<
+    DeliveryTrackerDocument,
+    'pickupRemindedDays' | 'pickupReminderMuted'
+  > & { createdAt?: Date | string },
+  status: DeliveryStatus | undefined,
+  now = Date.now(),
+): number | null {
+  if (!isAwaitingPickup(status) || doc.pickupReminderMuted || !doc.createdAt) {
+    return null;
+  }
+  const days = Math.floor((now - new Date(doc.createdAt).getTime()) / DAY_MS);
+  return days >= 1 && days > (doc.pickupRemindedDays ?? 0) ? days : null;
+}
 
 /** Same event again: nothing the reader has not already been told. */
 export function isRepeatRecord(
@@ -299,6 +322,7 @@ export class DeliveryTrackerCron {
 
     if (!newRecords.length) {
       await this.trackerService.touchPolled(doc.trackingCode, doc.ownerId);
+      await this.remindPickup(doc, newStatus);
       return;
     }
 
@@ -331,6 +355,22 @@ export class DeliveryTrackerCron {
         500,
       );
     }
+    await this.remindPickup(doc, newStatus);
+  }
+
+  /** One message per whole day the carrier still has not picked the code up. */
+  private async remindPickup(
+    doc: DeliveryTrackerDocument,
+    status: DeliveryStatus,
+  ): Promise<void> {
+    const days = pickupReminderDays(doc as any, status);
+    if (days === null) return;
+    await this.trackerService.setPickupRemindedDays(String(doc._id), days);
+    await this.notifier.broadcast(
+      doc.broadcastTargets,
+      { kind: 'awaitingPickup', doc, days },
+      500,
+    );
   }
 
   /** Download delivery proof photos once, so every platform can upload them. */

@@ -26,7 +26,8 @@ export type TrackingEvent =
       newDisplayCode: string;
     }
   | { kind: 'stale'; doc: DeliveryTrackerDocument }
-  | { kind: 'autoFailed'; doc: DeliveryTrackerDocument; days: number };
+  | { kind: 'autoFailed'; doc: DeliveryTrackerDocument; days: number }
+  | { kind: 'awaitingPickup'; doc: DeliveryTrackerDocument; days: number };
 
 /**
  * One chat platform (Discord, Telegram...). The cron only builds events;

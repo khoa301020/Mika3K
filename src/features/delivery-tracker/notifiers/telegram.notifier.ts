@@ -130,7 +130,9 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
     const keyboard =
       event.kind === 'stale'
         ? this.formatter.trackerKeyboard(event.doc)
-        : undefined;
+        : event.kind === 'awaitingPickup'
+          ? this.formatter.pickupReminderKeyboard(event.doc)
+          : undefined;
     return { text: this.render(event), keyboard };
   }
 
@@ -191,6 +193,8 @@ export class TelegramTrackingNotifier implements TrackingNotifier {
         return this.formatter.stale(event.doc);
       case 'autoFailed':
         return this.formatter.autoFailed(event.doc, event.days);
+      case 'awaitingPickup':
+        return this.formatter.awaitingPickup(event.doc, event.days);
     }
   }
 }

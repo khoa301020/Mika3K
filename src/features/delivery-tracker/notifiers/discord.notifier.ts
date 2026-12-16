@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { AttachmentBuilder, Client, MessageFlags } from 'discord.js';
+import {
+  ActionRowBuilder,
+  AttachmentBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  Client,
+  MessageFlags,
+} from 'discord.js';
 import { toV2 } from '../../../shared/components-v2';
 import { DeliveryTrackerEmbeds } from '../delivery-tracker.embeds';
 import type { IBroadcastTarget } from '../delivery-tracker.types';
@@ -84,6 +91,22 @@ export class DiscordTrackingNotifier implements TrackingNotifier {
       case 'stale':
         return toV2({
           embeds: [this.trackerEmbeds.staleWarningEmbed(event.doc)],
+          flags,
+        });
+      case 'awaitingPickup':
+        return toV2({
+          embeds: [
+            this.trackerEmbeds.awaitingPickupEmbed(event.doc, event.days),
+          ],
+          components: [
+            new ActionRowBuilder<ButtonBuilder>().addComponents(
+              new ButtonBuilder()
+                .setCustomId(`track_pickup_mute/${String(event.doc._id)}`)
+                .setLabel('Stop these reminders')
+                .setEmoji('🔕')
+                .setStyle(ButtonStyle.Secondary),
+            ),
+          ],
           flags,
         });
       case 'autoFailed':

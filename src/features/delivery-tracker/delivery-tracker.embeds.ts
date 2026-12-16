@@ -171,6 +171,18 @@ export class DeliveryTrackerEmbeds {
       );
   }
 
+  awaitingPickupEmbed(
+    tracker: DeliveryTrackerDocument,
+    days: number,
+  ): EmbedBuilder {
+    const code = tracker.providerMeta?.displayCode || tracker.trackingCode;
+    return this.buildEmbed(DeliveryTrackerConstants.COLOR_WARNING)
+      .setTitle('⏳ Not picked up yet')
+      .setDescription(
+        `**${code}** (${tracker.remark}) was added **${days} day${days === 1 ? '' : 's'}** ago and the carrier still has not picked it up.`,
+      );
+  }
+
   staleWarningEmbed(tracker: DeliveryTrackerDocument): EmbedBuilder {
     const daysSinceUpdate = Math.floor(
       (Date.now() - new Date(tracker.lastUpdatedAt).getTime()) /

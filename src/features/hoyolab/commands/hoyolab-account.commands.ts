@@ -12,6 +12,7 @@ import { AppHttpService } from '../../../shared/http';
 import {
   HoyolabDeleteRemarkDto,
   HoyolabNoteDto,
+  HoyolabLinkDto,
   HoyolabNotifyDto,
   HoyolabReminderDto,
   HoyolabSaveTokenDto,
@@ -304,22 +305,58 @@ export class HoyolabAccountCommands {
       });
 
     const lines = [notifyRoutesText(user)];
-    if (wantsTelegram && (!user.telegramId || dto.relink)) {
-      const code = randomBytes(4).toString('hex').toUpperCase();
-      await this.cacheService.set(
-        `${TG_LINK_PREFIX}${code}`,
-        userId,
-        TG_LINK_TTL_MS,
-      );
-      const botName = this.telegram.bot?.botInfo?.username;
+    if (wantsTelegram && !user.telegramId)
       lines.push(
         '',
-        '🔗 **Liên kết Telegram** (mã hết hạn sau 10 phút):',
-        `Gửi cho bot ${botName ? `<https://t.me/${botName}>` : 'Telegram của Mika3K'} lệnh \`/hoyolink ${code}\``,
-        '-# Chưa liên kết xong thì tin Telegram sẽ gửi qua Discord.',
+        '-# Chưa liên kết Telegram nên tin vẫn gửi qua Discord. Liên kết bằng `/hoyolab link platform:Telegram`.',
       );
-    }
     return interaction.editReply({ content: lines.join('\n') });
+  }
+
+  @Subcommand({
+    name: 'link',
+    description: 'Liên kết nền tảng khác (Telegram) với tài khoản này',
+  })
+  public async link(
+    @Context() [interaction]: SlashCommandContext,
+    @Options() dto: HoyolabLinkDto,
+  ) {
+    await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+    const userId = interaction.user.id;
+    if (!this.telegram.enabled)
+      return interaction.editReply({
+        content: '❌ Bot Telegram chưa được bật trên server này.',
+      });
+    const user = await this.hoyolabService.getUserInfo(userId);
+    if (!user)
+      return interaction.editReply({
+        content:
+          '❌ Chưa có tài khoản HoYoLAB, lưu cookie bằng `/hoyolab login` hoặc `/hoyolab save` trước.',
+      });
+    if (dto.action === 'unlink') {
+      await this.hoyolabService.unlinkTelegram(userId);
+      return interaction.editReply({
+        content: user.telegramId
+          ? '✅ Đã huỷ liên kết Telegram. Thông báo chuyển về Discord.'
+          : 'ℹ️ Tài khoản này chưa liên kết Telegram.',
+      });
+    }
+    const code = randomBytes(4).toString('hex').toUpperCase();
+    await this.cacheService.set(
+      `${TG_LINK_PREFIX}${code}`,
+      userId,
+      TG_LINK_TTL_MS,
+    );
+    const botName = this.telegram.bot?.botInfo?.username;
+    return interaction.editReply({
+      content: [
+        `### 🔗 Liên kết Telegram${user.telegramId ? ' (thay liên kết cũ)' : ''}`,
+        `1. Mở chat riêng với bot ${botName ? `<https://t.me/${botName}>` : 'Telegram của Mika3K'}`,
+        `2. Gửi \`/hoyolink ${code}\``,
+        '-# Mã dùng một lần, hết hạn sau 10 phút. Sau khi liên kết, các lệnh `/status`, `/hoyoroll`, `/characters`, `/endgame`, `/diary` dùng được cả trong group có bot.',
+        '-# Liên kết không đổi kênh thông báo; chọn kênh bằng `/hoyolab notify`.',
+      ].join('\n'),
+    });
   }
 
   @Subcommand({

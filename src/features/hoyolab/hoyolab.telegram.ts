@@ -105,14 +105,15 @@ export class HoyolabTelegramHandler implements OnModuleInit {
 
   onModuleInit(): void {
     if (!this.telegram.enabled) return;
-    const c = new Composer<Context>().chatType('private');
-    c.command('hoyolink', async (ctx) => {
+    const c = new Composer<Context>();
+    // Codes stay private; lookups also work in groups (as the sender).
+    c.chatType('private').command('hoyolink', async (ctx) => {
       const code = ctx.match.trim().toUpperCase();
       const key = `${TG_LINK_PREFIX}${code}`;
       const discordId = code ? await this.cache.get<string>(key) : undefined;
       if (!discordId) {
         await ctx.reply(
-          '❌ Mã không đúng hoặc đã hết hạn. Tạo mã mới bằng /hoyolab notify trên Discord.',
+          '❌ Mã không đúng hoặc đã hết hạn. Tạo mã mới bằng /hoyolab link trên Discord.',
         );
         return;
       }
@@ -215,11 +216,13 @@ export class HoyolabTelegramHandler implements OnModuleInit {
     ctx: Context,
     fn: (user: any, chat: string) => Promise<unknown>,
   ) {
-    const chat = String(ctx.from!.id);
-    const user = await this.hoyolab.getUserByTelegram(chat);
+    // Reply where the command was typed; the account is the sender's.
+    const chat = String(ctx.chat!.id);
+    const user = await this.hoyolab.getUserByTelegram(String(ctx.from!.id));
     if (!user) {
       await ctx.reply(
-        '❌ Chat này chưa liên kết. Dùng /hoyolab notify trên Discord để lấy mã, rồi /hoyolink <mã>.',
+        '❌ Telegram của bạn chưa liên kết HoYoLAB. Trên Discord dùng /hoyolab link platform:Telegram để lấy mã, rồi gửi /hoyolink <mã> trong chat riêng với bot.',
+        { reply_parameters: { message_id: ctx.msg!.message_id } },
       );
       return;
     }

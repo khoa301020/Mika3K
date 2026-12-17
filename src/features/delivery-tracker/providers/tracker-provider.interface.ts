@@ -37,6 +37,12 @@ export interface ITrackerProvider {
   /** Resolve overall status from latest records */
   resolveStatus(records: ITrackingRecord[]): DeliveryStatus;
 
+  /**
+   * Optional: the code the carrier now shows for `code`, learned by the last
+   * fetchTracking (e.g. LEX → domestic J&T number). Read once, then cleared.
+   */
+  takeDisplayCode?(code: string): string | undefined;
+
   /** Optional: bulk-check which codes have new updates (e.g. LEX list API). Returns codes needing detail fetch and any detected code swaps. */
   filterActiveCodes?(
     codes: string[],

@@ -192,6 +192,12 @@ export class DeliveryTrackerCron {
         providerMeta,
       );
 
+      // The detail answer may name a new code (pre-import → LEX/J&T).
+      const shown = provider.takeDisplayCode?.(code);
+      if (shown) {
+        for (const doc of docs) await this.handleDisplaySwap(doc, shown);
+      }
+
       if (!fetchedRecords.length) {
         // Still touch all docs so lastPolledAt updates
         for (const doc of docs) {

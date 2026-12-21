@@ -3,6 +3,7 @@ import { HoyolabCookieExpiredError, HoyolabService } from './hoyolab.service';
 import { HoyolabRecordService } from './hoyolab-record.service';
 import {
   bannerLines,
+  HoyolabAuthkeyTokenError,
   HoyolabPullsService,
   TPullsGame,
   IBannerStats,
@@ -179,7 +180,22 @@ export class HoyolabStatusService {
         notice.push(`Không có tài khoản ${GAME_STYLE[game].name}.`);
       for (const a of accounts)
         try {
-          const banners = await this.pullsSvc.stats(game, a, a.cookie);
+          const banners = await this.pullsSvc
+            .stats(game, a, a.cookie)
+            .catch(async (e) => {
+              // Stale cookie_token_v2 only: mint a new one from stoken, retry.
+              const h = user?.hoyoUsers?.find(
+                (u) => u.cookieString === a.cookie,
+              );
+              if (!(e instanceof HoyolabAuthkeyTokenError) || !h) throw e;
+              const fresh = await this.hoyolabService.refreshFromStoken(
+                user!.userId,
+                h,
+              );
+              if (!fresh)
+                throw new Error(`cookie_token stale, no stoken (${e.retcode})`);
+              return this.pullsSvc.stats(game, a, fresh);
+            });
           if (game === 'genshin') await this.giIcons(a, banners);
           views.push({ game, nickname: a.nickname, uid: a.game_uid, banners });
         } catch (e) {

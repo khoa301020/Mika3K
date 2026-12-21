@@ -119,6 +119,16 @@ const HSR_BANNERS = [
  * tracker (login/account hands out e_hkrpg_token), which gives pity, 50/50
  * and the 5★ list of the last 12 months.
  */
+/**
+ * genAuthKey refused the cookie_token_v2. That token goes stale long before
+ * the ltoken, so this is not a dead cookie: refresh it from stoken and retry.
+ */
+export class HoyolabAuthkeyTokenError extends Error {
+  constructor(public readonly retcode: number) {
+    super(`genAuthKey refused cookie_token (retcode ${retcode})`);
+  }
+}
+
 @Injectable()
 export class HoyolabPullsService {
   private readonly logger = new Logger(HoyolabPullsService.name);
@@ -147,6 +157,13 @@ export class HoyolabPullsService {
     return out;
   }
 
+  /** genAuthKey / badge login refusing the cookie = stale cookie_token_v2. */
+  private staleToken(j: any) {
+    const r = j?.retcode;
+    if (r !== 0 && (isCookieExpiredRetcode(r) || r === -1071))
+      throw new HoyolabAuthkeyTokenError(r);
+  }
+
   private check(j: any, what: string) {
     if (isCookieExpiredRetcode(j?.retcode))
       throw new HoyolabCookieExpiredError(j.retcode);
@@ -170,6 +187,7 @@ export class HoyolabPullsService {
       },
       { headers: { Cookie: cookie, 'Content-Type': 'application/json' } },
     );
+    this.staleToken(res.data);
     const authkey = this.check(res.data, 'genAuthKey')?.authkey;
     if (!authkey) throw new Error('genAuthKey: no authkey');
     return authkey as string;
@@ -274,6 +292,7 @@ export class HoyolabPullsService {
       },
       { headers: { Cookie: cookie, 'Content-Type': 'application/json' } },
     );
+    this.staleToken(login.data);
     this.check(login.data, 'badge login');
     const token = ((login.headers?.['set-cookie'] as string[]) ?? [])
       .map((s) => s.split(';')[0])

@@ -27,6 +27,8 @@ export interface IFxEmbed {
    * next item of `images` / `videos`. Absent = videos first, then images.
    */
   order?: ('image' | 'video')[];
+  /** Small note under the card, e.g. that only a reduced preview was available. */
+  note?: string;
   /** Post flagged NSFW by its platform: media is hidden outside NSFW channels. */
   nsfw?: boolean;
 }

@@ -157,6 +157,13 @@ export class HoyolabPullsService {
     return out;
   }
 
+  /** genAuthKey / badge login refusing the cookie = stale cookie_token_v2. */
+  private staleToken(j: any) {
+    const r = j?.retcode;
+    if (r !== 0 && (isCookieExpiredRetcode(r) || r === -1071))
+      throw new HoyolabAuthkeyTokenError(r);
+  }
+
   private check(j: any, what: string) {
     if (isCookieExpiredRetcode(j?.retcode))
       throw new HoyolabCookieExpiredError(j.retcode);
@@ -180,9 +187,7 @@ export class HoyolabPullsService {
       },
       { headers: { Cookie: cookie, 'Content-Type': 'application/json' } },
     );
-    const r = res.data?.retcode;
-    if (r !== 0 && (isCookieExpiredRetcode(r) || r === -1071 || r === -100))
-      throw new HoyolabAuthkeyTokenError(r);
+    this.staleToken(res.data);
     const authkey = this.check(res.data, 'genAuthKey')?.authkey;
     if (!authkey) throw new Error('genAuthKey: no authkey');
     return authkey as string;
@@ -287,6 +292,7 @@ export class HoyolabPullsService {
       },
       { headers: { Cookie: cookie, 'Content-Type': 'application/json' } },
     );
+    this.staleToken(login.data);
     this.check(login.data, 'badge login');
     const token = ((login.headers?.['set-cookie'] as string[]) ?? [])
       .map((s) => s.split(';')[0])

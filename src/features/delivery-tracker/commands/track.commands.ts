@@ -660,6 +660,34 @@ export class TrackCommands {
     }
   }
 
+  // ─── Button: stop pickup reminders ────────────────────────────
+
+  @Button('track_pickup_mute/:id')
+  async onMutePickupReminder(@Context() [interaction]: ButtonContext) {
+    const id = interaction.customId.split('/')[1] ?? '';
+    await this.trackerService.mutePickupReminder(id);
+    // Same card, without the button.
+    const tracker = await this.trackerService.getTrackerById(id);
+    if (tracker) {
+      await interaction.update(
+        toV2({
+          embeds: [
+            this.trackerEmbeds.awaitingPickupEmbed(
+              tracker,
+              tracker.pickupRemindedDays || 1,
+            ),
+          ],
+        }) as any,
+      );
+    } else {
+      await interaction.deferUpdate();
+    }
+    await interaction.followUp({
+      content: '🔕 Pickup reminders stopped for this tracker.',
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
   // ─── Button: Accept Watchalong ────────────────────────────────
 
   @Button('track_accept/:code/:ownerId')

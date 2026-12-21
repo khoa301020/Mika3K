@@ -1,4 +1,6 @@
 import { dayjs } from '../../../shared/utils/datetime.util';
+import { SnsProvider } from '../types';
+import { firstOf } from './fallback';
 import { ogProvider, swapHost } from './og';
 
 /** ⌚ 2026/12/08 21:44:12 UTC+07 → unix seconds. */
@@ -24,22 +26,23 @@ const toFacebed = swapHost(
   'facebed.com',
 );
 
-export const FacebookProvider = ogProvider({
+const FACEBOOK_REGEX =
+  /https?:\/\/(?:(?:www|m|web|mbasic)\.)?facebook\.com\/(?:[\w.-]+\/posts\/[\w-]+|share\/(?:[pvr]\/)?[\w-]+|permalink\.php\?[^\s<>]+|story\.php\?[^\s<>]+|reel\/\d+|watch\/?\?v=\d+|groups\/[\w.-]+\/(?:(?:posts|permalink)\/[\w-]+|\?[^\s<>]*multi_permalinks=\d+))[^\s<>]*/i;
+
+/** Group feed links (?multi_permalinks=X) → /groups/{gid}/posts/{X}. */
+const groupPostUrl = (url: string): string => {
+  const g = url.match(
+    /\/groups\/([\w.-]+)\/?\?[^\s<>]*?multi_permalinks=(\d+)/,
+  );
+  return g ? `https://www.facebook.com/groups/${g[1]}/posts/${g[2]}` : url;
+};
+
+const Facebed = ogProvider({
   name: 'Facebook',
   color: 0x0866ff,
-  regex:
-    /https?:\/\/(?:(?:www|m|web|mbasic)\.)?facebook\.com\/(?:[\w.-]+\/posts\/[\w-]+|share\/(?:[pvr]\/)?[\w-]+|permalink\.php\?[^\s<>]+|story\.php\?[^\s<>]+|reel\/\d+|watch\/?\?v=\d+|groups\/[\w.-]+\/(?:(?:posts|permalink)\/[\w-]+|\?[^\s<>]*multi_permalinks=\d+))[^\s<>]*/i,
-  toFixUrl: (url) => {
-    // Group feed links (?multi_permalinks=X) hit facebed's login wall; the
-    // /groups/{gid}/posts/{X} form resolves.
-    const g = url.match(
-      /\/groups\/([\w.-]+)\/?\?[^\s<>]*?multi_permalinks=(\d+)/,
-    );
-    const fixed = g
-      ? `https://www.facebook.com/groups/${g[1]}/posts/${g[2]}`
-      : url;
-    return toFacebed(fixed);
-  },
+  regex: FACEBOOK_REGEX,
+  // Group feed links hit facebed's login wall; the /posts/ form resolves.
+  toFixUrl: (url) => toFacebed(groupPostUrl(url)),
   map: (og, embed, url) => {
     const lines = (og.siteName ?? '').split('\n').map((l) => l.trim());
     const statsLine = lines.find((l) => /[💬🔁]/u.test(l));
@@ -64,3 +67,48 @@ export const FacebookProvider = ogProvider({
     };
   },
 });
+
+/** Retry once after a short wait: facebed is self-hosted and blips (HTTP 530). */
+const withRetry = (p: SnsProvider, waitMs = 2000): SnsProvider => ({
+  ...p,
+  async resolve(url, fetcher) {
+    try {
+      return await p.resolve(url, fetcher);
+    } catch {
+      await new Promise((r) => setTimeout(r, waitMs));
+      return p.resolve(url, fetcher);
+    }
+  },
+});
+
+/**
+ * Facebook's own page, as served to link-preview crawlers: name, text and
+ * one image (no stats, time or video). og:title is the page or person;
+ * for group posts "Group | text", for reels "963K views · 42K reactions | Name".
+ */
+const FacebookDirect = ogProvider({
+  name: 'Facebook',
+  color: 0x0866ff,
+  regex: FACEBOOK_REGEX,
+  toFixUrl: groupPostUrl,
+  map: (og, embed, url) => {
+    const parts = (og.title ?? '').split(' | ');
+    const name =
+      parts.length > 1 && /\d.*·/.test(parts[0])
+        ? parts[parts.length - 1]
+        : parts[0];
+    return {
+      ...embed,
+      url: og.url?.startsWith('https://www.facebook.com/') ? og.url : url,
+      platform: 'Facebook',
+      author: { name: name || 'Facebook', url },
+      title: '',
+      description: og.description ?? '',
+      images: og.images.slice(0, 1),
+      videos: [],
+      note: '⚠️ Server embed Facebook đang ngừng hoạt động, tạm thời chỉ hiển thị bản xem trước.',
+    };
+  },
+});
+
+export const FacebookProvider = firstOf(withRetry(Facebed), FacebookDirect);

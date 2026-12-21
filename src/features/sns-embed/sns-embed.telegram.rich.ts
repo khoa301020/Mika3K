@@ -120,6 +120,7 @@ export function snsTelegramRich(
   const notice = dropped
     ? `<p><i>⚠️ ${dropped} video quá 20 MB nên không hiển thị được, xem trực tiếp trên ${escapeHtml(platformLabel(data))}.</i></p>`
     : '';
+  const note = data.note ? `<p><i>${escapeHtml(data.note)}</i></p>` : '';
 
   const buttons = [
     `<tg-button type="url" url="${attr(data.url)}">Mở trên ${escapeHtml(platformLabel(data))}</tg-button>`,
@@ -136,6 +137,7 @@ export function snsTelegramRich(
     title,
     media,
     notice,
+    note,
     tags,
     body,
     footer,

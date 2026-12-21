@@ -69,6 +69,8 @@ const LEX_COOKIE_CACHE_KEY = 'LEX_COOKIE';
 @Injectable()
 export class LexProvider implements ITrackerProvider {
   private readonly logger = new Logger(LexProvider.name);
+  /** code → trackingNumber the detail API answered with, when different. */
+  private readonly displayCodes = new Map<string, string>();
 
   constructor(
     private readonly httpService: AppHttpService,
@@ -211,12 +213,22 @@ export class LexProvider implements ITrackerProvider {
     if (!data?.success) {
       throw new Error(JSON.stringify(data));
     }
+    const shown = data.data?.trackingNumber;
+    if (shown && shown.toUpperCase() !== code.toUpperCase()) {
+      this.displayCodes.set(code, shown);
+    }
     if (!data.data?.timeline?.length) {
       return [];
     }
 
     // API returns timeline in newest-first order already
     return data.data.timeline.map((entry) => this.mapRecord(entry, code));
+  }
+
+  takeDisplayCode(code: string): string | undefined {
+    const shown = this.displayCodes.get(code);
+    this.displayCodes.delete(code);
+    return shown;
   }
 
   resolveStatus(records: ITrackingRecord[]): DeliveryStatus {

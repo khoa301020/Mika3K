@@ -75,7 +75,7 @@ export class TelegramTrackCommands implements OnModuleInit {
     c.command('link', (ctx) => this.link(ctx));
     c.command('unlink', (ctx) => this.unlink(ctx));
 
-    c.callbackQuery(/^t:([iruyke]):([a-f0-9]{24})$/, (ctx) =>
+    c.callbackQuery(/^t:([iruykem]):([a-f0-9]{24})$/, (ctx) =>
       this.onTrackerButton(ctx, ctx.match[1], ctx.match[2]),
     );
     c.callbackQuery(/^t:l:(\d+)$/, (ctx) =>
@@ -579,6 +579,14 @@ export class TelegramTrackCommands implements OnModuleInit {
           .editMessageReplyMarkup({
             reply_markup: this.fmt.trackerKeyboard(tracker),
           })
+          .catch(() => undefined);
+        return;
+
+      case 'm':
+        await this.trackerService.mutePickupReminder(id);
+        await ctx.answerCallbackQuery('Đã tắt nhắc chưa lấy hàng cho đơn này.');
+        await ctx
+          .editMessageReplyMarkup({ reply_markup: undefined })
           .catch(() => undefined);
         return;
 

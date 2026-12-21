@@ -61,6 +61,14 @@ export class DeliveryTracker {
 
   @Prop({ type: [String], default: [] })
   aliasCodes: string[];
+
+  /** Whole days without pickup already reminded about (1, 2, 3...). */
+  @Prop({ type: Number, default: 0 })
+  pickupRemindedDays: number;
+
+  /** Someone pressed "stop pickup reminders" for this tracker. */
+  @Prop({ type: Boolean, default: false })
+  pickupReminderMuted: boolean;
 }
 
 export const DeliveryTrackerSchema =

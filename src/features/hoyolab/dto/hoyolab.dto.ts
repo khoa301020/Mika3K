@@ -222,13 +222,27 @@ export class HoyolabNotifyDto {
     | 'weekly'
     | 'endgame'
     | 'diary';
+}
 
-  @BooleanOption({
-    name: 'relink',
-    description: 'Tạo mã mới để liên kết lại Telegram',
-    required: false,
+export class HoyolabLinkDto {
+  @StringOption({
+    name: 'platform',
+    description: 'Nền tảng cần liên kết',
+    required: true,
+    choices: [{ name: 'Telegram', value: 'telegram' }],
   })
-  relink?: boolean;
+  platform: 'telegram';
+
+  @StringOption({
+    name: 'action',
+    description: 'Liên kết (mặc định) hoặc huỷ liên kết',
+    required: false,
+    choices: [
+      { name: 'Liên kết / tạo mã mới', value: 'link' },
+      { name: 'Huỷ liên kết', value: 'unlink' },
+    ],
+  })
+  action?: 'link' | 'unlink';
 }
 
 export class HoyolabRunJobDto {

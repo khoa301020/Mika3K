@@ -59,6 +59,7 @@ export const CB = {
   page: 't:l:',
   remark: 't:e:',
   qr: 't:q:',
+  mutePickup: 't:m:',
   qrTrack: 'q:t:',
 } as const;
 
@@ -364,6 +365,17 @@ export class TelegramTrackFormatter {
 
   stale(tracker: DeliveryTrackerDocument): string {
     return `<aside>⚠️ ${this.short(tracker)} đã <b>${DeliveryTrackerConstants.STALE_WARNING_DAYS}+ ngày</b> không có cập nhật.<br/>Nếu không cần nữa, bấm 🔕 hoặc gửi /untrack.</aside>`;
+  }
+
+  awaitingPickup(tracker: DeliveryTrackerDocument, days: number): string {
+    return `<aside>⏳ ${this.short(tracker)} đã <b>${days} ngày</b> từ lúc thêm mã mà đơn vị vận chuyển vẫn chưa lấy hàng.</aside>`;
+  }
+
+  pickupReminderKeyboard(tracker: DeliveryTrackerDocument): InlineKeyboard {
+    const id = String((tracker as any)._id);
+    return new InlineKeyboard()
+      .text('🔳 Mã QR', CB.qr + id)
+      .text('🔕 Tắt nhắc này', CB.mutePickup + id);
   }
 
   autoFailed(tracker: DeliveryTrackerDocument, days: number): string {

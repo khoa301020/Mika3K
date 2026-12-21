@@ -176,6 +176,14 @@ const EVENT_PRESETS: EventPreset[] = [
     defaults: { carrier: 'SPX', sample: 'ongoing' },
   },
   {
+    id: 'delivery.awaitingPickup',
+    label: 'Chưa lấy hàng sau N ngày',
+    description: 'TrackingEvent awaitingPickup (có nút tắt nhắc).',
+    kind: 'awaitingPickup',
+    defaults: { carrier: 'SPX', sample: 'ongoing', days: 2 },
+    extraFields: [{ key: 'days', label: 'Số ngày', type: 'number' }],
+  },
+  {
     id: 'delivery.autoFailed',
     label: 'Tự đóng sau N ngày',
     description: 'TrackingEvent autoFailed.',
@@ -315,6 +323,7 @@ export class DeliveryPreviewScenarios implements OnModuleInit {
       case 'stale':
         return { kind, doc };
       case 'autoFailed':
+      case 'awaitingPickup':
         return { kind, doc, days: clampInt(input.days, 1, 365) };
     }
   }

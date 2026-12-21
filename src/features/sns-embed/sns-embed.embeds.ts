@@ -144,6 +144,7 @@ export const FxSnsMessage = (
   const tail = [
     stats,
     hidden > 0 ? `-# +${hidden} more` : '',
+    data.note ? `-# ${data.note}` : '',
     budget.take(footer),
   ]
     .filter(Boolean)

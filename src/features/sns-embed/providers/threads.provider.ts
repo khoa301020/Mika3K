@@ -4,6 +4,17 @@ import { ogProvider, splitNameHandle, swapHost } from './og';
 
 const THREADS_REGEX =
   /https?:\/\/(?:www\.)?threads\.(?:net|com)\/(?:@[\w.]+\/post\/[\w-]+|share\/\w+)/i;
+/**
+ * Profile pictures (Instagram CDN "t51.*-19/" paths, 150px): fixers put the
+ * avatar in og:image when they could not get the post's media (videos). Never
+ * show one as the post's media.
+ */
+const isAvatar = (u: string) => /\/t51\.\d+-19\/|_s150x150/.test(u);
+const postMedia = <T extends { images?: string[] }>(e: T): T => ({
+  ...e,
+  images: (e.images ?? []).filter((u) => !isAvatar(u)),
+});
+
 const THREADS_HOST = /(?:www\.)?threads\.(?:net|com)/i;
 
 /**
@@ -55,5 +66,20 @@ const FixThreads = ogProvider({
   },
 });
 
+const withoutAvatars = (p: typeof FzThreads): typeof FzThreads => ({
+  ...p,
+  resolve: async (url, fetcher) => {
+    const e = await p.resolve(url, fetcher);
+    if (!e) return null;
+    // No media left (only the avatar, e.g. a video the fixer could not get):
+    // the card would add nothing over the platform's own preview, so skip it.
+    const fixed = postMedia(e);
+    return fixed.images?.length || fixed.videos?.length ? fixed : null;
+  },
+});
+
 /** fzthreads for the real name; FixThreads if it is down. */
-export const ThreadsProvider = firstOf(FzThreads, FixThreads);
+export const ThreadsProvider = firstOf(
+  withoutAvatars(FzThreads),
+  withoutAvatars(FixThreads),
+);

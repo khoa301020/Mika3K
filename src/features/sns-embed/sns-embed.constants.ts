@@ -10,6 +10,10 @@ export class SnsEmbedConstants {
 
   /** Links handled per message, so a pasted list does not flood the channel. */
   public static readonly MAX_LINKS_PER_MESSAGE = 3;
+  /** Reaction on a message whose links could not be loaded. */
+  public static readonly FAILED_REACTION = '❌' as const;
+  /** Telegram allows only a fixed reaction set, without ❌. */
+  public static readonly TG_FAILED_REACTION = '🤷' as const;
   public static readonly FETCH_TIMEOUT_MS = 15_000;
 
   public static readonly NSFW_NOTICE =

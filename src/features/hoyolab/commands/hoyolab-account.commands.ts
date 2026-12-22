@@ -19,8 +19,12 @@ import {
 } from '../dto/hoyolab.dto';
 import { HoYoLABConstants } from '../hoyolab.constants';
 import { HoyolabEmbeds } from '../hoyolab.embeds';
-import { HoyolabService } from '../hoyolab.service';
-import { IHoYoLABGameAccount, THoyoGame } from '../types/hoyolab';
+import {
+  gameAccountKey,
+  HoyolabAccountTakenError,
+  HoyolabService,
+} from '../hoyolab.service';
+import { IHoYoLABGameAccount } from '../types/hoyolab';
 import { toV2 } from '../../../shared/components-v2';
 import { normalizeHoyolabCookie } from '../utils/cookie-parse';
 import { TG_LINK_PREFIX, TG_LINK_TTL_MS } from '../hoyolab.telegram';
@@ -53,6 +57,12 @@ export function notifyRoutesText(
   ].join('\n');
 }
 
+const gameOf = (a: IHoYoLABGameAccount) =>
+  Object.entries(HoYoLABConstants.REDEEM_TARGET).find(
+    ([, value]) => value.prefix === a.game_biz.split('_')[0],
+  );
+const gameName = (a: IHoYoLABGameAccount) => gameOf(a)?.[1].name ?? a.game_biz;
+
 /** Select menu for the game accounts of one HoYoLAB login (save & login). */
 export function accountSelectRow(
   remark: string,
@@ -67,13 +77,11 @@ export function accountSelectRow(
       .setMaxValues(gameAccounts.length)
       .addOptions(
         gameAccounts.slice(0, 25).map((gameAccount) => {
-          const game = Object.entries(HoYoLABConstants.REDEEM_TARGET).find(
-            ([, value]) => value.prefix === gameAccount.game_biz.split('_')[0],
-          )?.[0] as THoyoGame;
+          const game = gameOf(gameAccount)?.[0];
           return {
             label: `[${gameAccount.game_uid}] (${gameAccount.nickname}) - Lv. ${gameAccount.level}`,
             description: `${(game || 'Unknown').toUpperCase()} - ${gameAccount.region_name}`,
-            value: gameAccount.game_uid,
+            value: gameAccountKey(gameAccount),
             default: gameAccount.level === maxLevel,
           };
         }),
@@ -176,9 +184,9 @@ export class HoyolabAccountCommands {
 
     await this.cacheService.del(`${interaction.user.id}-hoyolab`);
 
-    const uids: Array<string> = interaction.values;
-    const selectedAccounts = cachedHoyoInfo.listAccounts.filter(
-      (account: any) => uids.includes(account.game_uid),
+    const selected: Array<string> = interaction.values;
+    const selectedAccounts = cachedHoyoInfo.listAccounts.filter((account) =>
+      selected.includes(gameAccountKey(account)),
     );
 
     let user: Awaited<ReturnType<HoyolabService['saveCredentials']>>;
@@ -191,14 +199,16 @@ export class HoyolabAccountCommands {
         cachedHoyoInfo.app,
       );
     } catch (e) {
-      // The DB has a unique index on hoyoUsers.gameAccounts.game_uid: a game
-      // account can belong to one Discord user only.
-      if ((e as { code?: number }).code === 11000) {
-        const uid = /game_uid: "?([^"\s}]+)/.exec(String(e))?.[1];
+      if (e instanceof HoyolabAccountTakenError)
         return interaction.editReply({
-          content: `❌ Tài khoản game${uid ? ` \`${uid}\`` : ''} đã được một người dùng Discord khác liên kết. Mỗi tài khoản game chỉ thuộc về một người.`,
+          content: [
+            '❌ Chưa lưu được vì tài khoản game sau đã được người dùng Discord khác liên kết:',
+            ...e.accounts.map(
+              (a) => `- **${gameName(a)}** · ${a.nickname} · \`${a.game_uid}\``,
+            ),
+            'Chạy lại lệnh và chỉ chọn các tài khoản game còn lại.',
+          ].join('\n'),
         });
-      }
       this.logger.error('Failed to save HoYoLAB credentials', e);
       return interaction.editReply({ content: '❌ Failed to save user.' });
     }

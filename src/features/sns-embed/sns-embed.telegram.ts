@@ -72,9 +72,11 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
 
       await ctx.replyWithChatAction('typing').catch(() => undefined);
       const blur = await this.settings.nsfwBlur(String(ctx.chat.id));
+      let resolved = 0;
       for (const [i, link] of links.entries()) {
         const data = await this.sns.resolve(link);
         if (!data) continue;
+        resolved++;
         if (await this.sendRich(ctx, ctx.message.message_id, data, blur))
           continue;
         // Older path (photo/video + caption, album button) if rich fails.
@@ -82,6 +84,13 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
         if (!blur) view.spoiler = false;
         await this.send(ctx, ctx.message.message_id, view, i);
       }
+      // Nothing could be loaded: a ❌ reaction instead of a reply.
+      if (!resolved)
+        await ctx.api
+          .setMessageReaction(ctx.chat.id, ctx.message.message_id, [
+            { type: 'emoji', emoji: SnsEmbedConstants.TG_FAILED_REACTION },
+          ])
+          .catch(() => undefined);
     });
     c.callbackQuery(new RegExp(`^${CB_ALBUM}(\\d+)$`), (ctx) =>
       this.sendAlbum(ctx, Number(ctx.match[1])),

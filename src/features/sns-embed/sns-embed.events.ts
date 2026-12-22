@@ -44,9 +44,11 @@ export class SnsEmbedEvents {
       if ('sendTyping' in message.channel)
         await message.channel.sendTyping().catch(() => {});
       let suppressed = false;
+      let resolved = 0;
       for (const link of links) {
         const data = await this.snsService.resolve(link);
         if (!data) continue;
+        resolved++;
         // The source message is never deleted. Its own link preview is hidden
         // only once our card is actually posted; on any failure it stays.
         const sent = await message
@@ -65,6 +67,9 @@ export class SnsEmbedEvents {
           suppressed = true;
         }
       }
+      // Nothing could be loaded: a ❌ reaction instead of a reply.
+      if (!resolved)
+        await message.react(SnsEmbedConstants.FAILED_REACTION).catch(() => {});
     } catch (err) {
       this.logger.error('SNS embed error', err);
     }

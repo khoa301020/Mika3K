@@ -33,6 +33,27 @@ export class HoyolabCookieExpiredError extends Error {
   }
 }
 
+/** Game accounts that already belong to another Discord user. */
+export class HoyolabAccountTakenError extends Error {
+  constructor(public readonly accounts: IHoYoLABGameAccount[]) {
+    super(`Taken: ${accounts.map(gameAccountKey).join(', ')}`);
+  }
+}
+
+/** A game account is identified by game + UID: UIDs repeat across games. */
+export const gameAccountKey = (
+  a: Pick<IHoYoLABGameAccount, 'game_biz' | 'game_uid'>,
+): string => `${a.game_biz}:${a.game_uid}`;
+
+/**
+ * Unique indexes left in the DB by the v1 schema. They wrongly make a remark,
+ * and a UID regardless of game, unique across all Discord users.
+ */
+const LEGACY_UNIQUE_KEYS = [
+  'hoyoUsers.remark',
+  'hoyoUsers.gameAccounts.game_uid',
+];
+
 @Injectable()
 export class HoyolabService implements OnModuleInit {
   private readonly logger = new Logger(HoyolabService.name);
@@ -123,8 +144,35 @@ export class HoyolabService implements OnModuleInit {
     }
   }
 
-  /** Encrypt cookies still stored raw by older versions. Idempotent. */
   async onModuleInit(): Promise<void> {
+    await this.dropLegacyIndexes();
+    await this.encryptRawCookies();
+  }
+
+  private async dropLegacyIndexes(): Promise<void> {
+    try {
+      const indexes = await this.hoyolabModel.collection.indexes();
+      for (const { name, key, unique } of indexes) {
+        const fields = Object.keys(key);
+        if (
+          !name ||
+          !unique ||
+          fields.length !== 1 ||
+          !LEGACY_UNIQUE_KEYS.includes(fields[0])
+        )
+          continue;
+        await this.hoyolabModel.collection.dropIndex(name);
+        this.logger.log(`Dropped legacy HoYoLAB index ${name}.`);
+      }
+    } catch (e) {
+      // 26 = NamespaceNotFound: fresh DB, nothing to drop.
+      if ((e as { code?: number }).code === 26) return;
+      this.logger.error('Dropping legacy HoYoLAB indexes failed', e);
+    }
+  }
+
+  /** Encrypt cookies still stored raw by older versions. Idempotent. */
+  private async encryptRawCookies(): Promise<void> {
     try {
       const docs = await this.hoyolabModel
         .find({ 'hoyoUsers.cookieString': { $not: /^enc:v1:/ } })
@@ -178,6 +226,32 @@ export class HoyolabService implements OnModuleInit {
     return `${t},${r},${hash}`;
   }
 
+  /** Which of these game accounts another Discord user has linked. */
+  private async takenByOthers(
+    userId: string,
+    accounts: IHoYoLABGameAccount[],
+  ): Promise<IHoYoLABGameAccount[]> {
+    if (!accounts.length) return [];
+    const others = await this.hoyolabModel
+      .find({
+        userId: { $ne: userId },
+        'hoyoUsers.gameAccounts.game_uid': {
+          $in: accounts.map((a) => a.game_uid),
+        },
+      })
+      .lean();
+    const taken = new Set(
+      others.flatMap((u) =>
+        u.hoyoUsers.flatMap((h) => (h.gameAccounts ?? []).map(gameAccountKey)),
+      ),
+    );
+    return accounts.filter((a) => taken.has(gameAccountKey(a)));
+  }
+
+  /**
+   * Several Discord users may save the same HoYoLAB login, but each game
+   * account belongs to one of them: throws HoyolabAccountTakenError.
+   */
   async saveCredentials(
     userId: string,
     remark: string,
@@ -185,6 +259,9 @@ export class HoyolabService implements OnModuleInit {
     selectedAccounts: Array<IHoYoLABGameAccount>,
     app?: { stoken: string; mid: string },
   ): Promise<HoyolabDocument> {
+    const taken = await this.takenByOthers(userId, selectedAccounts);
+    if (taken.length) throw new HoyolabAccountTakenError(taken);
+
     const hoyoUser: IHoYoLABUser = {
       remark,
       cookieString: encryptCookie(cookie),

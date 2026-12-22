@@ -31,6 +31,11 @@ export interface IFxEmbed {
   note?: string;
   /** Post flagged NSFW by its platform: media is hidden outside NSFW channels. */
   nsfw?: boolean;
+  /**
+   * The post loaded, but its media did not: no automatic card (the platform's
+   * own preview shows as much) and no failure reaction either.
+   */
+  skip?: boolean;
 }
 
 export interface IFxAuthor {

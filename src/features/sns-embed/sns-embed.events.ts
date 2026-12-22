@@ -49,6 +49,7 @@ export class SnsEmbedEvents {
         const data = await this.snsService.resolve(link);
         if (!data) continue;
         resolved++;
+        if (data.skip) continue; // loaded, but not worth a card
         // The source message is never deleted. Its own link preview is hidden
         // only once our card is actually posted; on any failure it stays.
         const sent = await message

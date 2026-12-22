@@ -17,8 +17,9 @@ export const isErrorPage = (data: IFxEmbed): boolean =>
 
 /**
  * Try each backend in order; the first non-null result wins. A backend that
- * throws or finds nothing hands over to the next one. Name and regex come
- * from the first (primary) backend.
+ * throws or finds nothing hands over to the next one; so does one that wants
+ * the post skipped, whose answer is kept in case no other does better. Name
+ * and regex come from the first (primary) backend.
  */
 export function firstOf(...backends: SnsProvider[]): SnsProvider {
   const [primary] = backends;
@@ -26,11 +27,14 @@ export function firstOf(...backends: SnsProvider[]): SnsProvider {
     name: primary.name,
     regex: primary.regex,
     async resolve(url, fetcher) {
+      let skipped: IFxEmbed | null = null;
       for (const [i, backend] of backends.entries()) {
         try {
           const data = await backend.resolve(url, fetcher);
-          if (data && !isErrorPage(data)) return data;
-          if (data)
+          if (data && !isErrorPage(data)) {
+            if (!data.skip) return data;
+            skipped ??= data;
+          } else if (data)
             logger.debug(`${primary.name} backend #${i + 1}: error page`);
         } catch (err) {
           logger.debug(
@@ -38,7 +42,7 @@ export function firstOf(...backends: SnsProvider[]): SnsProvider {
           );
         }
       }
-      return null;
+      return skipped;
     },
   };
 }

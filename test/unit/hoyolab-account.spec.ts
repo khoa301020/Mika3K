@@ -1,4 +1,20 @@
+import {
+  HoyolabAccountTakenError,
+  HoyolabService,
+} from '../../src/features/hoyolab/hoyolab.service';
 import { HoyolabAccountCommands } from '../../src/features/hoyolab/commands/hoyolab-account.commands';
+
+const genshin = {
+  game_biz: 'hk4e_global',
+  game_uid: '800123456',
+  nickname: 'Lumine',
+} as any;
+/** Same UID as the Genshin account, but another game. */
+const hsr = {
+  game_biz: 'hkrpg_global',
+  game_uid: '800123456',
+  nickname: 'Stelle',
+} as any;
 
 describe('hoyolab save: select account', () => {
   const setup = (save: jest.Mock) => {
@@ -7,7 +23,7 @@ describe('hoyolab save: select account', () => {
       get: jest.fn().mockResolvedValue({
         remark: 'thulinh',
         cookie: 'c',
-        listAccounts: [{ game_uid: '800123456' }],
+        listAccounts: [genshin, hsr],
       }),
     };
     const cmd = new HoyolabAccountCommands(
@@ -19,7 +35,7 @@ describe('hoyolab save: select account', () => {
     );
     const interaction = {
       user: { id: 'u2' },
-      values: ['800123456'],
+      values: ['hk4e_global:800123456'],
       deferReply: jest.fn().mockResolvedValue(undefined),
       editReply: jest.fn().mockResolvedValue(undefined),
     };
@@ -31,17 +47,21 @@ describe('hoyolab save: select account', () => {
   };
 
   it('reports a game account already linked by someone else', async () => {
-    const err = Object.assign(
-      new Error(
-        'E11000 duplicate key error collection: hoyolabs index: hoyoUsers.gameAccounts.game_uid_1 dup key: { hoyoUsers.gameAccounts.game_uid: "800123456" }',
-      ),
-      { code: 11000 },
+    const { cmd, interaction } = setup(
+      jest.fn().mockRejectedValue(new HoyolabAccountTakenError([genshin])),
     );
-    const { cmd, interaction } = setup(jest.fn().mockRejectedValue(err));
     await cmd.handleSelectAccount([interaction] as any);
     const text = reply(interaction);
+    expect(text).toContain('Genshin Impact');
     expect(text).toContain('800123456');
-    expect(text).toContain('đã được một người dùng Discord khác liên kết');
+    expect(text).not.toContain('Star Rail');
+  });
+
+  it('saves only the picked game when two games share a UID', async () => {
+    const save = jest.fn().mockResolvedValue({ userId: 'u2' });
+    const { cmd, interaction } = setup(save);
+    await cmd.handleSelectAccount([interaction] as any);
+    expect(save.mock.calls[0][3]).toEqual([genshin]);
   });
 
   it('reports other save errors', async () => {
@@ -59,5 +79,70 @@ describe('hoyolab save: select account', () => {
     );
     await cmd.handleSelectAccount([interaction] as any);
     expect(reply(interaction)).toContain('✅ Saved user remark');
+  });
+});
+
+describe('HoyolabService: who owns a game account', () => {
+  const setup = (others: any[], indexes: any[] = []) => {
+    const lean = (v: any) => ({ lean: () => Promise.resolve(v) });
+    const model = {
+      find: jest.fn((q: any) => lean(q.userId ? others : [])),
+      findOne: jest.fn().mockResolvedValue(null),
+      create: jest.fn((d: any) => Promise.resolve(d)),
+      collection: {
+        indexes: jest.fn().mockResolvedValue(indexes),
+        dropIndex: jest.fn().mockResolvedValue(undefined),
+      },
+    };
+    const service = new HoyolabService(
+      model as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+    jest.spyOn((service as any).logger, 'log').mockImplementation(() => {});
+    return { model, service };
+  };
+  // Another Discord user with the same login and remark, playing Genshin.
+  const other = {
+    userId: 'u1',
+    hoyoUsers: [{ remark: 'thulinh', gameAccounts: [genshin] }],
+  };
+
+  beforeAll(() => {
+    process.env.HOYOLAB_COOKIE_KEY ??= 'test-key';
+  });
+
+  it('lets two users share a login when they pick different games', async () => {
+    const { model, service } = setup([other]);
+    await service.saveCredentials('u2', 'thulinh', 'c', [{ ...hsr }]);
+    expect(model.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a game account of another user and saves nothing', async () => {
+    const { model, service } = setup([other]);
+    await expect(
+      service.saveCredentials('u2', 'x', 'c', [{ ...genshin }, { ...hsr }]),
+    ).rejects.toMatchObject({ accounts: [genshin] });
+    expect(model.create).not.toHaveBeenCalled();
+  });
+
+  it('drops only the unique indexes left by v1', async () => {
+    const { model, service } = setup(
+      [],
+      [
+        { name: '_id_', key: { _id: 1 } },
+        { name: 'r', key: { 'hoyoUsers.remark': 1 }, unique: true },
+        {
+          name: 'g',
+          key: { 'hoyoUsers.gameAccounts.game_uid': 1 },
+          unique: true,
+        },
+        { name: 'plain', key: { 'hoyoUsers.remark': -1 } },
+        { name: 'other', key: { userId: 1 }, unique: true },
+      ],
+    );
+    await service.onModuleInit();
+    expect(model.collection.dropIndex.mock.calls).toEqual([['r'], ['g']]);
   });
 });

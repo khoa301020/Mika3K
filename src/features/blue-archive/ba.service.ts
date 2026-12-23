@@ -21,16 +21,16 @@ import type { IMultiFloorRaid } from './types/multiFloorRaid';
 import type { CurrentRaid, IConfig } from './types/config';
 import type { ILocalization } from './types/localization';
 import type { IFurniture } from './types/furniture';
+import { eventIdsOf, newIds, type TNewStudent } from './ba-update.logic';
 import { datetimeConverter } from '../../shared/utils';
 
 const BULK_CHUNK_SIZE = 500;
 
 export interface SyncResult {
   build: number;
-  counts: Record<string, number>;
-  /** Undefined on the first sync into an empty database. */
-  previousBuild?: number;
-  previousCounts?: Record<string, number>;
+  /** Both empty on the first sync into an empty database. */
+  newStudents: TNewStudent[];
+  newEventIds: number[];
 }
 
 @Injectable()
@@ -92,20 +92,51 @@ export class BaService implements OnModuleInit {
       const previous = await this.syncState
         .findById(SYNC_STATE_ID)
         .lean<SchaleSyncState>();
-      if (previous?.build === config.build) return null;
+      const eventIds = eventIdsOf(config);
+      if (previous?.build === config.build) {
+        // State saved before ids were tracked: record them now, so the next
+        // build has something to compare with.
+        if (!previous.studentIds || !previous.eventIds) {
+          await this.syncState.updateOne(
+            { _id: SYNC_STATE_ID },
+            { $set: { studentIds: await this.getStudentIds(), eventIds } },
+          );
+        }
+        return null;
+      }
+
+      // Read before the sync adds the new ones.
+      const knownStudentIds =
+        previous?.studentIds ?? (await this.getStudentIds());
 
       const counts = await this.syncAll();
+      const studentIds = await this.getStudentIds();
+      const addedStudentIds = previous
+        ? newIds(studentIds, knownStudentIds)
+        : [];
+      const newStudents = addedStudentIds.length
+        ? await this.getStudentByIds(addedStudentIds)
+        : [];
+      const knownEventIds = previous?.eventIds ?? eventIds;
       // Written last: a sync cut short (OOM, restart) is retried next time.
       await this.syncState.updateOne(
         { _id: SYNC_STATE_ID },
-        { $set: { build: config.build, counts, syncedAt: new Date() } },
+        {
+          $set: {
+            build: config.build,
+            counts,
+            studentIds,
+            // Keep ids dropped from the data: they aren't new if they return.
+            eventIds: [...new Set([...knownEventIds, ...eventIds])],
+            syncedAt: new Date(),
+          },
+        },
         { upsert: true },
       );
       return {
         build: config.build,
-        counts,
-        previousBuild: previous?.build,
-        previousCounts: previous?.counts,
+        newStudents,
+        newEventIds: newIds(eventIds, knownEventIds),
       };
     } finally {
       this.isSyncing = false;
@@ -254,6 +285,10 @@ export class BaService implements OnModuleInit {
   }
 
   // --- Data Queries ---
+
+  private async getStudentIds(): Promise<number[]> {
+    return this.models['Students'].distinct('Id');
+  }
 
   async getStudentCount(regionId: number): Promise<number> {
     return this.models['Students'].countDocuments({

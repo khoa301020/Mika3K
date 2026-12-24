@@ -3,6 +3,7 @@ import { Context, On } from 'necord';
 import type { ContextOf } from 'necord';
 import { ChannelType, Client, MessageFlags } from 'discord.js';
 import { AppHttpService } from '../../shared/http';
+import { AutoEmbedSettingsService } from '../sns-embed/auto-embed.settings';
 import { allowsNsfw } from '../sns-embed/sns-embed.nsfw';
 import { PixivConstants } from './pixiv.constants';
 import {
@@ -23,6 +24,7 @@ export class PixivEvents {
   constructor(
     private readonly httpService: AppHttpService,
     private readonly client: Client,
+    private readonly autoEmbed: AutoEmbedSettingsService,
   ) {}
 
   /** Illust + its pages, or null if pixiv refuses (deleted, login-only, ...). */
@@ -98,6 +100,7 @@ export class PixivEvents {
       PixivConstants.PIXIV_ILLUST_URL_REGEX,
     )?.[1];
     if (!illustId) return;
+    if (!(await this.autoEmbed.isEnabled(message.channel))) return;
 
     try {
       if ('sendTyping' in message.channel)

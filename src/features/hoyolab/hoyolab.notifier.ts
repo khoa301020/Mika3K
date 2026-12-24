@@ -33,7 +33,7 @@ export type THoyoNotifyKind = (typeof NOTIFY_KINDS)[number];
 
 export const NOTIFY_KIND_LABEL: Record<THoyoNotifyKind, string> = {
   redeem: 'Tự nhập code',
-  dailyTasks: 'Nhiệm vụ ngày 21:00',
+  dailyTasks: 'Nhiệm vụ ngày',
   stamina: 'Stamina / expedition',
   cookie: 'Cookie hết hạn',
   weekly: 'Việc tuần (tối Chủ nhật)',

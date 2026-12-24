@@ -7,6 +7,7 @@ import {
   parseOgMeta,
   SNS_PROVIDERS,
 } from '../../src/features/sns-embed/providers';
+import { facebookProvider } from '../../src/features/sns-embed/providers/facebook.provider';
 import { firstOf } from '../../src/features/sns-embed/providers/fallback';
 import {
   tikwmToEmbed,
@@ -65,15 +66,29 @@ describe('findSnsLinks', () => {
   });
 
   it('ignores lookalike hosts and non-post pages', () => {
-    expect(
-      findSnsLinks('https://dropbox.com/s/x https://x.com/home').map(
-        (l) => l.url,
-      ),
-    ).toEqual(['https://x.com/home']); // resolved to null by the provider
+    expect(findSnsLinks('https://dropbox.com/s/x')).toHaveLength(0);
     expect(findSnsLinks('https://notreddit.com/r/a/comments/b')).toHaveLength(
       0,
     );
     expect(findSnsLinks('https://www.notinstagram.com/p/abc/')).toHaveLength(0);
+  });
+
+  it('X pages that are not a post or profile are not links', () => {
+    for (const path of [
+      'home',
+      'Home',
+      'i/spaces/1abc',
+      'i/lists/123',
+      'search?q=cat',
+      'hashtag/cat',
+      'settings/account',
+    ])
+      expect(findSnsLinks(`https://x.com/${path}`)).toHaveLength(0);
+    // Posts under a reserved path, and names that only start like one.
+    for (const path of ['i/status/20', 'homestead', 'i_am', 'jack/status/20'])
+      expect(findSnsLinks(`https://x.com/${path}`)[0]?.url).toBe(
+        `https://x.com/${path}`,
+      );
   });
 
   it('every provider regex is non-global (global ones break .match groups)', () => {
@@ -106,7 +121,7 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
     expect(data!.timestamp).toBe(1502582769);
   });
 
-  it('Twitter text tweet, profile, and a reserved path', async () => {
+  it('Twitter text tweet and profile', async () => {
     const tweet = await resolve('https://twitter.com/jack/status/20', {
       'https://api.fxtwitter.com/jack/status/20': 'fxtwitter-text.json',
     });
@@ -118,8 +133,6 @@ describe('providers (fixtures from live responses, 2026-12-06)', () => {
     expect(user.data!.fields?.find((f) => f.name === 'Followers')?.value).toBe(
       '12425126',
     );
-    const home = await resolve('https://x.com/home', {});
-    expect(home.data).toBeNull();
   });
 
   it('Twitter possibly_sensitive marks the post NSFW', async () => {
@@ -685,15 +698,66 @@ describe('Facebook (facebed)', () => {
     expect(e!.images![0]).toContain('fbcdn.net');
   });
 
-  it('a login wall is not a card', async () => {
-    const [link] = findSnsLinks(url);
-    const login =
-      '<meta property="og:title" content="Log in or sign up to view"/><meta property="og:description" content="See posts, photos and more on Facebook."/>';
-    const { SnsEmbedService } =
-      await import('../../src/features/sns-embed/sns-embed.service');
-    const svc = new SnsEmbedService({} as any, {} as any);
-    jest.spyOn(svc, 'html').mockResolvedValue(login);
-    expect(await svc.resolve(link)).toBeNull();
+  const loginWall = (title: string, description: string) =>
+    `<meta property="og:title" content="${title}"/><meta property="og:description" content="${description}"/>`;
+  const LOGIN_EN = loginWall(
+    'Log in or sign up to view',
+    'See posts, photos and more on Facebook.',
+  );
+  // What Facebook itself served prod (a server in the Netherlands), 2026-12-24.
+  const LOGIN_NL = loginWall(
+    'Aanmelden of registreren om te bekijken',
+    "Bekijk berichten, foto's en meer op Facebook.",
+  );
+  const SHARE = 'https://www.facebook.com/share/p/1L1ZYKotow/';
+  /** facebed answers `facebed` in turn (null = down), Facebook `direct`. */
+  const load = async (facebed: (string | null)[], direct: string) => {
+    const calls: string[] = [];
+    const data = await facebookProvider([0, 0]).resolve(SHARE, {
+      html: (u: string) => {
+        const { host } = new URL(u);
+        calls.push(host);
+        const page = host === 'facebed.com' ? facebed.shift() : direct;
+        return page
+          ? Promise.resolve(page)
+          : Promise.reject(new Error('HTTP 530'));
+      },
+      json: () => Promise.reject(new Error('unused')),
+    });
+    return { data, calls };
+  };
+
+  it('a login wall, in any language, is not a card', async () => {
+    const { data, calls } = await load(
+      [LOGIN_EN, LOGIN_EN, LOGIN_EN],
+      LOGIN_NL,
+    );
+    expect(data).toBeNull();
+    expect(calls).toEqual([
+      'facebed.com',
+      'facebed.com',
+      'facebed.com',
+      'www.facebook.com',
+    ]);
+  });
+
+  it('asks facebed again after a login wall or an outage', async () => {
+    const { data, calls } = await load([LOGIN_EN, null, html], LOGIN_NL);
+    expect(data).toMatchObject({ author: { name: 'Weibo Việt Nam' } });
+    expect(data!.note).toBeUndefined();
+    expect(calls).toHaveLength(3);
+  });
+
+  it("facebed down: Facebook's own preview, when it has the post", async () => {
+    const preview =
+      loginWall('SUPERWORLD', 'Doom') +
+      '<meta property="og:image" content="https://scontent.fbcdn.net/a.jpg"/>';
+    const { data } = await load([null, null, null], preview);
+    expect(data).toMatchObject({
+      author: { name: 'SUPERWORLD' },
+      images: ['https://scontent.fbcdn.net/a.jpg'],
+      note: expect.stringContaining('bản xem trước'),
+    });
   });
 });
 

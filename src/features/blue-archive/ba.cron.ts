@@ -3,7 +3,10 @@ import { Cron } from '@nestjs/schedule';
 import { ConfigService } from '@nestjs/config';
 import { Client, EmbedBuilder, Events, TextChannel } from 'discord.js';
 import { NotifyChannelService, NotifyType } from '../../shared/notify-channel';
+import { AppCacheService } from '../../shared/cache';
 import { BaService } from './ba.service';
+import { updateFields } from './ba-update.logic';
+import type { ILocalization } from './types/localization';
 import * as C from './ba.constants';
 import { toV2 } from '../../shared/components-v2';
 
@@ -19,6 +22,7 @@ export class BaCronService implements OnModuleInit {
     private readonly client: Client,
     private readonly notifyChannelService: NotifyChannelService,
     private readonly configService: ConfigService,
+    private readonly cacheService: AppCacheService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -70,13 +74,20 @@ export class BaCronService implements OnModuleInit {
       const config = await this.baService.cacheCommonData();
       const result = await this.baService.syncIfOutdated(config);
       if (!result) return;
-      const { build, counts, previousCounts } = result;
+      const { build, newStudents, newEventIds } = result;
+      this.logger.log(
+        `SchaleDB synced to build ${build}: ${newStudents.length} new student(s), ${newEventIds.length} new event(s)`,
+      );
 
-      // Nothing to compare against yet (empty database): no notification.
-      if (result.previousBuild === undefined) {
-        this.logger.log(`SchaleDB initial sync complete [build ${build}]`);
-        return;
-      }
+      const localization =
+        await this.cacheService.get<ILocalization>('BA_Localization');
+      const fields = updateFields(
+        newStudents,
+        newEventIds,
+        localization?.EventName,
+      );
+      // Most builds only touch items, enemies, etc.: not worth a message.
+      if (fields.length === 0) return;
 
       // Build notification embed
       const embed = new EmbedBuilder()
@@ -84,16 +95,7 @@ export class BaCronService implements OnModuleInit {
         .setURL(`${C.SCHALE_BASE}/home`)
         .setColor(0x00ff00)
         .setDescription(`Data build \`${build}\` (<t:${build}:f>)`)
-        .addFields({
-          name: 'Changes',
-          value: `\`\`\`${Object.entries(counts)
-            .map(([key, val]) => {
-              const old = previousCounts?.[key] ?? 0;
-              const diff = val - old;
-              return `・ ${key}: ${val}${diff !== 0 ? ` (${diff > 0 ? '+' : ''}${diff})` : ''}`;
-            })
-            .join('\n')}\`\`\``,
-        })
+        .addFields(fields)
         .setTimestamp()
         .setFooter({
           text: 'SchaleDB',
@@ -112,8 +114,6 @@ export class BaCronService implements OnModuleInit {
           /* skip unreachable channels */
         }
       }
-
-      this.logger.log(`SchaleDB updated to build ${build}`);
     } catch (err: any) {
       this.logger.error(`SchaleDB check failed: ${err.message}`);
     }

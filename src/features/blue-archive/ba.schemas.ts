@@ -36,6 +36,9 @@ export interface SchaleSyncState {
   _id: string;
   build: number;
   counts: Record<string, number>;
+  /** Ids already seen, to tell what a later build adds. Absent in old docs. */
+  studentIds?: number[];
+  eventIds?: number[];
   syncedAt: Date;
 }
 
@@ -46,6 +49,8 @@ export const schaleSyncStateSchema = new Schema<SchaleSyncState>(
     _id: { type: String, required: true },
     build: { type: Number, required: true },
     counts: { type: Schema.Types.Mixed, default: {} },
+    studentIds: { type: [Number], default: undefined },
+    eventIds: { type: [Number], default: undefined },
     syncedAt: { type: Date, required: true },
   },
   { versionKey: false },

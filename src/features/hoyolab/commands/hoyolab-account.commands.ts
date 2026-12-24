@@ -63,12 +63,15 @@ const gameOf = (a: IHoYoLABGameAccount) =>
   );
 const gameName = (a: IHoYoLABGameAccount) => gameOf(a)?.[1].name ?? a.game_biz;
 
-/** Select menu for the game accounts of one HoYoLAB login (save & login). */
+/**
+ * Select menu for the game accounts of one HoYoLAB login (save & login).
+ * No option is preselected: Discord sends nothing when the selection does not
+ * change, so a preselected account could not be submitted on its own.
+ */
 export function accountSelectRow(
   remark: string,
   gameAccounts: Array<IHoYoLABGameAccount>,
 ) {
-  const maxLevel = Math.max(...gameAccounts.map((a) => a.level));
   return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId('hoyoSelectAccount')
@@ -82,7 +85,6 @@ export function accountSelectRow(
             label: `[${gameAccount.game_uid}] (${gameAccount.nickname}) - Lv. ${gameAccount.level}`,
             description: `${(game || 'Unknown').toUpperCase()} - ${gameAccount.region_name}`,
             value: gameAccountKey(gameAccount),
-            default: gameAccount.level === maxLevel,
           };
         }),
       ),
@@ -423,7 +425,7 @@ export class HoyolabAccountCommands {
       ),
       `- Expedition / Assignment xong: **${settings.expeditions ? 'BẬT' : 'TẮT'}**`,
       `- Realm Currency đầy: **${settings.realmCurrency ? 'BẬT' : 'TẮT'}**`,
-      `- Nhắc nhiệm vụ ngày lúc 21:00: **${settings.dailyTasks !== false ? 'BẬT' : 'TẮT'}**`,
+      `- Nhắc nhiệm vụ ngày (trước reset 3 tiếng và 30 phút): **${settings.dailyTasks !== false ? 'BẬT' : 'TẮT'}**`,
       `- Tự nhập code mới (mỗi giờ, không phụ thuộc nút bật/tắt chung): **${settings.autoRedeem !== false ? 'BẬT' : 'TẮT'}**`,
     ];
     return interaction.editReply({ content: lines.join('\n') });

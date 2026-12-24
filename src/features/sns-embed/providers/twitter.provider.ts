@@ -5,8 +5,8 @@ import { firstOf } from './fallback';
 export const TWITTER_LOGO =
   'https://abs.twimg.com/responsive-web/client-web/icon-ios.77d25eba.png';
 const TWITTER_COLOR = 0x1da1f2;
-/** Paths on x.com that are not user profiles. */
-const RESERVED = new Set([
+/** Paths on x.com that are not user profiles (/i/status/<id> is a post). */
+const RESERVED = [
   'i',
   'home',
   'search',
@@ -22,7 +22,14 @@ const RESERVED = new Set([
   'signup',
   'tos',
   'privacy',
-]);
+];
+/** Reserved paths do not match at all, so they are never treated as posts. */
+const TWITTER_REGEX = new RegExp(
+  String.raw`https?:\/\/(?:www\.|mobile\.)?(?:twitter|x|fxtwitter|vxtwitter|fixupx|fixvx)\.com\/` +
+    String.raw`(?!(?:${RESERVED.join('|')})\b(?!\/status\/\d))` +
+    String.raw`(\w{1,15})(?:\/status\/(\d+))?`,
+  'i',
+);
 
 export function formatNumber(num: number): string {
   if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
@@ -33,11 +40,10 @@ export function formatNumber(num: number): string {
 /** FxEmbed JSON API (api.fxtwitter.com): tweets and profiles. */
 const FxTwitter: SnsProvider = {
   name: 'Twitter',
-  regex:
-    /https?:\/\/(?:www\.|mobile\.)?(?:twitter|x|fxtwitter|vxtwitter|fixupx|fixvx)\.com\/(\w{1,15})(?:\/status\/(\d+))?/i,
+  regex: TWITTER_REGEX,
   async resolve(url, fetcher) {
     const [, user, tweetId] = url.match(this.regex) ?? [];
-    if (!user || (!tweetId && RESERVED.has(user.toLowerCase()))) return null;
+    if (!user) return null;
     const res = await fetcher.json(
       `https://api.fxtwitter.com/${user}${tweetId ? `/status/${tweetId}` : ''}`,
     );

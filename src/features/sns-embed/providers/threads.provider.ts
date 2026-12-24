@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { SnsProvider } from '../types';
 import { firstOf } from './fallback';
 import { ogProvider, splitNameHandle, swapHost } from './og';
 
@@ -10,10 +11,6 @@ const THREADS_REGEX =
  * show one as the post's media.
  */
 const isAvatar = (u: string) => /\/t51\.\d+-19\/|_s150x150/.test(u);
-const postMedia = <T extends { images?: string[] }>(e: T): T => ({
-  ...e,
-  images: (e.images ?? []).filter((u) => !isAvatar(u)),
-});
 
 const THREADS_HOST = /(?:www\.)?threads\.(?:net|com)/i;
 
@@ -66,15 +63,20 @@ const FixThreads = ogProvider({
   },
 });
 
-const withoutAvatars = (p: typeof FzThreads): typeof FzThreads => ({
+/**
+ * Drops avatars from the media. A text-only post (no picture at all) is still
+ * a card. When the avatar was the only picture, the fixer may have missed a
+ * video, so the post is marked `skip`.
+ */
+const withoutAvatars = (p: SnsProvider): SnsProvider => ({
   ...p,
   resolve: async (url, fetcher) => {
     const e = await p.resolve(url, fetcher);
     if (!e) return null;
-    // No media left (only the avatar, e.g. a video the fixer could not get):
-    // the card would add nothing over the platform's own preview, so skip it.
-    const fixed = postMedia(e);
-    return fixed.images?.length || fixed.videos?.length ? fixed : null;
+    const all = e.images ?? [];
+    const images = all.filter((u) => !isAvatar(u));
+    const hasMedia = images.length > 0 || Boolean(e.videos?.length);
+    return { ...e, images, skip: all.length > 0 && !hasMedia };
   },
 });
 

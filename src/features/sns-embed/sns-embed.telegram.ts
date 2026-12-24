@@ -77,6 +77,7 @@ export class SnsEmbedTelegramHandler implements OnModuleInit {
         const data = await this.sns.resolve(link);
         if (!data) continue;
         resolved++;
+        if (data.skip) continue; // loaded, but not worth a card
         if (await this.sendRich(ctx, ctx.message.message_id, data, blur))
           continue;
         // Older path (photo/video + caption, album button) if rich fails.

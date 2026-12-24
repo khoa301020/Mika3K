@@ -2,7 +2,10 @@ import {
   HoyolabAccountTakenError,
   HoyolabService,
 } from '../../src/features/hoyolab/hoyolab.service';
-import { HoyolabAccountCommands } from '../../src/features/hoyolab/commands/hoyolab-account.commands';
+import {
+  accountSelectRow,
+  HoyolabAccountCommands,
+} from '../../src/features/hoyolab/commands/hoyolab-account.commands';
 
 const genshin = {
   game_biz: 'hk4e_global',
@@ -17,6 +20,18 @@ const hsr = {
 } as any;
 
 describe('hoyolab save: select account', () => {
+  it('preselects nothing, so any single account can be submitted', () => {
+    const [menu] = accountSelectRow('thulinh', [
+      { ...genshin, level: 60 },
+      { ...hsr, level: 10 },
+    ]).toJSON().components as any[];
+    expect(menu.options.map((o: any) => o.value)).toEqual([
+      'hk4e_global:800123456',
+      'hkrpg_global:800123456',
+    ]);
+    expect(menu.options.some((o: any) => o.default)).toBe(false);
+  });
+
   const setup = (save: jest.Mock) => {
     const cache = {
       del: jest.fn().mockResolvedValue(undefined),

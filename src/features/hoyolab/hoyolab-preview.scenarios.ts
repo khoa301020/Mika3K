@@ -124,7 +124,7 @@ export class HoyolabPreviewScenarios implements OnModuleInit {
       ),
       this.scenario(
         'hoyolab.dailyTasks',
-        'Nhắc nhiệm vụ ngày 00:00 / 02:30',
+        'Nhắc nhiệm vụ ngày',
         DAILY_SAMPLE,
         (data) => buildDailyTaskReminder(data as any),
       ),

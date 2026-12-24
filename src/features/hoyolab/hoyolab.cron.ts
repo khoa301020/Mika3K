@@ -16,6 +16,12 @@ import {
 import { HoyolabCookieExpiredError, HoyolabService } from './hoyolab.service';
 import { HoYoLABConstants } from './hoyolab.constants';
 import {
+  dailyRemindServers,
+  HOYO_SERVERS,
+  serverOf,
+  THoyoServer,
+} from './hoyolab-server';
+import {
   evaluateReminders,
   isCookieExpiredRetcode,
   isRedeemLoginRetcode,
@@ -345,25 +351,21 @@ export class HoyolabCron {
     }
   }
 
-  // ─── 00:00 and 02:30 daily tasks ─────────────────────────────
+  // ─── Daily tasks ─────────────────────────────────────────────
 
-  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT, { timeZone: 'Asia/Ho_Chi_Minh' })
-  handleDailyTasksMidnight() {
-    return this.handleDailyTasks();
-  }
-
-  /** Last call: the Asia server resets at 03:00 VN. */
-  @Cron('0 30 2 * * *', { timeZone: 'Asia/Ho_Chi_Minh' })
-  handleDailyTasksLastCall() {
-    return this.handleDailyTasks();
+  /** 3 hours and 30 minutes before each server's own daily reset. */
+  @Cron(CronExpression.EVERY_30_MINUTES)
+  async handleDailyTasksTick() {
+    const servers = dailyRemindServers(new Date());
+    if (servers.length) await this.handleDailyTasks(servers);
   }
 
   /** Notes are read on every run, so finished accounts are left out. */
-  async handleDailyTasks() {
+  async handleDailyTasks(servers: THoyoServer[] = HOYO_SERVERS) {
     if (this.isDailyChecking) return;
     this.isDailyChecking = true;
     try {
-      await this.runDailyTasks();
+      await this.runDailyTasks(servers);
     } catch (e) {
       this.logger.error('HoYoLAB daily-task reminder failed', e);
     } finally {
@@ -371,7 +373,7 @@ export class HoyolabCron {
     }
   }
 
-  async runDailyTasks() {
+  async runDailyTasks(servers: THoyoServer[] = HOYO_SERVERS) {
     const users = await this.hoyolabService.getAllUsers();
     for (const user of users) {
       const settings = this.hoyolabService.getReminderSettings(user);
@@ -387,6 +389,8 @@ export class HoyolabCron {
         for (const account of hoyoUser.gameAccounts ?? []) {
           const game = account.game as TNoteGame;
           if (!NOTE_GAMES.includes(game)) continue;
+          const server = serverOf(account.region);
+          if (!servers.includes(server)) continue;
           try {
             const res = await this.hoyolabService.getNote(
               account,
@@ -399,6 +403,7 @@ export class HoyolabCron {
                 nickname: account.nickname,
                 uid: account.game_uid,
                 status,
+                server,
               });
           } catch (e) {
             if (e instanceof HoyolabCookieExpiredError) {

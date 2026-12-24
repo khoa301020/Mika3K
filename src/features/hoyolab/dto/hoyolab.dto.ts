@@ -178,7 +178,8 @@ export class HoyolabReminderDto {
 
   @BooleanOption({
     name: 'daily_tasks',
-    description: 'Nhắc lúc 00:00 và 02:30 nếu chưa làm nhiệm vụ ngày',
+    description:
+      'Nhắc trước giờ reset của server 3 tiếng và 30 phút nếu chưa làm nhiệm vụ ngày',
     required: false,
   })
   dailyTasks?: boolean;
@@ -205,7 +206,7 @@ export class HoyolabNotifyDto {
     choices: [
       { name: 'Tất cả', value: 'all' },
       { name: 'Tự nhập code', value: 'redeem' },
-      { name: 'Nhiệm vụ ngày 00:00 / 02:30', value: 'dailyTasks' },
+      { name: 'Nhiệm vụ ngày', value: 'dailyTasks' },
       { name: 'Stamina / expedition', value: 'stamina' },
       { name: 'Việc tuần (tối Chủ nhật)', value: 'weekly' },
       { name: 'Endgame sắp hết mùa', value: 'endgame' },

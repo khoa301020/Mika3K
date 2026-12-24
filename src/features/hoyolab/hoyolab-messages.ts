@@ -1,3 +1,4 @@
+import { resetLabel, THoyoServer } from './hoyolab-server';
 import type { TNoteGame } from './hoyolab-reminder.logic';
 import type { THoyoGame } from './types/hoyolab';
 import {
@@ -87,7 +88,7 @@ export function buildRedeemSummary(
   return { title: '🎁 Đã nhập code mới', games: groupByGame(entries) };
 }
 
-// ─── 00:00 and 02:30 daily tasks ─────────────────────────────
+// ─── Daily tasks ─────────────────────────────────────────────
 
 const n = (v: unknown): number | null => {
   const x = typeof v === 'string' ? parseInt(v, 10) : (v as number);
@@ -128,16 +129,19 @@ export function dailyTaskStatus(game: TNoteGame, note: any): string | null {
 
 export interface IDailyTaskItem extends IAccountLabel {
   status: string;
+  /** Default Asia. */
+  server?: THoyoServer;
 }
 
 export function buildDailyTaskReminder(
   items: IDailyTaskItem[],
 ): IHoyoCard | null {
   if (!items.length) return null;
+  const servers = [...new Set(items.map((i) => i.server ?? 'asia'))];
   return {
     title: '📋 Nhiệm vụ ngày chưa xong',
     games: groupByGame(items.map((i) => ({ ...i, lines: [i.status] }))),
-    footer: 'Reset lúc 03:00 (giờ VN, server Asia)',
+    footer: `Reset lúc ${servers.map(resetLabel).join(', ')}, giờ VN`,
   };
 }
 

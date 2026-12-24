@@ -1,74 +1,104 @@
-import { Test } from '@nestjs/testing';
-import { ScheduleModule, SchedulerRegistry } from '@nestjs/schedule';
 import { HoyolabCron } from '../../src/features/hoyolab/hoyolab.cron';
-import { HoyolabNotifier } from '../../src/features/hoyolab/hoyolab.notifier';
-import { HoyolabService } from '../../src/features/hoyolab/hoyolab.service';
+import {
+  dailyRemindServers,
+  serverOf,
+} from '../../src/features/hoyolab/hoyolab-server';
 
-const user = {
-  userId: 'u1',
-  hoyoUsers: [
-    {
-      cookieString: 'c',
-      gameAccounts: [{ game: 'genshin', game_uid: '8', nickname: 'L' }],
-    },
-  ],
-};
-const note = (done: number) => ({
-  data: { finished_task_num: done, total_task_num: 4 },
+describe('server of a game account', () => {
+  it.each([
+    ['os_asia', 'asia'],
+    ['os_cht', 'asia'],
+    ['os_usa', 'america'],
+    ['os_euro', 'europe'],
+    ['prod_official_asia', 'asia'],
+    ['prod_official_cht', 'asia'],
+    ['prod_official_usa', 'america'],
+    ['prod_official_eur', 'europe'],
+    ['prod_gf_jp', 'asia'],
+    ['prod_gf_sg', 'asia'],
+    ['prod_gf_us', 'america'],
+    ['prod_gf_eu', 'europe'],
+  ])('%s is %s', (region, server) => {
+    expect(serverOf(region)).toBe(server);
+  });
 });
 
 describe('daily-task reminder', () => {
-  const service = {
-    getAllUsers: jest.fn().mockResolvedValue([user]),
-    getReminderSettings: () => ({ enabled: true, dailyTasks: true }),
-    getNote: jest.fn(),
-  };
-  const notifier = { send: jest.fn().mockResolvedValue(true) };
-
-  it('is scheduled at 00:00 and 02:30 VN time', async () => {
-    const mod = await Test.createTestingModule({
-      imports: [ScheduleModule.forRoot()],
-      providers: [
-        HoyolabCron,
-        { provide: HoyolabService, useValue: service },
-        { provide: HoyolabNotifier, useValue: notifier },
-      ],
-    }).compile();
-    const run = jest
-      .spyOn(mod.get(HoyolabCron), 'handleDailyTasks')
-      .mockResolvedValue();
-    // The other jobs of this class must not run for real here.
-    for (const job of [
-      'handleDailySign',
-      'handleReminders',
-      'handleAutoRedeem',
-    ] as const)
-      jest.spyOn(mod.get(HoyolabCron), job).mockResolvedValue();
-    await mod.init();
-    const times: string[] = [];
-    for (const job of mod.get(SchedulerRegistry).getCronJobs().values()) {
-      const next = job.nextDate().setZone('Asia/Ho_Chi_Minh');
-      run.mockClear();
-      await job.fireOnTick();
-      if (run.mock.calls.length) times.push(next.toFormat('HH:mm'));
+  it('is due 3 h and 30 min before each reset, and never otherwise', () => {
+    const due: Record<string, string[]> = {};
+    for (let m = 0; m < 24 * 60; m += 30) {
+      // VN time; fired a second late, like a real cron tick.
+      const t = new Date(Date.parse('2026-12-24T00:00:01+07:00') + m * 60_000);
+      const at = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      for (const s of dailyRemindServers(t)) (due[s] ??= []).push(at);
     }
-    await mod.close();
-    expect(times.sort()).toEqual(['00:00', '02:30']);
+    expect(due).toEqual({
+      asia: ['00:00', '02:30'],
+      europe: ['07:00', '09:30'],
+      america: ['13:00', '15:30'],
+    });
   });
 
-  it('reminds again only while the dailies are unfinished', async () => {
+  const account = (region: string, uid: string) => ({
+    game: 'genshin',
+    game_uid: uid,
+    nickname: region,
+    region,
+  });
+  const setup = () => {
+    const service = {
+      getAllUsers: jest.fn().mockResolvedValue([
+        {
+          userId: 'u1',
+          hoyoUsers: [
+            {
+              cookieString: 'c',
+              gameAccounts: [account('os_asia', '8'), account('os_usa', '6')],
+            },
+          ],
+        },
+      ]),
+      getReminderSettings: () => ({ enabled: true, dailyTasks: true }),
+      getNote: jest.fn().mockResolvedValue({
+        data: { finished_task_num: 2, total_task_num: 4 },
+      }),
+    };
+    const notifier = { send: jest.fn().mockResolvedValue(true) };
     const cron = new HoyolabCron(service as any, notifier as any);
-    service.getNote.mockResolvedValueOnce(note(2));
-    await cron.handleDailyTasks();
-    expect(notifier.send).toHaveBeenCalledTimes(1);
-    service.getNote.mockResolvedValueOnce({
+    return { service, notifier, cron };
+  };
+  afterEach(() => jest.useRealTimers());
+  const at = (time: string) =>
+    jest.useFakeTimers({ now: new Date(time), advanceTimers: true });
+
+  it('reads and reminds only the accounts of the due server', async () => {
+    const { service, notifier, cron } = setup();
+    at('2026-12-24T13:00:00+07:00');
+    await cron.handleDailyTasksTick();
+    expect(service.getNote.mock.calls.map(([a]) => a.game_uid)).toEqual(['6']);
+    const card = notifier.send.mock.calls[0][2];
+    expect(card.footer).toBe('Reset lúc 16:00 (server America), giờ VN');
+  });
+
+  it('does nothing when no server is due', async () => {
+    const { service, cron } = setup();
+    at('2026-12-24T21:00:00+07:00');
+    await cron.handleDailyTasksTick();
+    expect(service.getAllUsers).not.toHaveBeenCalled();
+  });
+
+  it('does not remind accounts that finished', async () => {
+    const { service, notifier, cron } = setup();
+    service.getNote.mockResolvedValue({
       data: {
         finished_task_num: 4,
         total_task_num: 4,
         is_extra_task_reward_received: true,
       },
     });
-    await cron.handleDailyTasks();
-    expect(notifier.send).toHaveBeenCalledTimes(1);
+    at('2026-12-24T02:30:00+07:00');
+    await cron.handleDailyTasksTick();
+    expect(service.getNote).toHaveBeenCalledTimes(1);
+    expect(notifier.send).not.toHaveBeenCalled();
   });
 });

@@ -87,7 +87,7 @@ export function buildRedeemSummary(
   return { title: '🎁 Đã nhập code mới', games: groupByGame(entries) };
 }
 
-// ─── 21:00 daily tasks ───────────────────────────────────────
+// ─── 00:00 and 02:30 daily tasks ─────────────────────────────
 
 const n = (v: unknown): number | null => {
   const x = typeof v === 'string' ? parseInt(v, 10) : (v as number);

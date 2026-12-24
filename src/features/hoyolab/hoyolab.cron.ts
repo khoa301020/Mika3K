@@ -345,9 +345,20 @@ export class HoyolabCron {
     }
   }
 
-  // ─── 21:00 daily tasks ───────────────────────────────────────
+  // ─── 00:00 and 02:30 daily tasks ─────────────────────────────
 
-  @Cron('0 0 21 * * *', { timeZone: 'Asia/Ho_Chi_Minh' })
+  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT, { timeZone: 'Asia/Ho_Chi_Minh' })
+  handleDailyTasksMidnight() {
+    return this.handleDailyTasks();
+  }
+
+  /** Last call: the Asia server resets at 03:00 VN. */
+  @Cron('0 30 2 * * *', { timeZone: 'Asia/Ho_Chi_Minh' })
+  handleDailyTasksLastCall() {
+    return this.handleDailyTasks();
+  }
+
+  /** Notes are read on every run, so finished accounts are left out. */
   async handleDailyTasks() {
     if (this.isDailyChecking) return;
     this.isDailyChecking = true;

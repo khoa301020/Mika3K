@@ -12,7 +12,7 @@ export interface IReminderSettings {
   realmCurrency: boolean;
   /** Redeem new codes from hoyo-codes automatically. */
   autoRedeem?: boolean;
-  /** 21:00 reminder when dailies are not done. */
+  /** 00:00 and 02:30 reminders when dailies are not done. */
   dailyTasks?: boolean;
 }
 

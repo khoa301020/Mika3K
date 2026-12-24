@@ -425,7 +425,7 @@ export class HoyolabAccountCommands {
       ),
       `- Expedition / Assignment xong: **${settings.expeditions ? 'BẬT' : 'TẮT'}**`,
       `- Realm Currency đầy: **${settings.realmCurrency ? 'BẬT' : 'TẮT'}**`,
-      `- Nhắc nhiệm vụ ngày lúc 21:00: **${settings.dailyTasks !== false ? 'BẬT' : 'TẮT'}**`,
+      `- Nhắc nhiệm vụ ngày lúc 00:00 và 02:30: **${settings.dailyTasks !== false ? 'BẬT' : 'TẮT'}**`,
       `- Tự nhập code mới (mỗi giờ, không phụ thuộc nút bật/tắt chung): **${settings.autoRedeem !== false ? 'BẬT' : 'TẮT'}**`,
     ];
     return interaction.editReply({ content: lines.join('\n') });

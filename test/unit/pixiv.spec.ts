@@ -1,3 +1,4 @@
+import { ChannelType } from 'discord.js';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { PixivConstants } from '../../src/features/pixiv/pixiv.constants';
@@ -34,7 +35,7 @@ describe('pixiv (ajax API)', () => {
         data: url.includes('/pages') ? pagesRes : illustRes,
       }),
     );
-    const events = new PixivEvents({ get } as any, {} as any);
+    const events = new PixivEvents({ get } as any, {} as any, {} as any);
     const result = await events.fetchIllust('152804742');
     expect(get.mock.calls.map((c) => c[0])).toEqual([
       PixivConstants.ILLUST_API('152804742'),
@@ -54,6 +55,7 @@ describe('pixiv (ajax API)', () => {
         get: () =>
           Promise.resolve({ data: { error: true, message: '', body: [] } }),
       } as any,
+      {} as any,
       {} as any,
     );
     expect(await events.fetchIllust('1')).toBeNull();
@@ -87,7 +89,7 @@ describe('pixiv (ajax API)', () => {
         ? Promise.resolve({ data: html })
         : Promise.resolve({ data: { error: true, message: '', body: [] } }),
     );
-    const events = new PixivEvents({ get } as any, {} as any);
+    const events = new PixivEvents({ get } as any, {} as any, {} as any);
     expect(await events.fetchIllust('152804742')).toBeNull();
     const card = await events.fetchPhixiv('152804742');
     expect(card).toMatchObject({
@@ -175,5 +177,27 @@ describe('login-only (R-18) works', () => {
     expect(data!.images![1]).toMatch(
       /^https:\/\/pximg\.jackli\.dev\/img-master\/.*_p1_/,
     );
+  });
+});
+
+describe('pixiv auto embed', () => {
+  it('does nothing where auto embed is off', async () => {
+    const get = jest.fn();
+    const isEnabled = jest.fn().mockResolvedValue(false);
+    const events = new PixivEvents(
+      { get } as any,
+      {} as any,
+      { isEnabled } as any,
+    );
+    const channel = { type: ChannelType.GuildText, id: 'c' };
+    await events.onPixivMessage([
+      {
+        author: {},
+        channel,
+        content: 'https://www.pixiv.net/artworks/152804742',
+      },
+    ] as any);
+    expect(isEnabled).toHaveBeenCalledWith(channel);
+    expect(get).not.toHaveBeenCalled();
   });
 });

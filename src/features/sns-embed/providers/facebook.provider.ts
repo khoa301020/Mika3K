@@ -1,6 +1,6 @@
 import { dayjs } from '../../../shared/utils/datetime.util';
 import { SnsProvider } from '../types';
-import { firstOf } from './fallback';
+import { firstOf, isErrorPage } from './fallback';
 import { ogProvider, swapHost } from './og';
 
 /** ⌚ 2026/12/08 21:44:12 UTC+07 → unix seconds. */
@@ -68,16 +68,22 @@ const Facebed = ogProvider({
   },
 });
 
-/** Retry once after a short wait: facebed is self-hosted and blips (HTTP 530). */
-const withRetry = (p: SnsProvider, waitMs = 2000): SnsProvider => ({
+/** Waits before asking facebed again. */
+const RETRY_WAITS_MS = [2000, 5000];
+
+/**
+ * facebed is self-hosted and blips: HTTP 530, or Facebook's login wall for a
+ * public post that loads fine on the next try. Both are worth a retry.
+ */
+const withRetry = (p: SnsProvider, waitsMs: number[]): SnsProvider => ({
   ...p,
   async resolve(url, fetcher) {
-    try {
-      return await p.resolve(url, fetcher);
-    } catch {
-      await new Promise((r) => setTimeout(r, waitMs));
-      return p.resolve(url, fetcher);
+    for (const wait of waitsMs) {
+      const data = await p.resolve(url, fetcher).catch(() => null);
+      if (data && !isErrorPage(data)) return data;
+      await new Promise((r) => setTimeout(r, wait));
     }
+    return p.resolve(url, fetcher);
   },
 });
 
@@ -86,7 +92,7 @@ const withRetry = (p: SnsProvider, waitMs = 2000): SnsProvider => ({
  * one image (no stats, time or video). og:title is the page or person;
  * for group posts "Group | text", for reels "963K views · 42K reactions | Name".
  */
-const FacebookDirect = ogProvider({
+const FacebookPage = ogProvider({
   name: 'Facebook',
   color: 0x0866ff,
   regex: FACEBOOK_REGEX,
@@ -106,9 +112,26 @@ const FacebookDirect = ogProvider({
       description: og.description ?? '',
       images: og.images.slice(0, 1),
       videos: [],
-      note: '⚠️ Server embed Facebook đang ngừng hoạt động, tạm thời chỉ hiển thị bản xem trước.',
+      note: '⚠️ Chưa lấy được bài đầy đủ, tạm hiển thị bản xem trước.',
     };
   },
 });
 
-export const FacebookProvider = firstOf(withRetry(Facebed), FacebookDirect);
+/**
+ * Facebook words its login wall in the language of the server's location
+ * ("Aanmelden of registreren om te bekijken"), so the text cannot tell it
+ * apart. It has no picture, unlike a post's preview: no picture, no card.
+ */
+const FacebookDirect: SnsProvider = {
+  ...FacebookPage,
+  async resolve(url, fetcher) {
+    const data = await FacebookPage.resolve(url, fetcher);
+    return data?.images?.length ? data : null;
+  },
+};
+
+/** `retryWaitsMs` is a parameter so tests do not wait. */
+export const facebookProvider = (retryWaitsMs = RETRY_WAITS_MS): SnsProvider =>
+  firstOf(withRetry(Facebed, retryWaitsMs), FacebookDirect);
+
+export const FacebookProvider = facebookProvider();

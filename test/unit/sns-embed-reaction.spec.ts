@@ -36,7 +36,11 @@ const service = (pages: Record<string, string>) => {
   return new SnsEmbedService({ get } as any, {} as any);
 };
 
-async function onDiscord(content: string, pages: Record<string, string>) {
+async function onDiscord(
+  content: string,
+  pages: Record<string, string>,
+  autoEmbed = true,
+) {
   const sns = service(pages);
   const cards: IFxEmbed[] = [];
   jest.spyOn(sns, 'buildReply').mockImplementation((data) => {
@@ -45,7 +49,9 @@ async function onDiscord(content: string, pages: Record<string, string>) {
   });
   const reactions: string[] = [];
   const suppressEmbeds = jest.fn().mockResolvedValue(undefined);
-  await new SnsEmbedEvents(sns).onSnsMessage([
+  await new SnsEmbedEvents(sns, {
+    isEnabled: () => Promise.resolve(autoEmbed),
+  } as any).onSnsMessage([
     {
       content,
       author: {},
@@ -138,6 +144,13 @@ describe('card, silence or failure reaction', () => {
   it('a post that fails to load still gets the reaction', async () => {
     expect((await onDiscord(THREADS, {})).reactions).toEqual(['❌']);
     expect((await onTelegram(THREADS, {})).reactions).toEqual(['🤷']);
+  });
+
+  it('auto embed off: no card and no reaction on Discord', async () => {
+    const pages = { 'fzthreads.com': textOnly };
+    const off = { cards: [], reactions: [], suppressed: false };
+    expect(await onDiscord(THREADS, pages, false)).toEqual(off);
+    expect(await onDiscord(THREADS, {}, false)).toEqual(off);
   });
 
   it('X pages that are not posts are ignored', async () => {

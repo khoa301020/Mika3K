@@ -5,6 +5,7 @@ import { ChannelType, MessageFlags } from 'discord.js';
 import { GUILD_AND_DM } from '../../shared/utils/command-contexts.util';
 import { SnsEmbedConstants } from './sns-embed.constants';
 import { allowsNsfw } from './sns-embed.nsfw';
+import { AutoEmbedSettingsService } from './auto-embed.settings';
 import { SnsEmbedService } from './sns-embed.service';
 import { findSnsLinks } from './providers';
 
@@ -12,7 +13,10 @@ import { findSnsLinks } from './providers';
 export class SnsEmbedEvents {
   private readonly logger = new Logger(SnsEmbedEvents.name);
 
-  constructor(private readonly snsService: SnsEmbedService) {}
+  constructor(
+    private readonly snsService: SnsEmbedService,
+    private readonly autoEmbed: AutoEmbedSettingsService,
+  ) {}
 
   @On('messageCreate')
   public async onSnsMessage(@Context() [message]: ContextOf<'messageCreate'>) {
@@ -39,6 +43,7 @@ export class SnsEmbedEvents {
       SnsEmbedConstants.MAX_LINKS_PER_MESSAGE,
     );
     if (!links.length) return;
+    if (!(await this.autoEmbed.isEnabled(message.channel))) return;
 
     try {
       if ('sendTyping' in message.channel)
